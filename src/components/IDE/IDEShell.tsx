@@ -38,6 +38,26 @@ import { parseTabularFile, isSQLiteBinary, ParsedTableDataset } from '../../util
 import { TableImportModal } from './TableImportModal';
 import { CommandPalette, type CommandPaletteAction } from './CommandPalette';
 import { useCatalog } from '../../hooks/useCatalog';
+import {
+  BoltSelectIcon,
+  BookGuideIcon,
+  CopilotPrismIcon,
+  CopySheetsIcon,
+  EditNibIcon,
+  GlobeNetIcon,
+  HistoryClockIcon,
+  KeyboardKeyIcon,
+  LinkShareIcon,
+  RunTriangleIcon,
+  SaveDiskIcon,
+  SearchLensIcon,
+  SlidersGearIcon,
+  SparkIdeaIcon,
+  SyncOrbitIcon,
+  TablesArtifactIcon,
+  TrashCanIcon,
+  WandFormatIcon,
+} from '../Brand/ExIcons';
 
 import {
   useWorkspaceStorage,
@@ -965,24 +985,29 @@ export const IDEShell: React.FC<IDEShellProps> = ({
           </span>
           {activeMenu === 'file' && (
             <div className="win95-dropdown-menu">
-              <div className="win95-dropdown-item" onClick={() => handleNewTab()}>
-                <span>📄 New Query Tab (Ctrl+N)</span>
+              <div className="win95-dropdown-item" onClick={() => handleNewTab()} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <TablesArtifactIcon size={12} />
+                <span>New Query Tab (Ctrl+N)</span>
               </div>
-              <div className="win95-dropdown-item" onClick={handleOpenFile}>
-                <span>📂 Open Query / File... (Ctrl+O)</span>
+              <div className="win95-dropdown-item" onClick={handleOpenFile} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <CopySheetsIcon size={12} />
+                <span>Open Query / File... (Ctrl+O)</span>
               </div>
-              <div className="win95-dropdown-item" onClick={handleSaveAs}>
-                <span>💾 Save Query As... (Ctrl+S)</span>
+              <div className="win95-dropdown-item" onClick={handleSaveAs} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <SaveDiskIcon size={12} />
+                <span>Save Query As... (Ctrl+S)</span>
               </div>
-              <div className="win95-dropdown-item" onClick={() => { setIsShareOpen(true); setActiveMenu(null); }}>
-                <span>🔗 Share Query Link...</span>
+              <div className="win95-dropdown-item" onClick={() => { setIsShareOpen(true); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <LinkShareIcon size={12} />
+                <span>Share Query Link...</span>
               </div>
               <div className="win95-dropdown-divider" />
-              <div className="win95-dropdown-item" onClick={(e) => handleCloseTab(e, activeTabId)}>
-                <span>✕ Close Active Tab</span>
+              <div className="win95-dropdown-item" onClick={(e) => handleCloseTab(e, activeTabId)} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <TrashCanIcon size={12} />
+                <span>Close Active Tab</span>
               </div>
-              <div className="win95-dropdown-item" onClick={onClose}>
-                <span>🚪 Exit Studio</span>
+              <div className="win95-dropdown-item" onClick={onClose} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span>Exit Studio</span>
               </div>
             </div>
           )}
@@ -1003,15 +1028,18 @@ export const IDEShell: React.FC<IDEShellProps> = ({
           </span>
           {activeMenu === 'edit' && (
             <div className="win95-dropdown-menu">
-              <div className="win95-dropdown-item" onClick={() => { handleFormatSql(); setActiveMenu(null); }}>
-                <span>🧹 Format SQL Query (Ctrl+Shift+F)</span>
+              <div className="win95-dropdown-item" onClick={() => { handleFormatSql(); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <WandFormatIcon size={12} />
+                <span>Format SQL Query (Ctrl+Shift+F)</span>
               </div>
-              <div className="win95-dropdown-item" onClick={() => { handleTranslateDialect(); setActiveMenu(null); }}>
-                <span>🌐 Translate Dialect... (Ctrl+Shift+T)</span>
+              <div className="win95-dropdown-item" onClick={() => { handleTranslateDialect(); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <GlobeNetIcon size={12} />
+                <span>Translate Dialect... (Ctrl+Shift+T)</span>
               </div>
               <div className="win95-dropdown-divider" />
-              <div className="win95-dropdown-item" onClick={() => { handleActiveQueryChange(''); setActiveMenu(null); }}>
-                <span>✨ Clear Query Text</span>
+              <div className="win95-dropdown-item" onClick={() => { handleActiveQueryChange(''); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <TrashCanIcon size={12} />
+                <span>Clear Query Text</span>
               </div>
             </div>
           )}
@@ -1032,24 +1060,30 @@ export const IDEShell: React.FC<IDEShellProps> = ({
           </span>
           {activeMenu === 'query' && (
             <div className="win95-dropdown-menu">
-              <div className="win95-dropdown-item" onClick={handleExecute}>
-                <span>▶ Run All / Active (F5)</span>
+              <div className="win95-dropdown-item" onClick={handleExecute} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <RunTriangleIcon size={12} color="#15803d" />
+                <span>Run All / Active (F5)</span>
               </div>
-              <div className="win95-dropdown-item" onClick={() => { setIsCopilotOpen(true); setActiveMenu(null); }}>
-                <span>✨ Ask Gemini AI Copilot... (Ctrl+I)</span>
+              <div className="win95-dropdown-item" onClick={() => { setIsCopilotOpen(true); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <CopilotPrismIcon size={12} />
+                <span>Ask Gemini AI Copilot... (Ctrl+I)</span>
               </div>
-              <div className="win95-dropdown-item" onClick={() => { handleTranslateDialect(); setActiveMenu(null); }}>
-                <span>🌐 Translate Dialect...</span>
+              <div className="win95-dropdown-item" onClick={() => { handleTranslateDialect(); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <GlobeNetIcon size={12} />
+                <span>Translate Dialect...</span>
               </div>
-              <div className="win95-dropdown-item" onClick={() => { setIsExplainPlanOpen(true); setActiveMenu(null); }}>
-                <span>⚡ Explain Query Plan...</span>
+              <div className="win95-dropdown-item" onClick={() => { setIsExplainPlanOpen(true); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <SearchLensIcon size={12} />
+                <span>Explain Query Plan...</span>
               </div>
-              <div className="win95-dropdown-item" onClick={() => { setIsSnippetsOpen(true); setActiveMenu(null); }}>
-                <span>📚 SQL Snippets Library...</span>
+              <div className="win95-dropdown-item" onClick={() => { setIsSnippetsOpen(true); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <BookGuideIcon size={12} />
+                <span>SQL Snippets Library...</span>
               </div>
               <div className="win95-dropdown-divider" />
-              <div className="win95-dropdown-item" onClick={() => { setIsHistoryOpen(true); setActiveMenu(null); }}>
-                <span>🕒 View Query History</span>
+              <div className="win95-dropdown-item" onClick={() => { setIsHistoryOpen(true); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <HistoryClockIcon size={12} />
+                <span>View Query History</span>
               </div>
             </div>
           )}
@@ -1073,15 +1107,17 @@ export const IDEShell: React.FC<IDEShellProps> = ({
               <div className="win95-dropdown-item" onClick={() => { setShowExplorer(!showExplorer); setActiveMenu(null); }}>
                 <span>{showExplorer ? '✓ Hide Explorer Sidebar' : '  Show Explorer Sidebar'}</span>
               </div>
-              <div className="win95-dropdown-item" onClick={handleRefresh}>
-                <span>🔄 Refresh Schema Tree</span>
+              <div className="win95-dropdown-item" onClick={handleRefresh} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <SyncOrbitIcon size={12} />
+                <span>Refresh Schema Tree</span>
               </div>
               <div className="win95-dropdown-divider" />
-              <div className="win95-dropdown-item" onClick={() => { onOpenSettings(); setActiveMenu(null); }}>
-                <span>🎨 Vintage Themes & Dark Mode...</span>
+              <div className="win95-dropdown-item" onClick={() => { onOpenSettings(); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <SlidersGearIcon size={12} />
+                <span>Vintage Themes & Dark Mode...</span>
               </div>
               <div className="win95-dropdown-item" onClick={() => { onToggleCrt?.(); setActiveMenu(null); }}>
-                <span>{crtEnabled ? '✓ 📺 CRT Scanline Filter (ON)' : '  📺 CRT Scanline Filter (OFF)'}</span>
+                <span>{crtEnabled ? '✓ CRT Scanline Filter (ON)' : '  CRT Scanline Filter (OFF)'}</span>
               </div>
             </div>
           )}
@@ -1102,29 +1138,36 @@ export const IDEShell: React.FC<IDEShellProps> = ({
           </span>
           {activeMenu === 'tools' && (
             <div className="win95-dropdown-menu">
-              <div className="win95-dropdown-item" onClick={() => { handleOpenERD(); setActiveMenu(null); }}>
-                <span>🌐 Entity Relationship Diagram (ERD)</span>
+              <div className="win95-dropdown-item" onClick={() => { handleOpenERD(); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <GlobeNetIcon size={12} />
+                <span>Entity Relationship Diagram (ERD)</span>
               </div>
-              <div className="win95-dropdown-item" onClick={() => { setIsCopilotOpen(true); setActiveMenu(null); }}>
-                <span>✨ Gemini SQL Copilot (Natural Language)...</span>
+              <div className="win95-dropdown-item" onClick={() => { setIsCopilotOpen(true); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <CopilotPrismIcon size={12} />
+                <span>Gemini SQL Copilot (Natural Language)...</span>
               </div>
-              <div className="win95-dropdown-item" onClick={() => { setIsSnippetsOpen(true); setActiveMenu(null); }}>
-                <span>📚 Saved Queries & Snippets...</span>
+              <div className="win95-dropdown-item" onClick={() => { setIsSnippetsOpen(true); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <BookGuideIcon size={12} />
+                <span>Saved Queries & Snippets...</span>
               </div>
-              <div className="win95-dropdown-item" onClick={() => { setIsExplainPlanOpen(true); setActiveMenu(null); }}>
-                <span>⚡ Query Plan Optimizer...</span>
+              <div className="win95-dropdown-item" onClick={() => { setIsExplainPlanOpen(true); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <SearchLensIcon size={12} />
+                <span>Query Plan Optimizer...</span>
               </div>
               {onOpenChallenges && (
-                <div className="win95-dropdown-item" onClick={() => { onOpenChallenges(); setActiveMenu(null); }}>
-                  <span>🏆 SQL Challenge Arena...</span>
+                <div className="win95-dropdown-item" onClick={() => { onOpenChallenges(); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <BoltSelectIcon size={12} />
+                  <span>SQL Challenge Arena...</span>
                 </div>
               )}
               <div className="win95-dropdown-divider" />
-              <div className="win95-dropdown-item" onClick={() => { onReset(); setActiveMenu(null); }}>
-                <span>🔄 Reset Schema & Database</span>
+              <div className="win95-dropdown-item" onClick={() => { onReset(); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <SyncOrbitIcon size={12} />
+                <span>Reset Schema & Database</span>
               </div>
-              <div className="win95-dropdown-item" onClick={() => { onOpenSettings(); setActiveMenu(null); }}>
-                <span>⚙️ Control Panel Options...</span>
+              <div className="win95-dropdown-item" onClick={() => { onOpenSettings(); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <SlidersGearIcon size={12} />
+                <span>Control Panel Options...</span>
               </div>
             </div>
           )}
@@ -1145,18 +1188,22 @@ export const IDEShell: React.FC<IDEShellProps> = ({
           </span>
           {activeMenu === 'help' && (
             <div className="win95-dropdown-menu">
-              <div className="win95-dropdown-item" onClick={() => { onOpenHelp(); setActiveMenu(null); }}>
-                <span>📖 Open SQL Tutorial Guide (`winhlp32.exe`)</span>
+              <div className="win95-dropdown-item" onClick={() => { onOpenHelp(); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <BookGuideIcon size={12} />
+                <span>Open SQL Tutorial Guide (`winhlp32.exe`)</span>
               </div>
-              <div className="win95-dropdown-item" onClick={() => { setIsShortcutsOpen(true); setActiveMenu(null); }}>
-                <span>⌨️ Keyboard Shortcuts & Accelerators...</span>
+              <div className="win95-dropdown-item" onClick={() => { setIsShortcutsOpen(true); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <KeyboardKeyIcon size={12} />
+                <span>Keyboard Shortcuts & Accelerators...</span>
               </div>
-              <div className="win95-dropdown-item" onClick={() => { onStartTour(); setActiveMenu(null); }}>
-                <span>💡 Start Guided Feature Tour</span>
+              <div className="win95-dropdown-item" onClick={() => { onStartTour(); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <SparkIdeaIcon size={12} />
+                <span>Start Guided Feature Tour</span>
               </div>
               <div className="win95-dropdown-divider" />
-              <div className="win95-dropdown-item" onClick={() => { onOpenSettings(); setActiveMenu(null); }}>
-                <span>⚙️ Options & Control Panel...</span>
+              <div className="win95-dropdown-item" onClick={() => { onOpenSettings(); setActiveMenu(null); }} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <SlidersGearIcon size={12} />
+                <span>Options & Control Panel...</span>
               </div>
             </div>
           )}
@@ -1363,17 +1410,22 @@ export const IDEShell: React.FC<IDEShellProps> = ({
                     const t = tabs.find((x) => x.id === tabContextMenu.tabId);
                     if (t) handleStartRenameTab(t.id, t.title);
                   }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  <span>✏️ Rename Tab</span>
+                  <EditNibIcon size={12} />
+                  <span>Rename Tab</span>
                 </div>
-                <div className="win95-dropdown-item" onClick={() => handleDuplicateTab(tabContextMenu.tabId)}>
-                  <span>📋 Duplicate Tab</span>
+                <div className="win95-dropdown-item" onClick={() => handleDuplicateTab(tabContextMenu.tabId)} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <CopySheetsIcon size={12} />
+                  <span>Duplicate Tab</span>
                 </div>
-                <div className="win95-dropdown-item" onClick={() => handleCloseTab(null, tabContextMenu.tabId)}>
-                  <span>✕ Close Tab</span>
+                <div className="win95-dropdown-item" onClick={() => handleCloseTab(null, tabContextMenu.tabId)} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <TrashCanIcon size={12} />
+                  <span>Close Tab</span>
                 </div>
-                <div className="win95-dropdown-item" onClick={() => handleCloseOtherTabs(tabContextMenu.tabId)}>
-                  <span>❌ Close Other Tabs</span>
+                <div className="win95-dropdown-item" onClick={() => handleCloseOtherTabs(tabContextMenu.tabId)} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <TrashCanIcon size={12} />
+                  <span>Close Other Tabs</span>
                 </div>
               </div>
             )}
@@ -1806,15 +1858,15 @@ export const IDEShell: React.FC<IDEShellProps> = ({
           onRun(q);
         }}
         actions={[
-          { id: 'run', icon: '▶', label: hasSelection ? 'Run Selected SQL' : 'Run All SQL', shortcut: 'F5', onRun: handleExecute },
-          { id: 'copilot', icon: '✨', label: 'Ask Gemini SQL Copilot', shortcut: 'Ctrl+I', onRun: () => setIsCopilotOpen(true) },
-          { id: 'format', icon: '⚡', label: 'Format & Beautify SQL', shortcut: 'Ctrl+Shift+F', onRun: handleFormatSql },
-          { id: 'erd', icon: '🌐', label: 'Open Entity Relationship Diagram (ERD)', onRun: handleOpenERD },
-          { id: 'snapshots', icon: '💾', label: 'Open Time-Travel Snapshots', onRun: () => setIsSnapshotsOpen(true) },
-          { id: 'translate', icon: '🌐', label: 'Translate SQL Dialect', shortcut: 'Ctrl+Shift+T', onRun: handleTranslateDialect },
-          { id: 'explain', icon: '🔍', label: 'View Query Explain Plan', shortcut: 'Ctrl+E', onRun: () => setIsExplainPlanOpen(true) },
-          { id: 'newtab', icon: '📄', label: 'Open New Query Tab', onRun: () => handleNewTab() },
-          { id: 'history', icon: '🕒', label: 'Execution History', onRun: () => setIsHistoryOpen(true) },
+          { id: 'run', icon: <RunTriangleIcon size={13} color="#15803d" />, label: hasSelection ? 'Run Selected SQL' : 'Run All SQL', shortcut: 'F5', onRun: handleExecute },
+          { id: 'copilot', icon: <CopilotPrismIcon size={13} />, label: 'Ask Gemini SQL Copilot', shortcut: 'Ctrl+I', onRun: () => setIsCopilotOpen(true) },
+          { id: 'format', icon: <WandFormatIcon size={13} />, label: 'Format & Beautify SQL', shortcut: 'Ctrl+Shift+F', onRun: handleFormatSql },
+          { id: 'erd', icon: <GlobeNetIcon size={13} />, label: 'Open Entity Relationship Diagram (ERD)', onRun: handleOpenERD },
+          { id: 'snapshots', icon: <SaveDiskIcon size={13} />, label: 'Open Time-Travel Snapshots', onRun: () => setIsSnapshotsOpen(true) },
+          { id: 'translate', icon: <SyncOrbitIcon size={13} />, label: 'Translate SQL Dialect', shortcut: 'Ctrl+Shift+T', onRun: handleTranslateDialect },
+          { id: 'explain', icon: <SearchLensIcon size={13} />, label: 'View Query Explain Plan', shortcut: 'Ctrl+E', onRun: () => setIsExplainPlanOpen(true) },
+          { id: 'newtab', icon: <CopySheetsIcon size={13} />, label: 'Open New Query Tab', onRun: () => handleNewTab() },
+          { id: 'history', icon: <HistoryClockIcon size={13} />, label: 'Execution History', onRun: () => setIsHistoryOpen(true) },
         ] satisfies CommandPaletteAction[]}
       />
 

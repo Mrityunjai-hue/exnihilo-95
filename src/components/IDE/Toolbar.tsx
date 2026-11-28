@@ -10,8 +10,17 @@ import { useTheme } from '../../hooks/useTheme';
 import { CopilotIcon } from '../Win95/Win95Icons';
 import {
   BoltSelectIcon,
+  CopySheetsIcon,
+  DetectiveBadgeIcon,
+  GlobeNetIcon,
+  HistoryClockIcon,
+  LinkShareIcon,
+  MoreDotsIcon,
   RunTriangleIcon,
+  SaveDiskIcon,
   SearchLensIcon,
+  SlidersGearIcon,
+  SparkIdeaIcon,
   WandFormatIcon,
 } from '../Brand/ExIcons';
 
@@ -424,9 +433,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               setTemplateMenuOpen((prev) => !prev);
             }}
             title="Insert Prebuilt SQL Query Templates"
-            style={{ padding: '2px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+            style={{ padding: '2px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
           >
-            <span>📋</span>
+            <CopySheetsIcon size={12} />
             <span>Templates ▾</span>
           </button>
 
@@ -468,9 +477,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             className="win95-button"
             onClick={onOpenERD}
             title="Open Interactive Entity Relationship Diagram (ERD) & Schema Visualizer"
-            style={{ padding: '2px 8px', fontSize: '11px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+            style={{ padding: '2px 8px', fontSize: '11px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
           >
-            <span>🌐</span>
+            <GlobeNetIcon size={12} />
             <span>ERD</span>
           </button>
         )}
@@ -482,9 +491,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             className="win95-button"
             onClick={onOpenSnapshots}
             title="Time-Travel Snapshots & Database Checkpoints"
-            style={{ padding: '2px 8px', fontSize: '11px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+            style={{ padding: '2px 8px', fontSize: '11px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
           >
-            <span>💾</span>
+            <SaveDiskIcon size={12} />
             <span>Snapshots</span>
           </button>
         )}
@@ -496,9 +505,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             className="win95-button"
             onClick={onOpenDetective}
             title="Open SQL Noir: Department of Unsolved Homicides (1995)"
-            style={{ padding: '2px 8px', fontSize: '11px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+            style={{ padding: '2px 8px', fontSize: '11px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
           >
-            <span>🕵️</span>
+            <DetectiveBadgeIcon size={12} />
             <span>Case Files</span>
           </button>
         )}
@@ -514,9 +523,10 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               setMoreMenuOpen((prev) => !prev);
             }}
             title="Additional IDE Tools & Preferences"
-            style={{ padding: '2px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '2px' }}
+            style={{ padding: '2px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
           >
-            <span>⋯ More ▾</span>
+            <MoreDotsIcon size={12} />
+            <span>More ▾</span>
           </button>
 
           {moreMenuOpen && (
@@ -538,7 +548,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                   onClick={() => { onToggleHistory(); setMoreMenuOpen(false); }}
                   style={{ padding: isMac ? '6px 10px' : '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  <span>🕒</span>
+                  <HistoryClockIcon size={13} />
                   <span>Execution History ({historyCount})</span>
                 </div>
               )}
@@ -560,7 +570,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                   onClick={() => { onOpenSnapshots(); setMoreMenuOpen(false); }}
                   style={{ padding: isMac ? '6px 10px' : '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  <span>💾</span>
+                  <SaveDiskIcon size={13} />
                   <span>Snapshots & Checkpoints</span>
                 </div>
               )}
@@ -571,7 +581,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                   onClick={() => { onOpenDetective(); setMoreMenuOpen(false); }}
                   style={{ padding: isMac ? '6px 10px' : '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  <span>🕵️</span>
+                  <DetectiveBadgeIcon size={13} />
                   <span>SQL Noir: Case Files (1995)</span>
                 </div>
               )}
@@ -582,7 +592,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                   onClick={() => { onOpenShare(); setMoreMenuOpen(false); }}
                   style={{ padding: isMac ? '6px 10px' : '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  <span>🔗</span>
+                  <LinkShareIcon size={13} />
                   <span>Share Query Playground URL</span>
                 </div>
               )}
@@ -595,7 +605,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                   onClick={() => { onStartTour(); setMoreMenuOpen(false); }}
                   style={{ padding: isMac ? '6px 10px' : '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  <span>💡</span>
+                  <SparkIdeaIcon size={13} />
                   <span>Start Feature Guided Tour</span>
                 </div>
               )}
@@ -606,7 +616,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                   onClick={() => { onOpenSettings(); setMoreMenuOpen(false); }}
                   style={{ padding: isMac ? '6px 10px' : '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  <span>⚙️</span>
+                  <SlidersGearIcon size={13} />
                   <span>Options & Control Panel</span>
                 </div>
               )}

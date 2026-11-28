@@ -225,7 +225,7 @@ export function inferColumnIntelligence(
       return {
         semanticType: 'entity_name',
         logicalType: 'VARCHAR',
-        generate: () => `${faker.helpers.arrayElement(['Meridian', 'Nordic', 'Horizon', 'Vertex', 'Cascade', 'Solstice', 'Harbor', 'Crown'])} ${tblTitle}`,
+        generate: () => `${faker.location.city()} ${tblTitle}`,
       };
     }
   }

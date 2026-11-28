@@ -377,4 +377,52 @@ describe('Table Generation Engine 2.0 — 100 Out-of-Context Table Audit', () =>
     expect(slopAlerts).toEqual([]);
     expect(passedCount).toBe(100);
   }, 30000);
+
+  it('produces authentic everyday/maternal/civic domain schemas with zero sci-fi slop and accurate typo repair', async () => {
+    const exec = new SQLExecutor();
+    await exec.init();
+
+    const everydayChecks: Array<{ table: string; expectedCol: string }> = [
+      { table: 'pregnancy', expectedCol: 'gestational_week' },
+      { table: 'sleep_apnea', expectedCol: 'care_specialty' },
+      { table: 'dentist_visits', expectedCol: 'clinician_name' },
+      { table: 'wedding_venues', expectedCol: 'guest_count' },
+      { table: 'visa_applications', expectedCol: 'docket_ref' },
+      { table: 'charity_donations', expectedCol: 'pledge_usd' },
+      { table: 'election_ballots', expectedCol: 'jurisdiction' },
+      { table: 'car_rentals', expectedCol: 'vin' },
+      { table: 'parking_zones', expectedCol: 'corridor_zone' },
+      { table: 'tax_filings', expectedCol: 'fiscal_period' },
+      { table: 'permit_applications', expectedCol: 'assessed_amount_usd' },
+      { table: 'parenting', expectedCol: 'stage' },
+    ];
+
+    const SCI_FI_SLOP_RE = /\b(Vertex|Solstice|Cascade|Meridian|Horizon|Nordic)\s+[A-Za-z]+\b/;
+
+    for (const item of everydayChecks) {
+      exec.reset();
+      const res = await exec.execute(`SELECT * FROM ${item.table} LIMIT 8`, 'MySQL');
+      expect(res.ok).toBe(true);
+      if (!res.ok) continue;
+      expect(res.columns).toContain(item.expectedCol);
+      for (const row of res.rows) {
+        for (const cell of row) {
+          if (typeof cell === 'string') {
+            expect(SCI_FI_SLOP_RE.test(cell)).toBe(false);
+            expect(SLOP_HASH_RE.test(cell)).toBe(false);
+          }
+        }
+      }
+    }
+
+    // Typo resolution via Damerau-Levenshtein tie-breaking: invocie_records -> invoices
+    exec.reset();
+    const typoRes = await exec.execute('SELECT * FROM invocie_records LIMIT 5', 'MySQL');
+    expect(typoRes.ok).toBe(true);
+    if (typoRes.ok) {
+      const joinedCols = typoRes.columns.join(',').toLowerCase();
+      expect(joinedCols).toMatch(/invoice|amount|billing|payment/);
+      expect(joinedCols).not.toMatch(/patient|heart_rate/);
+    }
+  }, 15000);
 });

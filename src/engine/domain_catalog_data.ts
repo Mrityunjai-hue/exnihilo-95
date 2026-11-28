@@ -208,7 +208,7 @@ export const EXPANDED_DOMAIN_CATALOG: Record<string, DomainTableSpec> = {
       { name: 'tax_amount', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.commerce.price({ min: 20, max: 600, dec: 2 })) },
       { name: 'total_amount', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.commerce.price({ min: 220, max: 6600, dec: 2 })) },
       { name: 'status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['PAID', 'PENDING', 'OVERDUE', 'DRAFT']) },
-      { name: 'due_date', logicalType: 'DATE', fakerGenerator: () => faker.date.future({ years: 0.2 }).toISOString().split('T')[0] }
+      { name: 'due_date', logicalType: 'DATE', fakerGenerator: () => faker.date.soon({ days: 60 }).toISOString().split('T')[0] }
     ]
   },
 

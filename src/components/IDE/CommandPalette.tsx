@@ -6,11 +6,11 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import type { TableEntryDTO } from '../../engine/worker/catalogAdapter';
-import { TablesArtifactIcon } from '../Brand/ExIcons';
+import { BoltSelectIcon, TablesArtifactIcon } from '../Brand/ExIcons';
 
 export interface CommandPaletteAction {
   id: string;
-  icon: string;
+  icon: React.ReactNode;
   label: string;
   shortcut?: string;
   onRun: () => void;
@@ -90,8 +90,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         }}
       >
         <div className="win95-titlebar" style={{ padding: '4px 8px' }}>
-          <div className="win95-titlebar-text" style={{ fontSize: '11px', fontWeight: 'bold' }}>
-            <span>⌘ Command Palette</span>
+          <div className="win95-titlebar-text" style={{ fontSize: '11px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <BoltSelectIcon size={12} color="#ffffff" />
+            <span>Command Palette</span>
           </div>
           <button className="win95-btn-titlebar" onClick={onClose}>
             ✕

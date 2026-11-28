@@ -124,13 +124,43 @@ test.describe('Multi-Tab Query & Results Workflow Spec', () => {
       await expect(sortIndicator).toBeVisible();
     }
 
-    // Test CSV Export file download event
-    const csvBtn = resultsPane.locator('button:has-text("CSV")');
-    await expect(csvBtn).toBeVisible();
+    // Test CSV Export file download event via Export dropdown
+    const exportBtn = resultsPane.locator('button:has-text("Export")').first();
+    await expect(exportBtn).toBeVisible();
+    await exportBtn.click({ force: true });
+
+    const csvOption = resultsPane.locator('text=Export as CSV File').first();
+    await expect(csvOption).toBeVisible();
 
     const downloadPromise = page.waitForEvent('download');
-    await csvBtn.click({ force: true });
+    await csvOption.click({ force: true });
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toContain('.csv');
+  });
+
+  test('4. Mobile 390x844 Viewport & Pregnancy Table Synthesis (Zero Slop)', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.waitForTimeout(3300);
+
+    // Ensure zero horizontal overflow across mobile app-shell
+    const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(hasOverflow).toBe(false);
+
+    // Verify 3 mobile tabs (Chat, Tables, API Key) and no Insights tab
+    const nav = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    await expect(nav).toBeVisible();
+    await expect(nav.getByRole('button', { name: /Chat/i })).toBeVisible();
+    await expect(nav.getByRole('button', { name: /Tables/i })).toBeVisible();
+    await expect(nav.getByRole('button', { name: /API Key/i })).toBeVisible();
+    await expect(nav.getByRole('button', { name: /Insights/i })).toHaveCount(0);
+
+    // Execute SELECT * FROM pregnancy LIMIT 5 and verify domain-authentic schema
+    const composer = page.getByPlaceholder('Write SQL query...');
+    await composer.fill('SELECT * FROM pregnancy LIMIT 5;');
+    await page.getByRole('button', { name: /Run SQL/i }).click({ force: true });
+
+    await expect(page.getByText('gestational_week')).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText(/Vertex Pregnancy/i)).toHaveCount(0);
   });
 });

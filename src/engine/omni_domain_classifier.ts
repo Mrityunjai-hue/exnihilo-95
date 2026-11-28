@@ -207,7 +207,7 @@ function matchContextualDomainPack(singularName: string, tokens: string[]): Doma
   }
 
   // Fitness, Wellness & Nutrition
-  if (hasAny(['workout', 'exercise', 'fitness', 'gym', 'calorie', 'sleep', 'meditation', 'yoga', 'cardio', 'nutrition', 'hydration', 'strava'])) {
+  if (hasAny(['workout', 'exercise', 'fitness', 'gym', 'calorie', 'meditation', 'yoga', 'cardio', 'nutrition', 'hydration', 'strava'])) {
     return [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: 'session_code', logicalType: 'VARCHAR', fakerGenerator: () => `FIT-${faker.string.alphanumeric(5).toUpperCase()}` },
@@ -548,6 +548,115 @@ function matchContextualDomainPack(singularName: string, tokens: string[]): Doma
     ];
   }
 
+  // Obstetrics, Pregnancy & Maternal Care
+  if (hasAny(['pregnancy', 'prenatal', 'maternity', 'obstetric', 'obstetrics', 'trimester', 'fetal', 'postpartum', 'birth', 'midwife', 'ultrasound', 'gestation', 'lactation', 'nicu'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'patient_ref', logicalType: 'VARCHAR', fakerGenerator: () => `OB-${faker.string.numeric(6)}` },
+      { name: 'gestational_week', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 6, max: 40 }) },
+      { name: 'trimester', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['First Trimester', 'Second Trimester', 'Third Trimester']) },
+      { name: 'risk_category', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Low Risk', 'Routine Monitoring', 'Gestational Follow-up', 'High Priority']) },
+      { name: 'fetal_heart_rate_bpm', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 118, max: 162 }) },
+      { name: 'blood_pressure_mmhg', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['112/72', '118/76', '124/78', '108/68', '128/82']) },
+      { name: 'checkup_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['SCHEDULED', 'VITALS_NORMAL', 'ULTRASOUND_DONE', 'FOLLOW_UP_BOOKED']) },
+      { name: 'estimated_due_date', logicalType: 'DATE', fakerGenerator: () => faker.date.soon({ days: 180 }).toISOString().substring(0, 10) },
+    ];
+  }
+
+  // Dental, Vision, Sleep, Therapy & Pharmacy Care
+  if (hasAny(['dentist', 'dental', 'orthodont', 'optometry', 'vision', 'eyewear', 'therapy', 'counseling', 'sleep', 'apnea', 'insomnia', 'allergy', 'pharmacy', 'prescription', 'blood_donor', 'immunization'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'case_ref', logicalType: 'VARCHAR', fakerGenerator: () => `CARE-${faker.string.alphanumeric(5).toUpperCase()}` },
+      { name: 'care_specialty', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Preventive Checkup', 'Diagnostic Screening', 'Sleep & Airway Study', 'Vision Assessment', 'Outpatient Care']) },
+      { name: 'clinician_name', logicalType: 'VARCHAR', fakerGenerator: () => `Dr. ${faker.person.fullName()}` },
+      { name: 'severity_or_grade', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Mild', 'Moderate', 'Normal Baseline', 'Managed']) },
+      { name: 'follow_up_days', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 7, max: 180 }) },
+      { name: 'visit_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['COMPLETED', 'SCHEDULED', 'MONITORING', 'PRESCRIPTION_ISSUED']) },
+      { name: 'visit_date', logicalType: 'DATE', fakerGenerator: () => faker.date.recent({ days: 60 }).toISOString().substring(0, 10) },
+    ];
+  }
+
+  // Weddings, Celebrations & Ceremonies
+  if (hasAny(['wedding', 'marriage', 'bride', 'groom', 'anniversary', 'honeymoon', 'banquet', 'catering', 'bridal', 'engagement'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'event_code', logicalType: 'VARCHAR', fakerGenerator: () => `WED-${faker.string.alphanumeric(5).toUpperCase()}` },
+      { name: 'venue_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Conservatory Gardens', 'Lakeview Pavilion', 'Old Stone Estate', 'Botanical Hall', 'Harbor Terrace']) },
+      { name: 'city', logicalType: 'VARCHAR', fakerGenerator: () => faker.location.city() },
+      { name: 'guest_count', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 40, max: 280 }) },
+      { name: 'budget_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 6500, max: 68000, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'planning_stage', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['VENUE_LOCKED', 'CATERING_FINALIZED', 'RSVP_OPEN', 'CONFIRMED']) },
+      { name: 'event_date', logicalType: 'DATE', fakerGenerator: () => faker.date.soon({ days: 240 }).toISOString().substring(0, 10) },
+    ];
+  }
+
+  // Civic, Immigration, Voting, Permits & Tax Compliance
+  if (hasAny(['visa', 'immigration', 'citizenship', 'asylum', 'election', 'ballot', 'voter', 'precinct', 'referendum', 'tax', 'audit', 'irs', 'filing', 'permit', 'zoning'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'docket_ref', logicalType: 'VARCHAR', fakerGenerator: () => `CIV-${faker.string.numeric(7)}` },
+      { name: 'jurisdiction', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Federal District 4', 'Metro Civic Office', 'State Registry Dept', 'Regional Consulate', 'Municipal Clerk']) },
+      { name: 'classification', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Standard Filing', 'Priority Review', 'Annual Return', 'Renewal Application', 'General Ballot']) },
+      { name: 'assessed_amount_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 35, max: 4800, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'processing_stage', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['SUBMITTED', 'VERIFIED', 'IN_REVIEW', 'APPROVED']) },
+      { name: 'submitted_date', logicalType: 'DATE', fakerGenerator: () => faker.date.recent({ days: 90 }).toISOString().substring(0, 10) },
+    ];
+  }
+
+  // Insurance, Underwriting & Policies
+  if (hasAny(['insurance', 'policyholder', 'deductible', 'premium', 'underwriting', 'actuarial', 'coverage', 'beneficiary'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'policy_number', logicalType: 'VARCHAR', fakerGenerator: () => `POL-${faker.string.alphanumeric(7).toUpperCase()}` },
+      { name: 'coverage_line', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Comprehensive Health', 'Commercial Liability', 'Auto Protection', 'Homeowners Plus', 'Term Life']) },
+      { name: 'annual_premium_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 480, max: 4200, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'deductible_usd', logicalType: 'INTEGER', fakerGenerator: () => faker.helpers.arrayElement([250, 500, 1000, 1500, 2500]) },
+      { name: 'policy_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['ACTIVE', 'BOUND', 'RENEWAL_DUE', 'UNDER_REVIEW']) },
+      { name: 'effective_date', logicalType: 'DATE', fakerGenerator: () => faker.date.recent({ days: 180 }).toISOString().substring(0, 10) },
+    ];
+  }
+
+  // Charity, Donations, Nonprofits & Volunteering
+  if (hasAny(['charity', 'donor', 'fundraiser', 'nonprofit', 'philanthropy', 'volunteer', 'shelter', 'relief'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'campaign_code', logicalType: 'VARCHAR', fakerGenerator: () => `GIV-${faker.string.alphanumeric(5).toUpperCase()}` },
+      { name: 'program_area', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Community Food Bank', 'Youth STEM Fund', 'Disaster Relief', 'Clean Water Grant', 'Public Literacy']) },
+      { name: 'donor_tier', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Monthly Supporter', 'Patron', 'Foundation Grant', 'Community Gift']) },
+      { name: 'pledge_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 25, max: 2500, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'disbursement_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['DISBURSED', 'MATCHED', 'RECEIVED', 'COMMITTED']) },
+      { name: 'recorded_date', logicalType: 'DATE', fakerGenerator: () => faker.date.recent({ days: 60 }).toISOString().substring(0, 10) },
+    ];
+  }
+
+  // Automotive, Traffic, Parking & Rentals
+  if (hasAny(['traffic', 'accident', 'collision', 'parking', 'toll', 'car_rental', 'odometer', 'garage', 'ev_charger', 'charging'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'unit_code', logicalType: 'VARCHAR', fakerGenerator: () => `AUTO-${faker.string.alphanumeric(5).toUpperCase()}` },
+      { name: 'corridor_zone', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['I-95 Northbound', 'Downtown Sector B', 'Airport Garage T2', 'Ring Road East', 'Metro Toll Plaza']) },
+      { name: 'vehicle_class', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Compact EV', 'Hybrid Sedan', 'Crossover SUV', 'Commercial Van']) },
+      { name: 'rate_or_metric', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 12.5, max: 148.0, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['ACTIVE', 'CLEARED', 'IN_USE', 'AVAILABLE']) },
+      { name: 'logged_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 14 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
+
+  // Veterinary, Grooming, Salon & Local Services
+  if (hasAny(['veterinary', 'vet', 'grooming', 'salon', 'haircut', 'barber', 'spa', 'laundry', 'plumbing', 'hvac', 'repair', 'tailor'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'ticket_code', logicalType: 'VARCHAR', fakerGenerator: () => `SRV-${faker.string.alphanumeric(5).toUpperCase()}` },
+      { name: 'service_type', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Wellness Exam', 'Full Diagnostic', 'Standard Session', 'Priority Dispatch', 'Follow-Up Tune']) },
+      { name: 'specialist_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.person.fullName() },
+      { name: 'duration_mins', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 25, max: 120 }) },
+      { name: 'fee_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 35, max: 240, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'service_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['COMPLETED', 'CONFIRMED', 'IN_PROGRESS', 'CHECKED_IN']) },
+      { name: 'scheduled_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 21 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
+
   return null;
 }
 
@@ -570,7 +679,7 @@ export function generateContextualSchema(singularName: string, tokens: string[] 
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: `${clean}_code`, logicalType: 'VARCHAR', fakerGenerator: () => `${clean.slice(0, 3).toUpperCase()}-${faker.string.alphanumeric(6).toUpperCase()}` },
       { name: 'category', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Primary', 'Scheduled', 'Priority', 'Routine']) },
-      { name: 'region', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['North America', 'Europe West', 'Asia Pacific', 'Nordics']) },
+      { name: 'region', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['North America', 'Europe West', 'Asia Pacific', 'Latin America']) },
       { name: 'intensity_score', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 10.0, max: 99.0, fractionDigits: 1 }).toFixed(1)) },
       { name: 'status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['VERIFIED', 'ACTIVE', 'COMPLETED', 'PENDING']) },
       { name: 'occurred_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 45 }).toISOString().replace('T', ' ').substring(0, 19) },
@@ -584,7 +693,7 @@ export function generateContextualSchema(singularName: string, tokens: string[] 
     return [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: `${clean}_code`, logicalType: 'VARCHAR', fakerGenerator: () => `${clean.slice(0, 3).toUpperCase()}-${faker.string.numeric(4)}` },
-      { name: `${clean}_name`, logicalType: 'VARCHAR', fakerGenerator: () => `${faker.helpers.arrayElement(['Northern', 'Harbor', 'Meridian', 'Crestwood', 'Solstice', 'Highland'])} ${label}` },
+      { name: `${clean}_name`, logicalType: 'VARCHAR', fakerGenerator: () => `${faker.location.city()} ${label}` },
       { name: 'city', logicalType: 'VARCHAR', fakerGenerator: () => faker.location.city() },
       { name: 'capacity', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 25, max: 1200 }) },
       { name: 'status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['OPEN', 'ACTIVE', 'AT_CAPACITY', 'MAINTENANCE']) },
@@ -592,14 +701,28 @@ export function generateContextualSchema(singularName: string, tokens: string[] 
     ];
   }
 
-  // Balanced clean Entity schema (zero generic slop, zero #123 hashes)
+  // Morphological State, Condition, Process & Lifecycle nouns (e.g. compliance, parenting, mentorship, arbitration)
+  const isStateOrProcess = /(ancy|ency|tion|sion|ment|ness|ity|ship|hood|ing)$/.test(clean) && clean.length >= 6;
+  if (isStateOrProcess) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'case_ref', logicalType: 'VARCHAR', fakerGenerator: () => `${clean.slice(0, 3).toUpperCase()}-${faker.string.numeric(5)}` },
+      { name: 'subject', logicalType: 'VARCHAR', fakerGenerator: () => `${label} Cohort ${faker.string.alpha({ length: 1, casing: 'upper' })}-${faker.number.int({ min: 1, max: 9 })}` },
+      { name: 'stage', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Initial Intake', 'Active Progression', 'Milestone Review', 'Completed']) },
+      { name: 'duration_days', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 5, max: 180 }) },
+      { name: 'priority', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Standard', 'Elevated', 'Routine', 'Focused']) },
+      { name: 'updated_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 45 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
+
+  // Neutral real-world entity fallback (zero sci-fi Vertex/Solstice slop, zero #123 hashes)
   return [
     { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
-    { name: `${clean}_code`, logicalType: 'VARCHAR', fakerGenerator: () => `${clean.slice(0, 3).toUpperCase()}-${faker.string.alphanumeric(6).toUpperCase()}` },
-    { name: 'title', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.helpers.arrayElement(['Meridian', 'Nordic', 'Horizon', 'Vertex', 'Cascade', 'Solstice'])} ${label}` },
-    { name: 'category', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Core', 'Standard', 'Precision', 'Specialty']) },
-    { name: 'rating_score', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 65.0, max: 99.4, fractionDigits: 1 }).toFixed(1)) },
+    { name: 'record_code', logicalType: 'VARCHAR', fakerGenerator: () => `${clean.slice(0, 3).toUpperCase()}-${faker.string.alphanumeric(6).toUpperCase()}` },
+    { name: `${clean}_label`, logicalType: 'VARCHAR', fakerGenerator: () => `${faker.location.city()} ${label} Group` },
+    { name: 'classification', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Standard', 'Regional', 'Priority', 'General']) },
+    { name: 'metric_value', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 15.0, max: 98.5, fractionDigits: 1 }).toFixed(1)) },
     { name: 'status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['ACTIVE', 'VERIFIED', 'IN_REVIEW', 'ARCHIVED']) },
-    { name: 'recorded_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 45 }).toISOString().replace('T', ' ').substring(0, 19) },
+    { name: 'updated_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 45 }).toISOString().replace('T', ' ').substring(0, 19) },
   ];
 }

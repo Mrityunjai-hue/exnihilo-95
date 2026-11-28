@@ -135,10 +135,10 @@ function generateVarchar(colName: string, tableName: string): string {
     if (t.includes('comp') || t.includes('org') || t.includes('vendor') || t.includes('agency')) {
       return faker.company.name();
     }
-    // Contextual domain label (zero generic #123 slop)
+    // Contextual domain label (zero generic #123 or sci-fi slop)
     const cleanTbl = t.replace(/[^a-zA-Z0-9]/g, '');
     const tblTitle = cleanTbl ? cleanTbl.charAt(0).toUpperCase() + cleanTbl.slice(1) : 'Entity';
-    return `${faker.helpers.arrayElement(['Meridian', 'Nordic', 'Horizon', 'Vertex', 'Cascade', 'Solstice', 'Harbor', 'Apex'])} ${tblTitle}`;
+    return `${faker.location.city()} ${tblTitle}`;
   }
 
   if (n === 'title' || n === 'job_title') return faker.person.jobTitle();

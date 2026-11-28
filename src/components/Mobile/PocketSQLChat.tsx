@@ -113,6 +113,24 @@ const WELCOME_MSG = (): ChatMessage => ({
   text: 'ExNihilo 95 Pocket Kernel ready. Run SQL or switch to AI mode — missing tables synthesize automatically!',
 });
 
+function extractCreateTableColumns(sql?: string): Array<{ name: string; type: string }> {
+  if (!sql || !/\bCREATE\s+TABLE\b/i.test(sql)) return [];
+  const match = sql.match(/CREATE\s+TABLE\s+[^(]+\(([\s\S]+)\)/i);
+  if (!match) return [];
+  return match[1]
+    .split(/,(?![^()]*\))/)
+    .map((part) => part.trim())
+    .filter((part) => part && !/^(PRIMARY\s+KEY|FOREIGN\s+KEY|CONSTRAINT|UNIQUE|CHECK)\b/i.test(part))
+    .slice(0, 8)
+    .map((part) => {
+      const tokens = part.replace(/^["`\[]|["`\]]/g, '').split(/\s+/);
+      const name = (tokens[0] || '').replace(/["`\]]/g, '');
+      const type = (tokens[1] || 'TEXT').toUpperCase();
+      return { name, type };
+    })
+    .filter((c) => Boolean(c.name));
+}
+
 const STARTER_CHIPS: Array<{ kind: 'select' | 'join' | 'group' | 'niche'; label: string; sql: string }> = [
   { kind: 'select', label: 'Beehive Colonies', sql: 'SELECT * FROM beehive_colonies LIMIT 12;' },
   { kind: 'join', label: 'JOIN orders + customers', sql: 'SELECT o.id AS order_id, c.first_name, c.country, o.total_amount FROM orders o JOIN customers c ON o.customer_id = c.id LIMIT 15;' },
@@ -204,7 +222,22 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
   const [activeSubResultTab, setActiveSubResultTab] = useState<Record<string, number>>({});
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [quotaTick, setQuotaTick] = useState(0);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   const showToast = (msg: string) => {
     setToastText(msg);
@@ -824,9 +857,18 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
               <span style={{ color: '#ffffff', fontSize: '11px', fontWeight: 800, whiteSpace: 'nowrap' }}>
                 ExNihilo 95
               </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '3px', fontSize: '9.5px', color: '#e0f2fe', fontWeight: 700 }}>
-                <span style={{ width: '5px', height: '5px', backgroundColor: '#22c55e', borderRadius: '50%', display: 'inline-block' }} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '9.5px', color: isOnline ? '#e0f2fe' : '#fde68a', fontWeight: 700 }}>
+                <span
+                  style={{
+                    width: '5px',
+                    height: '5px',
+                    backgroundColor: isOnline ? '#22c55e' : '#f59e0b',
+                    borderRadius: '50%',
+                    display: 'inline-block',
+                  }}
+                />
                 <span>{dialect}</span>
+                {!isOnline && <span style={{ opacity: 0.9 }}>· Offline WASM</span>}
                 <span style={{ fontSize: '8px' }}>▾</span>
               </div>
             </div>
@@ -1172,6 +1214,31 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                           </div>
 
                           {msg.text && <div style={{ fontSize: '11.5px', color: '#1e293b', lineHeight: 1.35 }}>{msg.text}</div>}
+
+                          {msg.sql && (() => {
+                            const ddlCols = extractCreateTableColumns(msg.sql);
+                            if (ddlCols.length === 0) return null;
+                            return (
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                {ddlCols.map((c) => (
+                                  <span
+                                    key={c.name}
+                                    style={{
+                                      fontSize: '9.5px',
+                                      backgroundColor: '#f3e8ff',
+                                      color: '#581c87',
+                                      border: '1px solid #d8b4fe',
+                                      borderRadius: '9999px',
+                                      padding: '2px 7px',
+                                      fontFamily: 'Consolas, monospace',
+                                    }}
+                                  >
+                                    {c.name} <span style={{ opacity: 0.65 }}>{c.type}</span>
+                                  </span>
+                                ))}
+                              </div>
+                            );
+                          })()}
 
                           {msg.sql && (
                             <pre

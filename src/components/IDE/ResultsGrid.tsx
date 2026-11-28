@@ -23,6 +23,8 @@ import {
   BoltSelectIcon,
   ChartBarsIcon,
   CopySheetsIcon,
+  EditNibIcon,
+  JsonBracesIcon,
   RerunCycleIcon,
   SearchLensIcon,
   TablesArtifactIcon,
@@ -779,37 +781,42 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
                 <div
                   className="win95-menu-item"
                   onClick={() => { handleExportCSV(); setExportMenuOpen(false); }}
-                  style={{ padding: '4px 8px', fontSize: '11px', cursor: 'pointer' }}
+                  style={{ padding: '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  📄 Export as CSV File
+                  <CopySheetsIcon size={12} />
+                  <span>Export as CSV File</span>
                 </div>
                 <div
                   className="win95-menu-item"
                   onClick={() => { handleExportExcel(); setExportMenuOpen(false); }}
-                  style={{ padding: '4px 8px', fontSize: '11px', cursor: 'pointer' }}
+                  style={{ padding: '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  📗 Export as Excel Sheet (.xls)
+                  <TablesArtifactIcon size={12} color="#15803d" />
+                  <span>Export as Excel Sheet (.xls)</span>
                 </div>
                 <div
                   className="win95-menu-item"
                   onClick={() => { handleExportJSON(); setExportMenuOpen(false); }}
-                  style={{ padding: '4px 8px', fontSize: '11px', cursor: 'pointer' }}
+                  style={{ padding: '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  📋 Export as JSON File
+                  <JsonBracesIcon size={12} />
+                  <span>Export as JSON File</span>
                 </div>
                 <div
                   className="win95-menu-item"
                   onClick={() => { handleExportSQL(); setExportMenuOpen(false); }}
-                  style={{ padding: '4px 8px', fontSize: '11px', cursor: 'pointer' }}
+                  style={{ padding: '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  📝 Export as SQL INSERTs
+                  <EditNibIcon size={12} />
+                  <span>Export as SQL INSERTs</span>
                 </div>
                 <div
                   className="win95-menu-item"
                   onClick={() => { handleExportDDL(); setExportMenuOpen(false); }}
-                  style={{ padding: '4px 8px', fontSize: '11px', cursor: 'pointer' }}
+                  style={{ padding: '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  📜 Export as DDL Schema
+                  <BoltSelectIcon size={12} />
+                  <span>Export as DDL Schema</span>
                 </div>
               </div>
             )}
