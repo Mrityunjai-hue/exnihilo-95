@@ -13,9 +13,10 @@ import {
   getUserApiKey,
   remainingSharedCalls,
   removeUserApiKey,
-  setUserApiKey,
+  verifyAndSaveUserApiKey,
 } from '../../utils/apiQuota';
 import {
+  AlertHexIcon,
   EyeClosedIcon,
   EyeOpenIcon,
   KeyArtifactIcon,
@@ -30,7 +31,8 @@ interface MobileApiKeyTabProps {
 export const MobileMoreTab: React.FC<MobileApiKeyTabProps> = ({ onKeyUpdated }) => {
   const [keyInput, setKeyInput] = useState(() => getUserApiKey());
   const [showKey, setShowKey] = useState(false);
-  const [savedNotice, setSavedNotice] = useState('');
+  const [savedNotice, setSavedNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [isValidating, setIsValidating] = useState(false);
 
   const maskedKey = getMaskedApiKey();
   const remaining = remainingSharedCalls();
@@ -163,16 +165,29 @@ export const MobileMoreTab: React.FC<MobileApiKeyTabProps> = ({ onKeyUpdated }) 
             <button
               type="button"
               className="ex-pill-primary"
-              onClick={() => {
-                setUserApiKey(keyInput);
-                setSavedNotice(keyInput.trim() ? 'Key saved securely on this device.' : 'Key cleared.');
-                onKeyUpdated?.();
-                setTimeout(() => setSavedNotice(''), 2500);
+              disabled={isValidating}
+              onClick={async () => {
+                setSavedNotice(null);
+                setIsValidating(true);
+                const result = await verifyAndSaveUserApiKey(keyInput);
+                setIsValidating(false);
+                if (result.ok) {
+                  setSavedNotice({
+                    ok: true,
+                    text: keyInput.trim() ? 'Verified & saved securely on this device.' : 'Key cleared.',
+                  });
+                  onKeyUpdated?.();
+                } else {
+                  setSavedNotice({
+                    ok: false,
+                    text: result.error || 'Invalid Gemini API key.',
+                  });
+                }
               }}
               style={{ flex: 1, minHeight: '44px', fontSize: '12px' }}
             >
               <VerifiedSealIcon size={14} color="#ffffff" />
-              <span>Save API Key</span>
+              <span>{isValidating ? 'Verifying Key...' : 'Verify & Save Key'}</span>
             </button>
 
             {maskedKey && (
@@ -183,9 +198,8 @@ export const MobileMoreTab: React.FC<MobileApiKeyTabProps> = ({ onKeyUpdated }) 
                   removeUserApiKey();
                   setKeyInput('');
                   setShowKey(false);
-                  setSavedNotice('Key removed from this browser.');
+                  setSavedNotice({ ok: true, text: 'Key removed from this browser.' });
                   onKeyUpdated?.();
-                  setTimeout(() => setSavedNotice(''), 2500);
                 }}
                 style={{ minHeight: '44px', padding: '0 14px', color: '#b91c1c', fontSize: '11.5px' }}
               >
@@ -196,9 +210,9 @@ export const MobileMoreTab: React.FC<MobileApiKeyTabProps> = ({ onKeyUpdated }) 
           </div>
 
           {savedNotice && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: '#15803d', fontWeight: 'bold' }}>
-              <VerifiedSealIcon size={13} color="#15803d" />
-              <span>{savedNotice}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: savedNotice.ok ? '#15803d' : '#b91c1c', fontWeight: 'bold' }}>
+              {savedNotice.ok ? <VerifiedSealIcon size={13} color="#15803d" /> : <AlertHexIcon size={13} color="#b91c1c" />}
+              <span>{savedNotice.text}</span>
             </div>
           )}
 

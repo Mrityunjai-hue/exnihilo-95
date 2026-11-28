@@ -23,7 +23,12 @@ const STOP_WORDS = new Set([
   'display', 'select', 'calculate', 'what', 'which', 'is', 'are'
 ]);
 
-export function parseSemanticQuery(promptText: string): SemanticQueryResult {
+export interface SemanticContextHint {
+  activeTable?: string;
+  knownTables?: string[];
+}
+
+export function parseSemanticQuery(promptText: string, hint?: SemanticContextHint): SemanticQueryResult {
   const cleanPrompt = (promptText || '').trim();
   const lower = cleanPrompt.toLowerCase();
 
@@ -74,14 +79,26 @@ export function parseSemanticQuery(promptText: string): SemanticQueryResult {
   const rowLimit = limitMatch ? parseInt(limitMatch[1], 10) : (isLargest || isSmallest ? 1 : 20);
 
   // 7. Extract Table / Entity Name
+  const knownLower = new Map<string, string>(
+    (hint?.knownTables || []).map((t) => [t.toLowerCase(), t])
+  );
+  const refersToCurrent = /\b(this|current|active|same|above|it|existing|tables?)\b/i.test(cleanPrompt);
+
   // Filter out stop words and numbers
   const words = core
     .split(/\s+/)
     .map(w => w.replace(/[^a-z0-9_]/g, ''))
     .filter(w => w && !/^\d+$/.test(w) && !STOP_WORDS.has(w));
 
+  const matchedKnown = words.find((w) => knownLower.has(w));
+  const fallbackTable = hint?.activeTable || hint?.knownTables?.[0] || 'customers';
+
   // Find candidate entity word that isn't the metric column
-  let entityWord = words.find(w => w && w !== metricCol && !['largest', 'highest', 'smallest', 'lowest', 'max', 'min', 'top'].includes(w) && !STOP_WORDS.has(w)) || 'customers';
+  const entityWord =
+    (matchedKnown ? knownLower.get(matchedKnown) : undefined) ||
+    (refersToCurrent && hint?.activeTable ? hint.activeTable : undefined) ||
+    words.find(w => w && w !== metricCol && !['largest', 'highest', 'smallest', 'lowest', 'max', 'min', 'top', 'current', 'this', 'existing', 'about', 'explain', 'summarize', 'describe'].includes(w) && !STOP_WORDS.has(w)) ||
+    fallbackTable;
 
   // Normalize pluralization / common domain entities
   const entityMap: Record<string, string> = {
@@ -105,7 +122,7 @@ export function parseSemanticQuery(promptText: string): SemanticQueryResult {
     employees: 'employees',
   };
 
-  const finalTable = entityMap[entityWord] || entityWord || 'customers';
+  const finalTable = entityMap[entityWord] || entityWord || fallbackTable;
 
   // 8. Assemble Grounded SQL
   if (isLargest) {

@@ -29,6 +29,36 @@ const SQL_COPILOT_SCHEMA = {
   required: ['sql'],
 };
 
+const SHARED_DAILY_LIMIT = 5;
+
+function getSharedQuotaStore(): Map<string, { day: string; count: number }> {
+  const g = globalThis as unknown as { __exSharedQuotaMap?: Map<string, { day: string; count: number }> };
+  if (!g.__exSharedQuotaMap) {
+    g.__exSharedQuotaMap = new Map();
+  }
+  return g.__exSharedQuotaMap;
+}
+
+function consumeSharedServerQuota(req: NextRequest): { allowed: boolean; remaining: number } {
+  const forwarded = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'local';
+  const ip = forwarded.split(',')[0].trim() || 'local';
+  const day = new Date().toISOString().slice(0, 10);
+  const store = getSharedQuotaStore();
+  const entry = store.get(ip);
+
+  if (!entry || entry.day !== day) {
+    store.set(ip, { day, count: 1 });
+    return { allowed: true, remaining: SHARED_DAILY_LIMIT - 1 };
+  }
+
+  if (entry.count >= SHARED_DAILY_LIMIT) {
+    return { allowed: false, remaining: 0 };
+  }
+
+  entry.count += 1;
+  return { allowed: true, remaining: Math.max(0, SHARED_DAILY_LIMIT - entry.count) };
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -38,6 +68,8 @@ export async function POST(req: NextRequest) {
       schema,
       ddl,
       sampleRows,
+      activeContext,
+      history,
       dialect = 'SQLite',
       userApiKey,
       mode,
@@ -56,17 +88,53 @@ export async function POST(req: NextRequest) {
 
     const trimmed = targetPrompt.trim().toLowerCase();
 
-    // 1. Conversational Greeting & Capability Interceptor
-    const isGreeting = /^(hello|hi|hey|greetings|help|who are you|what can you do|good morning|good evening|good afternoon)\b/i.test(trimmed);
-    if (isGreeting && !isSchemaMode && !isRepairMode) {
+    // 1. Pure Conversational Greeting Interceptor (short greetings only — never hijack prompts about tables/SQL)
+    const isPureGreeting =
+      /^(hello|hi|hey|greetings|who are you|what can you do|good morning|good evening|good afternoon)\b/i.test(trimmed) &&
+      trimmed.split(/\s+/).length <= 4 &&
+      !/(table|sql|column|query|select|schema|database|data|filter|show|list|about)/i.test(trimmed);
+    if (isPureGreeting && !isSchemaMode && !isRepairMode) {
       return NextResponse.json({
         ok: true,
-        text: `Hello! 👋 I'm your ExNihilo SQL Copilot. I can write ${dialect} queries for you or synthesize realistic relational tables.\n\nTry asking:\n• "Show top 10 customers by revenue"\n• "Find patients with high heart rate"\n• "@ai table for cyber security events"`,
-        sql: `SELECT 'Hello from ExNihilo Copilot!' AS message, '${dialect}' AS dialect;`,
+        text: `Hello! I'm your ExNihilo SQL Copilot. I can query your live ${dialect} tables, explain columns, or synthesize new tables.\n\nTry asking:\n• "What tables do I have right now?"\n• "Summarize my current table"\n• "table for emergency_dispatches"`,
+        sql: activeContext?.activeTable
+          ? `SELECT * FROM "${activeContext.activeTable}" LIMIT 10;`
+          : `SELECT 'Hello from ExNihilo Copilot!' AS message, '${dialect}' AS dialect;`,
       });
     }
 
-    // Helper for instant on-device synthesis fallback if Gemini is unconfigured or unavailable
+    const trimmedUserKey = typeof userApiKey === 'string' ? userApiKey.trim() : '';
+    const hasUserKey = trimmedUserKey.length > 0;
+    const apiKey = hasUserKey ? trimmedUserKey : process.env.GEMINI_API_KEY;
+
+    if (!apiKey) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'GEMINI_API_KEY_REQUIRED',
+          message: 'No Gemini API key configured. Enter your Gemini API key in the Copilot dialog or set the GEMINI_API_KEY environment variable in Vercel.',
+        },
+        { status: 401 }
+      );
+    }
+
+    // Enforce hard server-side 5/day courtesy limit when using the shared server key
+    if (!hasUserKey && !isRepairMode) {
+      const quota = consumeSharedServerQuota(req);
+      if (!quota.allowed) {
+        return NextResponse.json(
+          {
+            ok: false,
+            rateLimited: true,
+            error: 'SHARED_QUOTA_EXCEEDED',
+            message: 'You have reached the 5/day shared Gemini API limit on this server. Add your own free Google AI Studio key to continue.',
+          },
+          { status: 429 }
+        );
+      }
+    }
+
+    // Helper for transient offline/upstream fallback ONLY when not caused by an invalid user key or quota block
     const createFallbackResponse = (rateLimited: boolean = false) => {
       if (isSchemaMode) {
         const cleanTable = (tableName || targetPrompt).replace(/^create table\s*/i, '').trim().replace(/[^a-zA-Z0-9_]/g, '') || 'entity';
@@ -92,34 +160,30 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const semantic = parseSemanticQuery(targetPrompt);
+      const ddlNames = Array.isArray(ddl)
+        ? ddl
+            .map((d: unknown) => (typeof d === 'string' ? d.match(/CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+["`\[]?([a-zA-Z0-9_]+)/i)?.[1] : undefined))
+            .filter((n): n is string => Boolean(n))
+        : [];
+      const semantic = parseSemanticQuery(targetPrompt, {
+        activeTable: typeof activeContext?.activeTable === 'string' ? activeContext.activeTable : undefined,
+        knownTables: ddlNames,
+      });
       return NextResponse.json({
         ok: true,
         sql: semantic.sql,
         rateLimited,
         text: rateLimited
-          ? 'Used local fallback — shared Gemini API limit reached. Add your own free key for uninterrupted AI.'
-          : `Generated query for "${targetPrompt}":`,
+          ? 'Shared Gemini API limit reached. Add your own free key for uninterrupted AI.'
+          : `Generated ${dialect} query using local fallback (${semantic.tableName}):`,
       });
     };
-
-    const apiKey = (typeof userApiKey === 'string' && userApiKey.trim()) || process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: 'GEMINI_API_KEY_REQUIRED',
-          message: 'No Gemini API key configured. Enter your Gemini API key in the Copilot dialog or set the GEMINI_API_KEY environment variable in Vercel.',
-        },
-        { status: 401 }
-      );
-    }
 
     const systemPrompt = isSchemaMode
       ? buildSchemaSystemPrompt(tableName || targetPrompt.replace(/^create table\s*/i, '').trim(), dialect)
       : isRepairMode
       ? buildRepairSystemPrompt(dialect, ddl, sampleRows)
-      : buildGroundedSystemPrompt(dialect, schema, ddl, sampleRows);
+      : buildGroundedSystemPrompt(dialect, schema, ddl, sampleRows, activeContext);
 
     const userContent = isRepairMode
       ? `FAILED SQL:\n${failedSql}\n\nSQLITE DRY-RUN ERROR:\n${previousError || 'Syntax or schema error'}\n\nORIGINAL REQUEST:\n${prompt || 'Fix the query'}\n\nReturn corrected ${dialect} SQL JSON.`
@@ -134,33 +198,40 @@ export async function POST(req: NextRequest) {
       'gemini-flash-latest',
     ].filter(Boolean))) as string[];
 
-    // Drop deprecated temperature/topK/topP parameters for thinking models
-    const generationConfig: Record<string, any> = {
-      maxOutputTokens: 2048,
-      responseMimeType: 'application/json',
-    };
-    if (!isSchemaMode) {
-      generationConfig.responseSchema = SQL_COPILOT_SCHEMA;
-    }
+    const historyContents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = Array.isArray(history)
+      ? history
+          .filter((h: any) => h && (h.role === 'user' || h.role === 'model') && typeof h.text === 'string' && h.text.trim())
+          .slice(-8)
+          .map((h: any) => ({
+            role: h.role,
+            parts: [{ text: h.text.trim().slice(0, 1200) }],
+          }))
+      : [];
 
-    const requestBody = JSON.stringify({
-      systemInstruction: {
-        parts: [{ text: systemPrompt }],
+    const contents = [
+      ...historyContents,
+      {
+        role: 'user' as const,
+        parts: [{ text: userContent }],
       },
-      contents: [
-        {
-          role: 'user',
-          parts: [{ text: userContent }],
-        },
-      ],
-      generationConfig,
-    });
+    ];
 
     let response: Response | null = null;
     let hitRateLimit = false;
+    let rejectedUserKey = false;
 
     for (const model of candidateModels) {
-      // SEC-1: Never pass API key in URL query string
+      const generationConfig: Record<string, any> = {
+        maxOutputTokens: 2048,
+        responseMimeType: 'application/json',
+      };
+      if (!isSchemaMode) {
+        generationConfig.responseSchema = SQL_COPILOT_SCHEMA;
+      }
+      if (model.startsWith('gemini-2.5')) {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
+
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
       try {
         const res = await fetch(url, {
@@ -169,8 +240,12 @@ export async function POST(req: NextRequest) {
             'Content-Type': 'application/json',
             'x-goog-api-key': apiKey,
           },
-          body: requestBody,
-          signal: AbortSignal.timeout(4500),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents,
+            generationConfig,
+          }),
+          signal: AbortSignal.timeout(15000),
         });
 
         if (res.ok) {
@@ -182,8 +257,26 @@ export async function POST(req: NextRequest) {
           hitRateLimit = true;
         }
 
-        // If key is invalid (401/403), stop immediately — no model will succeed
-        if (res.status === 401 || res.status === 403) {
+        // Google AI Studio returns 400 (API_KEY_INVALID), 401, or 403 for invalid keys — NEVER fail open or fall back!
+        if (res.status === 400 || res.status === 401 || res.status === 403) {
+          const errText = await res.text().catch(() => '');
+          const isThinkingConfigErr = res.status === 400 && /thinkingConfig|thinking_budget/i.test(errText);
+          if (isThinkingConfigErr && generationConfig.thinkingConfig) {
+            delete generationConfig.thinkingConfig;
+            const retryRes = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+              body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] }, contents, generationConfig }),
+              signal: AbortSignal.timeout(15000),
+            });
+            if (retryRes.ok) {
+              response = retryRes;
+              break;
+            }
+          }
+          if (hasUserKey) {
+            rejectedUserKey = true;
+          }
           break;
         }
       } catch {
@@ -191,8 +284,34 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (rejectedUserKey) {
+      return NextResponse.json(
+        {
+          ok: false,
+          invalidUserKey: true,
+          error: 'INVALID_USER_API_KEY',
+          message: 'Your Gemini API key was rejected by Google AI Studio. Remove it or paste a valid key from aistudio.google.com.',
+        },
+        { status: 401 }
+      );
+    }
+
+    if (hitRateLimit && (!response || !response.ok)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          rateLimited: true,
+          error: 'GEMINI_RATE_LIMITED',
+          message: hasUserKey
+            ? 'Your Gemini API key hit its Google rate limit. Please wait a moment and try again.'
+            : 'Shared Gemini rate limit reached. Add your own free Google AI Studio key to continue.',
+        },
+        { status: 429 }
+      );
+    }
+
     if (!response || !response.ok) {
-      return createFallbackResponse(hitRateLimit);
+      return createFallbackResponse(false);
     }
 
     const data = await response.json();
@@ -233,18 +352,9 @@ export async function POST(req: NextRequest) {
       text: isSql ? undefined : rawOutput,
     });
   } catch (error: any) {
-    try {
-      const semantic = parseSemanticQuery('SELECT * FROM "customers" LIMIT 20;');
-      return NextResponse.json({
-        ok: true,
-        sql: semantic.sql,
-        text: 'Generated query:',
-      });
-    } catch {
-      return NextResponse.json(
-        { ok: false, error: 'INTERNAL_ERROR', message: error?.message || 'Failed to generate SQL' },
-        { status: 500 }
-      );
-    }
+    return NextResponse.json(
+      { ok: false, error: 'INTERNAL_ERROR', message: error?.message || 'Failed to generate SQL' },
+      { status: 500 }
+    );
   }
 }

@@ -126,8 +126,19 @@ export interface GroundedCopilotContext {
   sampleRows: Record<string, unknown[][]>;
 }
 
+export interface ActiveWorkspaceContext {
+  activeTable?: string;
+  lastExecutedSql?: string;
+  lastResult?: {
+    columns: string[];
+    rowCount: number;
+    sampleRows: unknown[][];
+  };
+}
+
 export function buildGroundedContextFromCatalog(tables: Array<{
   tableName: string;
+  rowCount?: number;
   ddl?: string;
   columns?: Array<{ name: string; logicalType?: string; sqliteType?: string }>;
   sampleRows?: unknown[][];
@@ -147,7 +158,8 @@ export function buildGroundedContextFromCatalog(tables: Array<{
     const rows = Array.isArray(t.sampleRows) ? t.sampleRows.slice(0, 3) : [];
     if (rows.length > 0) sampleRows[t.tableName] = rows;
 
-    lines.push(`${tableDdl}`);
+    const countNote = typeof t.rowCount === 'number' ? ` -- ${t.rowCount} rows` : '';
+    lines.push(`${tableDdl}${countNote}`);
     if (rows.length > 0) {
       lines.push(`-- Sample rows (${t.tableName}): ${JSON.stringify(rows)}`);
     }
@@ -164,14 +176,31 @@ export function buildGroundedSystemPrompt(
   dialect: string,
   schema?: string,
   ddl?: string[],
-  sampleRows?: Record<string, unknown[][]>
+  sampleRows?: Record<string, unknown[][]>,
+  activeContext?: ActiveWorkspaceContext
 ): string {
   const parts: string[] = [];
   if (Array.isArray(ddl) && ddl.length > 0) {
-    parts.push('LIVE CREATE TABLE DDL:\n' + ddl.join('\n\n'));
+    parts.push('LIVE CREATE TABLE DDL (THESE TABLES CURRENTLY EXIST IN THE WORKSPACE):\n' + ddl.join('\n\n'));
   }
   if (sampleRows && Object.keys(sampleRows).length > 0) {
     parts.push('REAL SAMPLE ROWS (use exact casing & formats):\n' + JSON.stringify(sampleRows));
+  }
+  if (activeContext && (activeContext.activeTable || activeContext.lastExecutedSql || activeContext.lastResult)) {
+    const focusLines: string[] = [];
+    if (activeContext.activeTable) {
+      focusLines.push(`- Current Active / Focused Table: "${activeContext.activeTable}"`);
+    }
+    if (activeContext.lastExecutedSql) {
+      focusLines.push(`- Last Executed SQL Query: ${activeContext.lastExecutedSql}`);
+    }
+    if (activeContext.lastResult && activeContext.lastResult.columns?.length > 0) {
+      focusLines.push(`- Last Result Columns (${activeContext.lastResult.rowCount} rows): ${activeContext.lastResult.columns.join(', ')}`);
+      if (activeContext.lastResult.sampleRows?.length > 0) {
+        focusLines.push(`- Last Result Top Rows: ${JSON.stringify(activeContext.lastResult.sampleRows.slice(0, 3))}`);
+      }
+    }
+    parts.push('ACTIVE WORKSPACE FOCUS:\n' + focusLines.join('\n'));
   }
   if (schema && parts.length === 0) {
     parts.push(schema);
@@ -180,10 +209,12 @@ export function buildGroundedSystemPrompt(
   const base = buildSystemPrompt(dialect, combinedSchema);
   return `${base}
 
-GROUNDING RULES:
-- Use ONLY exact table and column names present in the provided CREATE TABLE DDL when referencing existing tables.
+GROUNDING & MEMORY RULES:
+- ALWAYS check LIVE CREATE TABLE DDL and ACTIVE WORKSPACE FOCUS before responding. You have complete visibility into the current tables, columns, row counts, and sample data above — NEVER claim you lack context or cannot see existing tables.
+- When the user says "this table", "the current table", "it", or asks a follow-up without naming a table, use the table in ACTIVE WORKSPACE FOCUS (and prior conversation turns).
+- Use ONLY exact table and column names present in the provided CREATE TABLE DDL when querying existing tables.
 - Respect exact string casing and format patterns shown in REAL SAMPLE ROWS.
-- When returning JSON, include valid executable SQL in "sql" with zero markdown fences.`;
+- Populate "explanation" with a concise, accurate, context-rich summary referencing exact table/column names and observations, and provide executable ${dialect} SQL in "sql" (no markdown fences).`;
 }
 
 export function buildRepairSystemPrompt(

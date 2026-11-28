@@ -7,6 +7,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Dialect } from '../../engine/parser';
+import type { ExecutionSuccess } from '../../engine/executor';
 import { useTheme } from '../../hooks/useTheme';
 import { useCatalog } from '../../hooks/useCatalog';
 import {
@@ -21,14 +22,25 @@ import {
   incrementSharedCalls,
   remainingSharedCalls,
   removeUserApiKey,
-  setUserApiKey,
+  verifyAndSaveUserApiKey,
 } from '../../utils/apiQuota';
+import {
+  AlertHexIcon,
+  BoltSelectIcon,
+  CopilotPrismIcon,
+  EyeClosedIcon,
+  EyeOpenIcon,
+  TrashCanIcon,
+  VerifiedSealIcon,
+} from '../Brand/ExIcons';
 
 interface CopilotDialogProps {
   isOpen: boolean;
   onClose: () => void;
   dialect: Dialect;
   schemaContext?: string;
+  activeSql?: string;
+  activeResult?: ExecutionSuccess | null;
   onInsertSql: (sql: string) => void;
 }
 
@@ -37,11 +49,13 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
   onClose,
   dialect,
   schemaContext,
+  activeSql,
+  activeResult,
   onInsertSql,
 }) => {
   const { activeTheme } = useTheme();
   const isDark = activeTheme === 'macos-glass' || activeTheme === 'win95-noir';
-  const { tables } = useCatalog();
+  const { tables, refresh: refreshCatalog } = useCatalog();
 
   const [prompt, setPrompt] = useState('');
   const [apiKey, setApiKey] = useState('');
@@ -68,7 +82,7 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
     const effectiveKey = apiKey.trim();
 
     if (!effectiveKey && !hasSharedCallsRemaining()) {
-      setErrorMessage('You have used all 5 free shared AI calls today. Enter your own free Gemini API key below for unlimited Copilot access.');
+      setErrorMessage('You have used all 5 free shared AI calls today. Enter a valid Gemini API key below for unlimited Copilot access.');
       setRemainingCalls(0);
       return;
     }
@@ -82,18 +96,41 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
       try { controller.abort(); } catch {}
-    }, 9000);
+    }, 18000);
 
     try {
       if (effectiveKey) {
-        setUserApiKey(effectiveKey);
+        const keyResult = await verifyAndSaveUserApiKey(effectiveKey);
+        if (!keyResult.ok) {
+          setErrorMessage(keyResult.error || 'Invalid Gemini API key rejected by Google AI Studio.');
+          return;
+        }
         setSavedMaskedKey(getMaskedApiKey(effectiveKey));
       } else {
         incrementSharedCalls();
       }
       setRemainingCalls(remainingSharedCalls());
 
-      const grounded = buildGroundedContextFromCatalog(tables);
+      let liveTables = tables;
+      try {
+        const fresh = await refreshCatalog();
+        if (Array.isArray(fresh) && fresh.length > 0) liveTables = fresh;
+      } catch {}
+
+      const grounded = buildGroundedContextFromCatalog(liveTables);
+      const activeFromSql = (activeSql || '').match(/\b(?:FROM|INTO|UPDATE|TABLE)\s+["`\[]?([a-zA-Z0-9_]+)/i)?.[1];
+      const activeContext = {
+        activeTable: activeFromSql || liveTables[liveTables.length - 1]?.tableName,
+        lastExecutedSql: (activeSql || '').trim() || undefined,
+        lastResult:
+          activeResult && Array.isArray(activeResult.columns) && activeResult.columns.length > 0
+            ? {
+                columns: activeResult.columns,
+                rowCount: activeResult.rowCount,
+                sampleRows: Array.isArray(activeResult.rows) ? activeResult.rows.slice(0, 3) : [],
+              }
+            : undefined,
+      };
 
       const res = await fetch('/api/copilot', {
         method: 'POST',
@@ -104,12 +141,21 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
           schema: grounded.schemaText || schemaContext,
           ddl: grounded.ddl,
           sampleRows: grounded.sampleRows,
+          activeContext,
           userApiKey: effectiveKey || undefined,
         }),
         signal: controller.signal,
       });
 
       const data = await res.json();
+      if (res.status === 401 && data?.invalidUserKey) {
+        removeUserApiKey();
+        setSavedMaskedKey('');
+        setRemainingCalls(remainingSharedCalls());
+        setErrorMessage(data.message || 'Your Gemini API key was rejected by Google AI Studio.');
+        return;
+      }
+
       if (data.ok && data.sql) {
         const verified = await verifyAndRepairCopilotSql({
           sql: data.sql,
@@ -126,7 +172,7 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
       }
     } catch (err: any) {
       if (err?.name === 'AbortError') {
-        setErrorMessage('Copilot request timed out after 9 seconds. Please try again.');
+        setErrorMessage('Copilot request timed out after 18 seconds. Please try again.');
       } else {
         setErrorMessage(err?.message || 'Network error communicating with Copilot endpoint.');
       }
@@ -182,8 +228,8 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
       >
         {/* Titlebar */}
         <div className="win95-titlebar" style={{ padding: '3px 6px' }}>
-          <div className="win95-titlebar-text">
-            <span>✨</span>
+          <div className="win95-titlebar-text" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <CopilotPrismIcon size={13} color="#ffffff" />
             <span>Gemini SQL Copilot — Natural Language Query Assistant</span>
           </div>
           <div className="win95-titlebar-controls">
@@ -234,10 +280,11 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
                   key={preset}
                   type="button"
                   className="win95-button"
-                  style={{ fontSize: '9px', padding: '1px 5px', opacity: 0.9 }}
+                  style={{ fontSize: '9px', padding: '1px 5px', opacity: 0.9, display: 'inline-flex', alignItems: 'center', gap: '3px' }}
                   onClick={() => setPrompt(preset)}
                 >
-                  ⚡ {preset}
+                  <BoltSelectIcon size={10} />
+                  <span>{preset}</span>
                 </button>
               ))}
             </div>
@@ -279,20 +326,21 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
                 type="button"
                 className="win95-button"
                 onClick={() => setShowKey((v) => !v)}
-                style={{ fontSize: '10px', padding: '2px 6px' }}
+                style={{ fontSize: '10px', padding: '2px 6px', display: 'inline-flex', alignItems: 'center' }}
                 title={showKey ? 'Hide key' : 'Show key'}
               >
-                {showKey ? '🙈' : '👁'}
+                {showKey ? <EyeClosedIcon size={12} /> : <EyeOpenIcon size={12} />}
               </button>
               {apiKey.trim() && (
                 <button
                   type="button"
                   className="win95-button"
                   onClick={handleRemoveKey}
-                  style={{ fontSize: '10px', padding: '2px 6px' }}
+                  style={{ fontSize: '10px', padding: '2px 6px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
                   title="Remove saved API key from this browser"
                 >
-                  🗑 Remove Key
+                  <TrashCanIcon size={11} color="#b91c1c" />
+                  <span>Remove Key</span>
                 </button>
               )}
             </div>
@@ -309,9 +357,13 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
                 color: isDark ? '#fca5a5' : '#b00020',
                 fontSize: '11px',
                 borderRadius: '2px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
               }}
             >
-              ⚠️ {errorMessage}
+              <AlertHexIcon size={13} color={isDark ? '#fca5a5' : '#b00020'} />
+              <span>{errorMessage}</span>
             </div>
           )}
 
@@ -369,19 +421,21 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
           {generatedSql && (
             <button
               className="win95-button"
-              style={{ fontWeight: 'bold' }}
+              style={{ fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
               onClick={handleInsert}
             >
-              📥 Insert into Query Tab
+              <VerifiedSealIcon size={12} color="#15803d" />
+              <span>Insert into Query Tab</span>
             </button>
           )}
           <button
             className="win95-button"
-            style={{ fontWeight: !generatedSql ? 'bold' : 'normal' }}
+            style={{ fontWeight: !generatedSql ? 'bold' : 'normal', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             onClick={handleGenerate}
             disabled={isLoading || !prompt.trim()}
           >
-            {isLoading ? '⏳ Generating...' : '✨ Generate SQL'}
+            <CopilotPrismIcon size={12} />
+            <span>{isLoading ? 'Generating...' : 'Generate SQL'}</span>
           </button>
           <button className="win95-button" onClick={onClose}>
             Cancel

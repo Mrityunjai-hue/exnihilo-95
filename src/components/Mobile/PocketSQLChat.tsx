@@ -69,6 +69,7 @@ import {
   hasUserApiKey,
   incrementSharedCalls,
   remainingSharedCalls,
+  removeUserApiKey,
 } from '../../utils/apiQuota';
 import {
   loadChatHistory,
@@ -439,13 +440,65 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
       try { controller.abort(); } catch {}
-    }, 8500);
+    }, 18000);
 
     const isTableRequest = /^(table|create table|schema for|synthesize table)\b/i.test(promptText.trim());
     const cleanPromptName = promptText.replace(/^(table|create table|schema for|synthesize table)\s*/i, '').trim();
 
+    // Always pull live tables from worker right before querying AI so recent auto-synthesized tables (e.g. pregnancy) are included
+    let liveTablesSnapshot = catalogTables;
     try {
-      const grounded = buildGroundedContextFromCatalog(catalogTables);
+      const fresh = await refreshWorkerCatalog();
+      if (Array.isArray(fresh) && fresh.length > 0) {
+        liveTablesSnapshot = fresh;
+      }
+    } catch {
+      // fall back to reactive catalogTables snapshot
+    }
+
+    const lastSql = (lastExecutedQueryRef.current || queryText || '').trim();
+    const activeFromSql = lastSql.match(/\b(?:FROM|INTO|UPDATE|TABLE)\s+["`\[]?([a-zA-Z0-9_]+)/i)?.[1];
+    const activeTable =
+      inspectedTable?.tableName ||
+      activeFromSql ||
+      liveTablesSnapshot.find((t) => (t as any).recentlyTouched)?.tableName ||
+      liveTablesSnapshot[liveTablesSnapshot.length - 1]?.tableName;
+
+    const activeContext = {
+      activeTable,
+      lastExecutedSql: lastSql || undefined,
+      lastResult:
+        result && Array.isArray(result.columns) && result.columns.length > 0
+          ? {
+              columns: result.columns,
+              rowCount: result.rowCount,
+              sampleRows: Array.isArray(result.rows) ? result.rows.slice(0, 3) : [],
+            }
+          : undefined,
+    };
+
+    const history = messages
+      .filter((m) => m.id !== 'welcome-1' && m.text !== 'QUOTA_EXHAUSTED')
+      .slice(-6)
+      .map((m) => {
+        if (m.sender === 'user') {
+          return { role: 'user' as const, text: m.text || m.sql || '' };
+        }
+        if (m.sender === 'kernel' && m.result) {
+          return {
+            role: 'user' as const,
+            text: `[Executed SQL returning ${m.result.rowCount} rows with columns: ${(m.result.columns || []).join(', ')}]`,
+          };
+        }
+        return {
+          role: 'model' as const,
+          text: [m.text, m.sql].filter(Boolean).join('\n'),
+        };
+      })
+      .filter((h) => h.text.trim().length > 0);
+
+    try {
+      const grounded = buildGroundedContextFromCatalog(liveTablesSnapshot);
 
       const res = await fetch('/api/copilot', {
         method: 'POST',
@@ -456,6 +509,8 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           schema: grounded.schemaText,
           ddl: grounded.ddl,
           sampleRows: grounded.sampleRows,
+          activeContext,
+          history,
           userApiKey: userKey || undefined,
           mode: isTableRequest ? 'schema' : undefined,
           tableName: isTableRequest ? cleanPromptName : undefined,
@@ -463,7 +518,36 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
         signal: controller.signal,
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+
+      // Hard auth / quota rejection — never fall back to local dummy parser when key is rejected or shared quota exhausted
+      if (res.status === 401 || data?.invalidUserKey) {
+        removeUserApiKey();
+        setQuotaTick((t) => t + 1);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `err-${Date.now()}`,
+            sender: 'error',
+            timestamp: timeStr,
+            error: data?.message || 'Your Gemini API key is invalid or rejected. Please add a valid key in the API Key tab.',
+          },
+        ]);
+        return;
+      }
+
+      if (res.status === 429 || data?.error === 'SHARED_QUOTA_EXCEEDED') {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `quota-${Date.now()}`,
+            sender: 'copilot',
+            timestamp: timeStr,
+            text: 'QUOTA_EXHAUSTED',
+          },
+        ]);
+        return;
+      }
 
       if (data.ok && (data.sql || data.text)) {
         let finalSql = data.sql || '';
@@ -514,7 +598,8 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
       throw new Error(data.message || 'Copilot fallback');
     } catch {
       try {
-        const semantic = parseSemanticQuery(promptText);
+        const knownNames = liveTablesSnapshot.map((t) => t.tableName).filter(Boolean);
+        const semantic = parseSemanticQuery(promptText, { activeTable, knownTables: knownNames });
         if (semantic.isTableCreation || isTableRequest) {
           const tbl = semantic.tableName;
           const cols = resolveOmniDomainSchema(tbl);
@@ -540,7 +625,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
               sender: 'copilot',
               timestamp: timeStr,
               sql: semantic.sql,
-              text: 'Generated query (offline fallback):',
+              text: `Generated ${dialect} query (offline fallback · target: ${semantic.tableName}):`,
             },
           ]);
         }
@@ -551,8 +636,8 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
             id: `ai-${Date.now()}`,
             sender: 'copilot',
             timestamp: timeStr,
-            sql: 'SELECT * FROM customers LIMIT 20;',
-            text: 'Generated starter query:',
+            sql: activeTable ? `SELECT * FROM "${activeTable}" LIMIT 20;` : 'SELECT * FROM customers LIMIT 20;',
+            text: activeTable ? `Querying active table "${activeTable}":` : 'Generated starter query:',
           },
         ]);
       }

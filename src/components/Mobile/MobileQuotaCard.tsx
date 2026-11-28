@@ -10,9 +10,10 @@ import {
   API_KEY_PRIVACY_DISCLOSURE,
   getMaskedApiKey,
   removeUserApiKey,
-  setUserApiKey,
+  verifyAndSaveUserApiKey,
 } from '../../utils/apiQuota';
 import {
+  AlertHexIcon,
   EyeClosedIcon,
   EyeOpenIcon,
   KeyArtifactIcon,
@@ -29,11 +30,20 @@ export const MobileQuotaCard: React.FC<MobileQuotaCardProps> = ({ onKeySaved }) 
   const [keyDraft, setKeyDraft] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [savedMasked, setSavedMasked] = useState(() => getMaskedApiKey());
+  const [isValidating, setIsValidating] = useState(false);
+  const [validationError, setValidationError] = useState('');
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const trimmed = keyDraft.trim();
     if (!trimmed) return;
-    setUserApiKey(trimmed);
+    setValidationError('');
+    setIsValidating(true);
+    const result = await verifyAndSaveUserApiKey(trimmed);
+    setIsValidating(false);
+    if (!result.ok) {
+      setValidationError(result.error || 'Invalid Gemini API key.');
+      return;
+    }
     setSavedMasked(getMaskedApiKey(trimmed));
     setKeyDraft('');
     setIsEditing(false);
@@ -167,21 +177,27 @@ export const MobileQuotaCard: React.FC<MobileQuotaCardProps> = ({ onKeySaved }) 
                 type="button"
                 className="ex-pill-primary"
                 onClick={handleSave}
-                disabled={!keyDraft.trim()}
+                disabled={!keyDraft.trim() || isValidating}
                 style={{ flex: 1, minHeight: '42px', fontSize: '11.5px' }}
               >
                 <VerifiedSealIcon size={14} color="#ffffff" />
-                <span>Save Key</span>
+                <span>{isValidating ? 'Verifying...' : 'Verify & Save'}</span>
               </button>
               <button
                 type="button"
                 className="ex-pill-btn"
-                onClick={() => setIsEditing(false)}
+                onClick={() => { setIsEditing(false); setValidationError(''); }}
                 style={{ minHeight: '42px', fontSize: '11px', padding: '0 12px' }}
               >
                 Cancel
               </button>
             </div>
+            {validationError && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10.5px', color: '#b91c1c', fontWeight: 'bold' }}>
+                <AlertHexIcon size={12} color="#b91c1c" />
+                <span>{validationError}</span>
+              </div>
+            )}
           </div>
         ) : (
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>

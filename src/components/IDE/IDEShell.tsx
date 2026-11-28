@@ -1836,6 +1836,8 @@ export const IDEShell: React.FC<IDEShellProps> = ({
         isOpen={isCopilotOpen}
         onClose={() => setIsCopilotOpen(false)}
         dialect={dialect}
+        activeSql={activeTab.queryText}
+        activeResult={activeTab.result}
         schemaContext={
           catalog?.getAll
             ? (catalog.getAll() || []).map((t: any) => {

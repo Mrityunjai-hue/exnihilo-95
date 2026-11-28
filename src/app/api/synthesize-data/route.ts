@@ -55,8 +55,8 @@ export async function POST(req: NextRequest) {
       });
     };
 
-    const apiKey = (typeof userApiKey === 'string' && userApiKey.trim()) || process.env.GEMINI_API_KEY;
-    if (!apiKey) {
+    const trimmedUserKey = typeof userApiKey === 'string' ? userApiKey.trim() : '';
+    if (!trimmedUserKey) {
       return fallbackLocal();
     }
 
@@ -66,17 +66,25 @@ export async function POST(req: NextRequest) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
+        'x-goog-api-key': trimmedUserKey,
       },
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: promptText }] }],
         generationConfig: {
           maxOutputTokens: 2048,
           responseMimeType: 'application/json',
+          thinkingConfig: { thinkingBudget: 0 },
         },
       }),
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(12000),
     });
+
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      return NextResponse.json(
+        { ok: false, error: 'INVALID_USER_API_KEY', message: 'Invalid Gemini API key rejected by Google AI Studio.' },
+        { status: 401 }
+      );
+    }
 
     if (!res.ok) {
       return fallbackLocal();
