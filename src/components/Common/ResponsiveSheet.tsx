@@ -63,13 +63,14 @@ export const ResponsiveSheet: React.FC<ResponsiveSheetProps> = ({
 
   return (
     <div
+      className="ex-flow-backdrop"
       style={{
         position: 'fixed',
         inset: 0,
         zIndex: 99995,
-        backgroundColor: 'rgba(0, 0, 0, 0.55)',
-        backdropFilter: 'blur(3px)',
-        WebkitBackdropFilter: 'blur(3px)',
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        backdropFilter: 'blur(6px)',
+        WebkitBackdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: isMobile ? 'flex-end' : 'center',
         justifyContent: 'center',
@@ -79,21 +80,27 @@ export const ResponsiveSheet: React.FC<ResponsiveSheetProps> = ({
       onClick={onClose}
     >
       <div
-        className="win95-window"
+        className={`win95-window ${dragOffsetY === 0 ? 'ex-flow-sheet' : ''}`}
         onClick={(e) => e.stopPropagation()}
         style={{
           width: isMobile ? '100%' : '560px',
           maxWidth: isMobile ? '100%' : '92vw',
           maxHeight: isMobile ? '88dvh' : '82vh',
-          borderRadius: isMobile ? '20px 20px 0 0' : '4px',
+          borderRadius: isMobile ? '22px 22px 0 0' : '12px',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
-          boxShadow: '0 -8px 30px rgba(0, 0, 0, 0.4)',
-          background: 'var(--w95-gray, #c0c0c0)',
-          color: 'var(--w95-text-color, #000000)',
+          boxShadow: '0 -10px 36px rgba(0, 0, 0, 0.42)',
+          background: 'rgba(192, 192, 192, 0.96)',
+          backdropFilter: 'blur(18px)',
+          WebkitBackdropFilter: 'blur(18px)',
+          color: '#111827',
+          borderTop: '2px solid rgba(255, 255, 255, 0.92)',
+          borderLeft: isMobile ? 'none' : '2px solid #ffffff',
+          borderRight: isMobile ? 'none' : '2px solid #808080',
+          borderBottom: isMobile ? 'none' : '2px solid #808080',
           transform: dragOffsetY > 0 ? `translateY(${dragOffsetY}px)` : undefined,
-          transition: dragOffsetY === 0 ? 'transform 160ms ease-out' : undefined,
+          transition: dragOffsetY === 0 ? 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)' : undefined,
           paddingBottom: isMobile ? 'env(safe-area-inset-bottom, 0px)' : undefined,
         }}
       >

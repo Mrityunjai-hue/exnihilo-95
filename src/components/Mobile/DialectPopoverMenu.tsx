@@ -71,32 +71,37 @@ export const DialectPopoverMenu: React.FC<DialectPopoverMenuProps> = ({
     <>
       {/* Backdrop overlay for click-outside dismissal */}
       <div
+        className="ex-flow-backdrop"
         style={{
           position: 'fixed',
           inset: 0,
           zIndex: 1999,
-          backgroundColor: 'rgba(0, 0, 0, 0.25)',
-          backdropFilter: 'blur(2px)',
-          WebkitBackdropFilter: 'blur(2px)',
+          backgroundColor: 'rgba(0, 0, 0, 0.28)',
+          backdropFilter: 'blur(4px)',
+          WebkitBackdropFilter: 'blur(4px)',
         }}
         onClick={onClose}
       />
 
-      {/* Floating Curved Popover Card */}
+      {/* Floating Curved Liquid-Glass Win95 Popover Card */}
       <div
+        className="ex-flow-popover"
         style={{
           position: 'fixed',
           top: '56px',
           left: '50%',
           transform: 'translateX(-50%)',
-          width: 'calc(100vw - 32px)',
-          maxWidth: '320px',
-          backgroundColor: 'rgba(253, 251, 247, 0.98)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
+          width: 'calc(100vw - 28px)',
+          maxWidth: '328px',
+          backgroundColor: 'rgba(192, 192, 192, 0.92)',
+          backdropFilter: 'blur(22px) saturate(160%)',
+          WebkitBackdropFilter: 'blur(22px) saturate(160%)',
           borderRadius: '20px',
-          border: '2px solid #808080',
-          boxShadow: '0 20px 50px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.8)',
+          borderTop: '2px solid rgba(255, 255, 255, 0.9)',
+          borderLeft: '2px solid rgba(255, 255, 255, 0.9)',
+          borderBottom: '2px solid #808080',
+          borderRight: '2px solid #808080',
+          boxShadow: '0 20px 50px rgba(0, 0, 0, 0.4)',
           zIndex: 2000,
           display: 'flex',
           flexDirection: 'column',
@@ -104,7 +109,6 @@ export const DialectPopoverMenu: React.FC<DialectPopoverMenuProps> = ({
           padding: '8px',
           boxSizing: 'border-box',
           fontFamily: "'Segoe UI', Tahoma, sans-serif",
-          animation: 'popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >
         {/* Header */}
@@ -164,18 +168,18 @@ export const DialectPopoverMenu: React.FC<DialectPopoverMenuProps> = ({
                   onClose();
                 }}
                 style={{
-                  borderRadius: '14px',
-                  padding: '9px 12px',
+                  borderRadius: '9999px',
+                  padding: '9px 14px',
                   display: 'flex',
                   alignItems: 'flex-start',
                   gap: '10px',
                   cursor: 'pointer',
-                  backgroundColor: isActive ? '#0051d4' : '#ffffff',
-                  backgroundImage: isActive ? 'linear-gradient(135deg, #007aff 0%, #0051d4 100%)' : 'none',
-                  border: isActive ? '1px solid #0051d4' : '1px solid #e5e1d7',
+                  backgroundColor: isActive ? undefined : 'rgba(255, 255, 255, 0.9)',
+                  backgroundImage: isActive ? 'linear-gradient(135deg, rgba(0, 0, 128, 0.9) 0%, rgba(16, 132, 208, 0.86) 100%)' : 'none',
+                  border: isActive ? '1px solid rgba(255, 255, 255, 0.48)' : '1px solid #a3a3a3',
                   color: isActive ? '#ffffff' : '#000000',
-                  boxShadow: isActive ? '0 4px 14px rgba(0, 81, 212, 0.3)' : 'none',
-                  transition: 'all 0.12s ease',
+                  boxShadow: isActive ? 'inset 0 1px 1px rgba(255,255,255,0.55), 0 4px 14px rgba(0, 81, 212, 0.3)' : 'none',
+                  transition: 'all 240ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               >
                 <div

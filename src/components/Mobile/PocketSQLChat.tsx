@@ -14,11 +14,11 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import '../../styles/mobileFlow.css';
 import type { Dialect } from '../../engine/parser';
 import type { ExecutionSuccess } from '../../engine/executor';
 import type { SessionCatalog } from '../../engine/catalog';
 import type { TableEntryDTO } from '../../engine/worker/catalogAdapter';
-import { SnapshotsDialog } from '../IDE/SnapshotsDialog';
 import { ResponsiveSheet } from '../Common/ResponsiveSheet';
 import { MobileTabBar, type MobileTabId } from './MobileTabBar';
 import { MobileTableInspector } from './MobileTableInspector';
@@ -43,7 +43,6 @@ import {
   remainingSharedCalls,
 } from '../../utils/apiQuota';
 import {
-  clearAllChatHistory,
   loadChatHistory,
   readLegacyLocalStorageHistory,
   saveChatHistory,
@@ -140,7 +139,6 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
 
   // Sheets & Popovers
   const [inspectedTable, setInspectedTable] = useState<TableEntryDTO | null>(null);
-  const [isSnapshotsOpen, setIsSnapshotsOpen] = useState(false);
   const [isDialectMenuOpen, setIsDialectMenuOpen] = useState(false);
   const [fullscreenTable, setFullscreenTable] = useState<ExecutionSuccess | null>(null);
   const [expandedTableId, setExpandedTableId] = useState<string | null>(null);
@@ -521,55 +519,27 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
     }
   };
 
-  const handleExportSqlite = async () => {
-    try {
-      const bin = await sqlWorkerClient.exportDatabaseBinary();
-      if (!bin || typeof document === 'undefined') return;
-      const blob = new Blob([new Uint8Array(bin)], { type: 'application/x-sqlite3' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `exnihilo-95-${Date.now()}.sqlite`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      // ignore
+  const handleBack = () => {
+    if (inspectedTable) {
+      setInspectedTable(null);
+      return;
     }
-  };
-
-  const handleSnapshotRestored = async (snapshotName?: string) => {
-    try {
-      const refreshed = await sqlWorkerClient.getCatalog();
-      const tbls = Array.isArray(refreshed) ? refreshed : (refreshed as any)?.tables || [];
-      const tableNames = tbls.map((t: any) => t.tableName || t.name).filter(Boolean);
-      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      playReceiveSound();
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `restore-${Date.now()}`,
-          sender: 'kernel',
-          timestamp: timeStr,
-          text: `💾 Savepoint "${snapshotName || 'Checkpoint'}" loaded (${tableNames.length} tables).`,
-        },
-      ]);
+    if (fullscreenTable) {
+      setFullscreenTable(null);
+      return;
+    }
+    if (activeTab !== 'chat') {
       setActiveTab('chat');
-      setIsSnapshotsOpen(false);
-    } catch {
-      setIsSnapshotsOpen(false);
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      if (window.history.length > 1) {
+        window.history.back();
+      } else {
+        window.location.href = '/landing';
+      }
     }
   };
-
-  const insertTokenToSql = (token: string) => {
-    setSqlDraft((prev) => (prev && !prev.endsWith(' ') && !prev.endsWith('\n') ? `${prev} ${token} ` : `${prev}${token} `));
-    textareaRef.current?.focus({ preventScroll: true });
-  };
-
-  const quickTokens = useMemo(() => {
-    const base = ['SELECT', 'FROM', 'WHERE', 'JOIN', 'GROUP BY', 'LIMIT 20'];
-    const tableNames = catalogTables.slice(0, 4).map((t) => t.tableName);
-    return [...base, ...tableNames];
-  }, [catalogTables]);
 
   // Keep shared counter re-evaluated cleanly
   const sharedRemaining = useMemo(() => remainingSharedCalls(), [quotaTick]);
@@ -584,7 +554,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
         right: 0,
         height: viewportHeight ? `${viewportHeight}px` : 'var(--app-vvh, 100dvh)',
         width: '100vw',
-        background: 'var(--w95-desktop-bg, #008080)',
+        backgroundColor: '#008080',
         display: 'flex',
         flexDirection: 'column',
         boxSizing: 'border-box',
@@ -603,7 +573,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           overflow: 'hidden',
         }}
       >
-        {/* ── Floating Top Bar (IDE Switch · Dialect Hero Pill · Catalog Counter) ── */}
+        {/* ── Floating Top Bar (Back · OG Win95 Hero Pill · Catalog Counter) ── */}
         <div
           style={{
             position: 'absolute',
@@ -620,43 +590,45 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
         >
           <button
             type="button"
-            className="win95-button"
-            onClick={onSwitchToDesktop}
+            className="ex-flow-press"
+            onClick={handleBack}
             style={{
               height: '38px',
-              borderRadius: '19px',
-              padding: '0 10px',
-              fontSize: '11px',
+              borderRadius: '9999px',
+              padding: '0 13px',
+              fontSize: '11.5px',
               fontWeight: 'bold',
               display: 'flex',
               alignItems: 'center',
               gap: '4px',
-              backgroundColor: 'rgba(255, 255, 255, 0.94)',
+              backgroundColor: 'rgba(192, 192, 192, 0.9)',
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)',
-              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.18)',
-              color: '#0f172a',
-              border: '1px solid rgba(0, 0, 0, 0.15)',
+              borderTop: '2px solid rgba(255, 255, 255, 0.9)',
+              borderLeft: '2px solid rgba(255, 255, 255, 0.9)',
+              borderBottom: '2px solid #808080',
+              borderRight: '2px solid #808080',
+              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.24)',
+              color: '#000080',
+              cursor: 'pointer',
               pointerEvents: 'auto',
             }}
-            title="Switch to Desktop IDE Workspace"
+            title="Go Back"
           >
             <span style={{ fontSize: '10px' }}>◀</span>
-            <span>IDE</span>
+            <span>Back</span>
           </button>
 
           <div
+            className="ex-flow-press ex-glass-pill"
             onClick={() => setIsDialectMenuOpen((prev) => !prev)}
             style={{
-              background: 'linear-gradient(135deg, #007aff 0%, #0051d4 50%, #0038a8 100%)',
-              borderRadius: '21px',
-              padding: '2px 12px 2px 6px',
+              borderRadius: '9999px',
+              padding: '2px 13px 2px 6px',
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
               cursor: 'pointer',
-              boxShadow: '0 5px 18px rgba(0, 81, 212, 0.45)',
-              border: '1px solid rgba(255, 255, 255, 0.45)',
               height: '38px',
               userSelect: 'none',
               pointerEvents: 'auto',
@@ -691,36 +663,41 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
 
           <button
             type="button"
-            className="win95-button"
-            onClick={() => setActiveTab('tables')}
+            className={`ex-flow-press ${activeTab === 'tables' ? 'ex-glass-pill' : ''}`}
+            onClick={() => setActiveTab((prev) => (prev === 'tables' ? 'chat' : 'tables'))}
             style={{
               height: '38px',
-              borderRadius: '19px',
-              padding: '0 10px',
+              borderRadius: '9999px',
+              padding: '0 11px',
               fontSize: '11px',
               fontWeight: 'bold',
               display: 'flex',
               alignItems: 'center',
               gap: '4px',
-              backgroundColor: 'rgba(255, 255, 255, 0.94)',
+              backgroundColor: activeTab === 'tables' ? undefined : 'rgba(192, 192, 192, 0.9)',
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)',
-              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.18)',
-              color: '#0f172a',
-              border: '1px solid rgba(0, 0, 0, 0.15)',
+              borderTop: activeTab === 'tables' ? undefined : '2px solid rgba(255, 255, 255, 0.9)',
+              borderLeft: activeTab === 'tables' ? undefined : '2px solid rgba(255, 255, 255, 0.9)',
+              borderBottom: activeTab === 'tables' ? undefined : '2px solid #808080',
+              borderRight: activeTab === 'tables' ? undefined : '2px solid #808080',
+              boxShadow: activeTab === 'tables' ? undefined : '0 4px 12px rgba(0, 0, 0, 0.24)',
+              color: activeTab === 'tables' ? '#ffffff' : '#111827',
+              cursor: 'pointer',
               pointerEvents: 'auto',
             }}
-            title={`Database Catalog (${catalogTables.length} tables)`}
+            title={activeTab === 'tables' ? 'Close Tables Catalog' : `Open Tables Catalog (${catalogTables.length} tables)`}
           >
             <span>🗄️</span>
             <span
               style={{
-                backgroundColor: '#007aff',
-                color: '#ffffff',
-                padding: '1px 5px',
-                borderRadius: '9px',
+                backgroundColor: activeTab === 'tables' ? 'rgba(255,255,255,0.92)' : '#000080',
+                color: activeTab === 'tables' ? '#000080' : '#ffffff',
+                padding: '1px 6px',
+                borderRadius: '9999px',
                 fontSize: '9px',
                 fontWeight: 800,
+                transition: 'all 240ms ease',
               }}
             >
               {catalogTables.length}
@@ -740,18 +717,23 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
 
         {/* ── TAB 1: CHAT WORKBENCH ── */}
         {activeTab === 'chat' && (
-          <>
+          <div key="tab-chat" className="ex-flow-stage" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div
               ref={chatScrollContainerRef}
-              className="win95-inset"
               style={{
                 flex: '1 1 auto',
                 minHeight: 0,
-                width: '100%',
+                width: 'calc(100% - 12px)',
+                margin: '6px 6px 2px 6px',
+                borderRadius: '16px',
+                borderTop: '2px solid #808080',
+                borderLeft: '2px solid #808080',
+                borderBottom: '2px solid #ffffff',
+                borderRight: '2px solid #ffffff',
                 backgroundColor: '#ffffff',
                 overflowY: 'auto',
                 overflowX: 'hidden',
-                padding: '54px 8px 12px 8px',
+                padding: '50px 10px 12px 10px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '12px',
@@ -763,7 +745,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
               {messages.map((msg) => {
                 if (msg.sender === 'user') {
                   return (
-                    <div key={msg.id} style={{ display: 'flex', justifyContent: 'flex-end', width: '100%' }}>
+                    <div key={msg.id} className="ex-flow-bubble" style={{ display: 'flex', justifyContent: 'flex-end', width: '100%' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', maxWidth: '86%' }}>
                         <div
                           style={{
@@ -837,14 +819,14 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                 if (msg.sender === 'copilot') {
                   if (msg.text === 'QUOTA_EXHAUSTED') {
                     return (
-                      <div key={msg.id} style={{ display: 'flex', justifyContent: 'flex-start', width: '100%' }}>
+                      <div key={msg.id} className="ex-flow-bubble" style={{ display: 'flex', justifyContent: 'flex-start', width: '100%' }}>
                         <MobileQuotaCard onKeySaved={() => setQuotaTick((t) => t + 1)} />
                       </div>
                     );
                   }
 
                   return (
-                    <div key={msg.id} style={{ display: 'flex', justifyContent: 'flex-start', width: '100%' }}>
+                    <div key={msg.id} className="ex-flow-bubble" style={{ display: 'flex', justifyContent: 'flex-start', width: '100%' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', maxWidth: '94%' }}>
                         <div
                           className="win95-window"
@@ -918,7 +900,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
 
                 if (msg.sender === 'error') {
                   return (
-                    <div key={msg.id} style={{ display: 'flex', justifyContent: 'flex-start', width: '100%' }}>
+                    <div key={msg.id} className="ex-flow-bubble" style={{ display: 'flex', justifyContent: 'flex-start', width: '100%' }}>
                       <div
                         className="win95-window"
                         style={{
@@ -961,7 +943,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                 const displayedGrid = subResults ? subResults[activeSubIdx] || subResults[0] : res;
 
                 return (
-                  <div key={msg.id} style={{ display: 'flex', justifyContent: 'flex-start', width: '100%' }}>
+                  <div key={msg.id} className="ex-flow-bubble" style={{ display: 'flex', justifyContent: 'flex-start', width: '100%' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', width: '100%', minWidth: 0 }}>
                       <div
                         className="win95-window"
@@ -1122,9 +1104,9 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                 );
               })}
 
-              {/* Zero-State Starter Chips */}
+              {/* Zero-State Starter Chips (Curved OG Win95 Pills) */}
               {messages.length <= 1 && !activeDraft.trim() && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '6px 2px' }}>
+                <div className="ex-flow-bubble" style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '6px 2px' }}>
                   <div style={{ fontSize: '10.5px', fontWeight: 'bold', color: '#475569' }}>
                     Tap a starter query to try instant zero-config synthesis:
                   </div>
@@ -1133,9 +1115,22 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                       <button
                         key={chip.label}
                         type="button"
-                        className="win95-button"
+                        className="ex-flow-press"
                         onClick={() => handleSend(chip.sql, 'sql')}
-                        style={{ minHeight: '40px', padding: '4px 10px', fontSize: '11px', fontWeight: 600 }}
+                        style={{
+                          minHeight: '40px',
+                          padding: '4px 12px',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          borderRadius: '9999px',
+                          backgroundColor: '#d4d0c8',
+                          borderTop: '2px solid #ffffff',
+                          borderLeft: '2px solid #ffffff',
+                          borderBottom: '2px solid #808080',
+                          borderRight: '2px solid #808080',
+                          color: '#000080',
+                          cursor: 'pointer',
+                        }}
                       >
                         {chip.label}
                       </button>
@@ -1156,98 +1151,117 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
               <div ref={messagesEndRef} />
             </div>
 
-            {/* ── Sticky Bottom Composer with [ SQL | AI ] Toggle ── */}
+            {/* ── Sticky Bottom Composer with [ SQL | AI ] Toggle (OG Win95 Curved Style) ── */}
             <div
-              className="win95-window"
               style={{
-                padding: '6px',
+                margin: '4px 6px 6px 6px',
+                padding: '8px',
+                borderRadius: '16px',
+                backgroundColor: '#c0c0c0',
+                borderTop: '2px solid #ffffff',
+                borderLeft: '2px solid #ffffff',
+                borderBottom: '2px solid #808080',
+                borderRight: '2px solid #808080',
+                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.22)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '5px',
                 flexShrink: 0,
-                background: 'var(--w95-gray, #d4d0c8)',
-                width: '100%',
+                width: 'calc(100% - 12px)',
                 boxSizing: 'border-box',
               }}
             >
-              {/* Token Suggestions Strip (SQL mode) or Quota Notice (AI mode) */}
-              {composerMode === 'sql' ? (
-                <div style={{ display: 'flex', gap: '4px', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '2px' }}>
-                  {quickTokens.map((tok) => (
-                    <button
-                      key={tok}
-                      type="button"
-                      className="win95-button"
-                      onClick={() => insertTokenToSql(tok)}
-                      style={{ fontSize: '10px', padding: '3px 8px', whiteSpace: 'nowrap', fontFamily: 'Consolas, monospace', fontWeight: 600 }}
-                    >
-                      {tok}
-                    </button>
-                  ))}
+              {composerMode === 'ai' && !userHasKey && (
+                <div style={{ fontSize: '10px', color: '#1f2937', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px' }}>
+                  <span>{sharedRemaining}/5 shared AI calls left today</span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('apikey')}
+                    style={{ background: 'none', border: 'none', color: '#000080', fontWeight: 'bold', fontSize: '10px', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}
+                  >
+                    Add your free key
+                  </button>
                 </div>
-              ) : (
-                !userHasKey && (
-                  <div style={{ fontSize: '10px', color: '#475569', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 2px' }}>
-                    <span>{sharedRemaining}/5 shared AI calls remaining today</span>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('more')}
-                      style={{ background: 'none', border: 'none', color: '#6b21a8', fontWeight: 'bold', fontSize: '10px', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}
-                    >
-                      Add your free key
-                    </button>
-                  </div>
-                )
               )}
 
-              <div style={{ display: 'flex', gap: '5px', alignItems: 'flex-end', width: '100%' }}>
-                {/* Segmented [ SQL | AI ] Pill */}
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'flex-end', width: '100%' }}>
+                {/* Gliding Liquid-Glass [ SQL | ✨AI ] Pill Switcher */}
                 <div
-                  className="win95-sunken"
                   style={{
-                    display: 'flex',
-                    padding: '2px',
-                    backgroundColor: '#cbd5e1',
-                    borderRadius: '6px',
+                    position: 'relative',
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    padding: '3px',
+                    backgroundColor: '#d4d0c8',
+                    borderRadius: '9999px',
+                    borderTop: '2px solid #808080',
+                    borderLeft: '2px solid #808080',
+                    borderBottom: '2px solid #ffffff',
+                    borderRight: '2px solid #ffffff',
                     flexShrink: 0,
                     height: '40px',
+                    minWidth: '96px',
                     boxSizing: 'border-box',
                   }}
                 >
+                  <div
+                    aria-hidden="true"
+                    className="ex-glass-pill"
+                    style={{
+                      position: 'absolute',
+                      top: '3px',
+                      left: '3px',
+                      bottom: '3px',
+                      width: 'calc((100% - 6px) / 2)',
+                      borderRadius: '9999px',
+                      transform: `translateX(${composerMode === 'ai' ? '100%' : '0%'})`,
+                      transition: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      pointerEvents: 'none',
+                      zIndex: 0,
+                    }}
+                  />
                   <button
                     type="button"
+                    className="ex-flow-press"
                     onClick={() => {
                       setComposerMode('sql');
                       textareaRef.current?.focus({ preventScroll: true });
                     }}
                     style={{
+                      position: 'relative',
+                      zIndex: 1,
                       border: 'none',
-                      borderRadius: '4px',
+                      borderRadius: '9999px',
                       padding: '0 8px',
                       fontSize: '11px',
                       fontWeight: 'bold',
                       cursor: 'pointer',
-                      backgroundColor: composerMode === 'sql' ? '#000080' : 'transparent',
-                      color: composerMode === 'sql' ? '#ffffff' : '#334155',
+                      background: 'transparent',
+                      color: composerMode === 'sql' ? '#ffffff' : '#1f2937',
+                      transition: 'color 220ms ease',
                     }}
                   >
                     SQL
                   </button>
                   <button
                     type="button"
+                    className="ex-flow-press"
                     onClick={() => {
                       setComposerMode('ai');
                       textareaRef.current?.focus({ preventScroll: true });
                     }}
                     style={{
+                      position: 'relative',
+                      zIndex: 1,
                       border: 'none',
-                      borderRadius: '4px',
+                      borderRadius: '9999px',
                       padding: '0 8px',
                       fontSize: '11px',
                       fontWeight: 'bold',
                       cursor: 'pointer',
-                      backgroundColor: composerMode === 'ai' ? '#6b21a8' : 'transparent',
-                      color: composerMode === 'ai' ? '#ffffff' : '#334155',
+                      background: 'transparent',
+                      color: composerMode === 'ai' ? '#ffffff' : '#1f2937',
+                      transition: 'color 220ms ease',
                     }}
                   >
                     ✨AI
@@ -1256,7 +1270,6 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
 
                 <textarea
                   ref={textareaRef}
-                  className="win95-sunken"
                   value={activeDraft}
                   onChange={(e) => setActiveDraft(e.target.value)}
                   onSelect={handleSelectText}
@@ -1272,12 +1285,17 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                     minHeight: '40px',
                     maxHeight: '130px',
                     height: '40px',
-                    padding: '8px 10px',
+                    padding: '8px 11px',
                     fontSize: '16px',
                     lineHeight: '1.35',
                     fontFamily: composerMode === 'sql' ? 'Consolas, monospace' : "'Segoe UI', Tahoma, sans-serif",
                     backgroundColor: '#ffffff',
                     color: '#000000',
+                    borderRadius: '12px',
+                    borderTop: '2px solid #808080',
+                    borderLeft: '2px solid #808080',
+                    borderBottom: '2px solid #ffffff',
+                    borderRight: '2px solid #ffffff',
                     boxSizing: 'border-box',
                     overflowY: 'auto',
                   }}
@@ -1293,9 +1311,21 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                   {selectedText && composerMode === 'sql' && (
                     <button
                       type="button"
-                      className="win95-button"
                       onClick={() => handleSend(selectedText, 'sql')}
-                      style={{ fontSize: '12px', fontWeight: 'bold', color: '#b45309', minHeight: '34px', padding: '0 10px' }}
+                      style={{
+                        fontSize: '12px',
+                        fontWeight: 'bold',
+                        color: '#b45309',
+                        minHeight: '34px',
+                        padding: '0 10px',
+                        borderRadius: '10px',
+                        backgroundColor: '#d4d0c8',
+                        borderTop: '2px solid #ffffff',
+                        borderLeft: '2px solid #ffffff',
+                        borderBottom: '2px solid #808080',
+                        borderRight: '2px solid #808080',
+                        cursor: 'pointer',
+                      }}
                       title="Run Selected SQL"
                     >
                       ⚡
@@ -1305,15 +1335,20 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                   {showStopButton ? (
                     <button
                       type="button"
-                      className="win95-button"
                       onClick={onCancelQuery}
                       style={{
                         fontSize: '14px',
                         fontWeight: 'bold',
                         color: '#ffffff',
                         backgroundColor: '#b91c1c',
+                        borderRadius: '12px',
+                        borderTop: '2px solid #fca5a5',
+                        borderLeft: '2px solid #fca5a5',
+                        borderBottom: '2px solid #7f1d1d',
+                        borderRight: '2px solid #7f1d1d',
                         minWidth: '44px',
                         minHeight: '40px',
+                        cursor: 'pointer',
                       }}
                       title="Stop Execution"
                     >
@@ -1322,15 +1357,21 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                   ) : (
                     <button
                       type="button"
-                      className="win95-button"
                       onClick={() => handleSend()}
                       disabled={!activeDraft.trim() || isAiLoading || isLoading}
                       style={{
                         fontSize: '15px',
                         fontWeight: 'bold',
-                        color: composerMode === 'ai' ? '#6b21a8' : '#15803d',
+                        color: activeDraft.trim() ? '#ffffff' : '#64748b',
+                        background: activeDraft.trim() ? 'linear-gradient(90deg, #000080 0%, #1084d0 100%)' : '#d4d0c8',
+                        borderRadius: '12px',
+                        borderTop: activeDraft.trim() ? '2px solid #60a5fa' : '2px solid #ffffff',
+                        borderLeft: activeDraft.trim() ? '2px solid #60a5fa' : '2px solid #ffffff',
+                        borderBottom: activeDraft.trim() ? '2px solid #000040' : '2px solid #808080',
+                        borderRight: activeDraft.trim() ? '2px solid #000040' : '2px solid #808080',
                         minWidth: '44px',
                         minHeight: '40px',
+                        cursor: activeDraft.trim() ? 'pointer' : 'default',
                       }}
                       title={composerMode === 'ai' ? 'Ask Copilot AI' : 'Run SQL'}
                     >
@@ -1340,19 +1381,21 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                 </div>
               </div>
             </div>
-          </>
+          </div>
         )}
 
-        {/* ── TAB 2: LIVE TABLES CATALOG ── */}
+        {/* ── TAB 2: LIVE TABLES CATALOG (OG Win95 Curved Style) ── */}
         {activeTab === 'tables' && (
           <div
+            key="tab-tables"
+            className="ex-flow-stage"
             style={{
               flex: 1,
               minHeight: 0,
               overflowY: 'auto',
               WebkitOverflowScrolling: 'touch',
-              padding: '54px 10px 14px 10px',
-              backgroundColor: '#f8fafc',
+              padding: '58px 10px 14px 10px',
+              backgroundColor: '#008080',
               display: 'flex',
               flexDirection: 'column',
               gap: '8px',
@@ -1360,32 +1403,64 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '12px', fontWeight: 'bold', color: '#000080' }}>
+              <span style={{ fontSize: '12px', fontWeight: 'bold', color: '#ffffff', textShadow: '0 1px 2px rgba(0,0,0,0.4)' }}>
                 In-Memory Tables ({catalogTables.length})
               </span>
               <button
                 type="button"
-                className="win95-button"
                 onClick={() => refreshWorkerCatalog()}
-                style={{ minHeight: '36px', padding: '0 10px', fontSize: '11px' }}
+                style={{
+                  minHeight: '36px',
+                  padding: '0 12px',
+                  fontSize: '11px',
+                  fontWeight: 'bold',
+                  borderRadius: '10px',
+                  backgroundColor: '#c0c0c0',
+                  borderTop: '2px solid #ffffff',
+                  borderLeft: '2px solid #ffffff',
+                  borderBottom: '2px solid #808080',
+                  borderRight: '2px solid #808080',
+                  cursor: 'pointer',
+                }}
               >
                 🔄 Sync
               </button>
             </div>
 
             {catalogTables.length === 0 ? (
-              <div className="win95-window" style={{ padding: '20px', textAlign: 'center', fontSize: '12px', color: '#475569' }}>
+              <div
+                style={{
+                  padding: '20px',
+                  textAlign: 'center',
+                  fontSize: '12px',
+                  color: '#111827',
+                  backgroundColor: '#c0c0c0',
+                  borderRadius: '16px',
+                  borderTop: '2px solid #ffffff',
+                  borderLeft: '2px solid #ffffff',
+                  borderBottom: '2px solid #808080',
+                  borderRight: '2px solid #808080',
+                }}
+              >
                 No tables materialized yet. Run any query in Chat to synthesize tables automatically!
               </div>
             ) : (
               catalogTables.map((t) => (
                 <div
                   key={t.tableName}
-                  className="win95-window"
+                  className="ex-flow-press"
                   onClick={() => setInspectedTable(t)}
                   style={{
-                    padding: '10px 12px',
-                    backgroundColor: '#ffffff',
+                    padding: '10px 14px',
+                    backgroundColor: 'rgba(192, 192, 192, 0.94)',
+                    backdropFilter: 'blur(12px)',
+                    WebkitBackdropFilter: 'blur(12px)',
+                    borderRadius: '18px',
+                    borderTop: '2px solid rgba(255, 255, 255, 0.9)',
+                    borderLeft: '2px solid rgba(255, 255, 255, 0.9)',
+                    borderBottom: '2px solid #808080',
+                    borderRight: '2px solid #808080',
+                    boxShadow: '0 4px 14px rgba(0, 0, 0, 0.2)',
                     cursor: 'pointer',
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -1395,12 +1470,12 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                 >
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#0f172a' }}>📊 {t.tableName}</span>
-                      <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', backgroundColor: '#e2e8f0', color: '#334155', fontWeight: 700 }}>
+                      <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#000080' }}>📊 {t.tableName}</span>
+                      <span style={{ fontSize: '9px', padding: '1px 6px', borderRadius: '6px', backgroundColor: '#ece9d8', border: '1px solid #808080', color: '#111827', fontWeight: 700 }}>
                         {t.source || 'inferred'}
                       </span>
                     </div>
-                    <span style={{ fontSize: '11px', color: '#64748b' }}>
+                    <span style={{ fontSize: '11px', color: '#374151' }}>
                       {t.rowCount} rows · {t.columns.length} cols
                     </span>
                   </div>
@@ -1416,28 +1491,9 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           <MobileInsightsTab result={result} onGoToChat={() => setActiveTab('chat')} />
         )}
 
-        {/* ── TAB 4: MORE & SETTINGS ── */}
-        {activeTab === 'more' && (
-          <MobileMoreTab
-            dialect={dialect}
-            onDialectChange={onDialectChange}
-            isMuted={isMuted}
-            onToggleMute={toggleMute}
-            crtEnabled={crtEnabled}
-            onToggleCrt={onToggleCrt}
-            onOpenSnapshots={() => setIsSnapshotsOpen(true)}
-            onExportSqlite={handleExportSqlite}
-            onClearHistory={() => {
-              clearAllChatHistory();
-              setMessages([WELCOME_MSG()]);
-              setActiveTab('chat');
-            }}
-            onResetKernel={async () => {
-              await sqlWorkerClient.reset();
-              setActiveTab('chat');
-            }}
-            onSwitchToDesktop={onSwitchToDesktop}
-          />
+        {/* ── TAB 4: PERSONAL GEMINI API KEY ── */}
+        {activeTab === 'apikey' && (
+          <MobileMoreTab onKeyUpdated={() => setQuotaTick((t) => t + 1)} />
         )}
       </div>
 
@@ -1465,13 +1521,6 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           await sqlWorkerClient.dropUserTable(tbl);
           await refreshWorkerCatalog();
         }}
-      />
-
-      {/* ── Checkpoints Dialog ── */}
-      <SnapshotsDialog
-        isOpen={isSnapshotsOpen}
-        onClose={() => setIsSnapshotsOpen(false)}
-        onRestored={handleSnapshotRestored}
       />
 
       {/* ── Fullscreen Data Sheet (Adaptive ResponsiveSheet) ── */}

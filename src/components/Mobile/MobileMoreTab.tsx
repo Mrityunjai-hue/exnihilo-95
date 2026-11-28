@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * MobileMoreTab.tsx — Native Mobile Settings, Dialect, Theme, API Key & Export Tab
+ * MobileMoreTab.tsx — Clean API Key Tab for Mobile (< 1024px)
+ * Dedicated exclusively to user BYOK Gemini API key setup & privacy controls
+ * in OG Windows 95 Classic Teal & Curved Silver style.
  */
 
 import React, { useState } from 'react';
-import type { Dialect } from '../../engine/parser';
-import { THEME_PRESETS, useTheme } from '../../hooks/useTheme';
 import {
   API_KEY_PRIVACY_DISCLOSURE,
   getMaskedApiKey,
@@ -16,41 +16,11 @@ import {
   setUserApiKey,
 } from '../../utils/apiQuota';
 
-interface MobileMoreTabProps {
-  dialect: Dialect;
-  onDialectChange: (d: Dialect) => void;
-  isMuted: boolean;
-  onToggleMute: () => void;
-  crtEnabled?: boolean;
-  onToggleCrt?: () => void;
-  onOpenSnapshots: () => void;
-  onExportSqlite: () => void;
-  onClearHistory: () => void;
-  onResetKernel: () => void;
-  onSwitchToDesktop: () => void;
+interface MobileApiKeyTabProps {
+  onKeyUpdated?: () => void;
 }
 
-const DIALECTS: Array<{ id: Dialect; label: string }> = [
-  { id: 'SQLite', label: 'SQLite WASM' },
-  { id: 'PostgreSQL', label: 'PostgreSQL' },
-  { id: 'MySQL', label: 'MySQL' },
-  { id: 'SSMS', label: 'SQL Server (T-SQL)' },
-];
-
-export const MobileMoreTab: React.FC<MobileMoreTabProps> = ({
-  dialect,
-  onDialectChange,
-  isMuted,
-  onToggleMute,
-  crtEnabled,
-  onToggleCrt,
-  onOpenSnapshots,
-  onExportSqlite,
-  onClearHistory,
-  onResetKernel,
-  onSwitchToDesktop,
-}) => {
-  const { activeTheme, setTheme } = useTheme();
+export const MobileMoreTab: React.FC<MobileApiKeyTabProps> = ({ onKeyUpdated }) => {
   const [keyInput, setKeyInput] = useState(() => getUserApiKey());
   const [showKey, setShowKey] = useState(false);
   const [savedNotice, setSavedNotice] = useState('');
@@ -60,187 +30,200 @@ export const MobileMoreTab: React.FC<MobileMoreTabProps> = ({
 
   return (
     <div
+      className="ex-flow-stage"
       style={{
         flex: 1,
         minHeight: 0,
         overflowY: 'auto',
         WebkitOverflowScrolling: 'touch',
-        padding: '54px 10px 18px 10px',
-        backgroundColor: '#f1f5f9',
+        padding: '58px 10px 18px 10px',
+        backgroundColor: '#008080',
         display: 'flex',
         flexDirection: 'column',
-        gap: '10px',
+        gap: '12px',
         boxSizing: 'border-box',
       }}
     >
-      {/* SQL Dialect */}
-      <div className="win95-window" style={{ padding: '10px' }}>
-        <div style={{ fontSize: '12px', fontWeight: 'bold', color: '#000080', marginBottom: '6px' }}>
-          ⚡ Active SQL Dialect
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-          {DIALECTS.map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              className="win95-button"
-              onClick={() => onDialectChange(d.id)}
-              style={{
-                minHeight: '44px',
-                fontSize: '11px',
-                fontWeight: dialect === d.id ? 'bold' : 'normal',
-                backgroundColor: dialect === d.id ? '#dbeafe' : undefined,
-                borderColor: dialect === d.id ? '#000080' : undefined,
-              }}
-            >
-              {dialect === d.id ? '✓ ' : ''}{d.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Gemini API Key (BYOK) */}
-      <div className="win95-window" style={{ padding: '10px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-          <span style={{ fontSize: '12px', fontWeight: 'bold', color: '#6b21a8' }}>
-            🔑 Personal Gemini API Key
-          </span>
+      {/* OG Windows 95 Curved Window for API Key */}
+      <div
+        style={{
+          backgroundColor: '#c0c0c0',
+          borderRadius: '16px',
+          borderTop: '2px solid #ffffff',
+          borderLeft: '2px solid #ffffff',
+          borderBottom: '2px solid #808080',
+          borderRight: '2px solid #808080',
+          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.28)',
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          style={{
+            background: 'linear-gradient(90deg, #000080 0%, #1084d0 100%)',
+            color: '#ffffff',
+            padding: '8px 12px',
+            fontSize: '12px',
+            fontWeight: 'bold',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <span>🔑 Personal Gemini API Key</span>
           <a
             href="https://aistudio.google.com/app/apikey"
             target="_blank"
             rel="noopener noreferrer"
-            style={{ fontSize: '10px', color: '#0000ee', textDecoration: 'underline' }}
+            style={{
+              fontSize: '10.5px',
+              color: '#e0f2fe',
+              textDecoration: 'underline',
+              fontWeight: 600,
+            }}
           >
             Get free key →
           </a>
         </div>
-        <div style={{ fontSize: '10px', color: '#475569', marginBottom: '6px' }}>
-          {maskedKey
-            ? `Saved: ${maskedKey} (Unlimited AI Copilot)`
-            : `${remaining}/5 free shared AI calls remaining today`}
-        </div>
-        <div style={{ display: 'flex', gap: '6px', marginBottom: '6px' }}>
-          <input
-            type={showKey ? 'text' : 'password'}
-            className="win95-sunken"
-            value={keyInput}
-            onChange={(e) => setKeyInput(e.target.value)}
-            placeholder="AIzaSy..."
-            autoComplete="off"
-            spellCheck={false}
+
+        <div style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div
             style={{
-              flex: 1,
-              minHeight: '44px',
-              padding: '6px 8px',
-              fontSize: '16px',
-              backgroundColor: '#fff',
-              color: '#000',
-              boxSizing: 'border-box',
-            }}
-          />
-          <button
-            type="button"
-            className="win95-button"
-            onClick={() => setShowKey((v) => !v)}
-            style={{ minWidth: '44px', minHeight: '44px', fontSize: '14px' }}
-            title={showKey ? 'Hide key' : 'Show key'}
-          >
-            {showKey ? '🙈' : '👁'}
-          </button>
-        </div>
-        <div style={{ display: 'flex', gap: '6px' }}>
-          <button
-            type="button"
-            className="win95-button"
-            style={{ flex: 1, minHeight: '44px', fontWeight: 'bold', fontSize: '11px', color: '#15803d' }}
-            onClick={() => {
-              setUserApiKey(keyInput);
-              setSavedNotice(keyInput.trim() ? 'Key saved on this device.' : 'Key cleared.');
-              setTimeout(() => setSavedNotice(''), 2500);
+              padding: '8px 10px',
+              borderRadius: '10px',
+              backgroundColor: maskedKey ? '#dcfce7' : '#ece9d8',
+              border: '1px solid #808080',
+              fontSize: '11.5px',
+              color: maskedKey ? '#166534' : '#111827',
+              fontWeight: 600,
             }}
           >
-            💾 Save Key
-          </button>
-          {maskedKey && (
+            {maskedKey
+              ? `Active personal key: ${maskedKey} (Unlimited AI Copilot)`
+              : `${remaining}/5 free shared AI calls remaining today`}
+          </div>
+
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <input
+              type={showKey ? 'text' : 'password'}
+              value={keyInput}
+              onChange={(e) => setKeyInput(e.target.value)}
+              placeholder="Paste AIzaSy... Gemini key"
+              autoComplete="off"
+              spellCheck={false}
+              style={{
+                flex: 1,
+                minHeight: '44px',
+                padding: '6px 10px',
+                fontSize: '16px',
+                backgroundColor: '#ffffff',
+                color: '#000000',
+                borderRadius: '10px',
+                borderTop: '2px solid #808080',
+                borderLeft: '2px solid #808080',
+                borderBottom: '2px solid #ffffff',
+                borderRight: '2px solid #ffffff',
+                boxSizing: 'border-box',
+              }}
+            />
             <button
               type="button"
-              className="win95-button"
-              style={{ minHeight: '44px', fontSize: '11px', color: '#b91c1c', padding: '0 10px' }}
+              onClick={() => setShowKey((v) => !v)}
+              style={{
+                minWidth: '44px',
+                minHeight: '44px',
+                fontSize: '15px',
+                borderRadius: '10px',
+                backgroundColor: '#d4d0c8',
+                borderTop: '2px solid #ffffff',
+                borderLeft: '2px solid #ffffff',
+                borderBottom: '2px solid #808080',
+                borderRight: '2px solid #808080',
+                cursor: 'pointer',
+              }}
+              title={showKey ? 'Hide key' : 'Show key'}
+            >
+              {showKey ? '🙈' : '👁'}
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              type="button"
               onClick={() => {
-                removeUserApiKey();
-                setKeyInput('');
-                setShowKey(false);
-                setSavedNotice('Key removed.');
+                setUserApiKey(keyInput);
+                setSavedNotice(keyInput.trim() ? 'Key saved securely on this device.' : 'Key cleared.');
+                onKeyUpdated?.();
                 setTimeout(() => setSavedNotice(''), 2500);
               }}
-            >
-              🗑 Remove Key
-            </button>
-          )}
-        </div>
-        {savedNotice && (
-          <div style={{ fontSize: '10px', color: '#15803d', fontWeight: 'bold', marginTop: '4px' }}>
-            ✓ {savedNotice}
-          </div>
-        )}
-        <div style={{ fontSize: '9.5px', color: '#475569', marginTop: '6px', lineHeight: 1.35 }}>
-          {API_KEY_PRIVACY_DISCLOSURE}
-        </div>
-      </div>
-
-      {/* Theme Picker */}
-      <div className="win95-window" style={{ padding: '10px' }}>
-        <div style={{ fontSize: '12px', fontWeight: 'bold', color: '#000080', marginBottom: '6px' }}>
-          🎨 Theme Skin
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-          {THEME_PRESETS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className="win95-button"
-              onClick={() => setTheme(t.id)}
               style={{
+                flex: 1,
                 minHeight: '44px',
-                fontSize: '10.5px',
-                fontWeight: activeTheme === t.id ? 'bold' : 'normal',
-                backgroundColor: activeTheme === t.id ? '#dbeafe' : undefined,
+                borderRadius: '10px',
+                background: 'linear-gradient(90deg, #000080 0%, #1084d0 100%)',
+                color: '#ffffff',
+                borderTop: '2px solid #60a5fa',
+                borderLeft: '2px solid #60a5fa',
+                borderBottom: '2px solid #000040',
+                borderRight: '2px solid #000040',
+                fontWeight: 'bold',
+                fontSize: '12px',
+                cursor: 'pointer',
               }}
             >
-              {activeTheme === t.id ? '✓ ' : ''}{t.name.split(' ')[0]}
+              💾 Save API Key
             </button>
-          ))}
-        </div>
-      </div>
 
-      {/* Utilities & Workspace */}
-      <div className="win95-window" style={{ padding: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        <div style={{ fontSize: '12px', fontWeight: 'bold', color: '#000080', marginBottom: '2px' }}>
-          🛠️ Tools & Workspace
+            {maskedKey && (
+              <button
+                type="button"
+                onClick={() => {
+                  removeUserApiKey();
+                  setKeyInput('');
+                  setShowKey(false);
+                  setSavedNotice('Key removed from this browser.');
+                  onKeyUpdated?.();
+                  setTimeout(() => setSavedNotice(''), 2500);
+                }}
+                style={{
+                  minHeight: '44px',
+                  padding: '0 12px',
+                  borderRadius: '10px',
+                  backgroundColor: '#d4d0c8',
+                  borderTop: '2px solid #ffffff',
+                  borderLeft: '2px solid #ffffff',
+                  borderBottom: '2px solid #808080',
+                  borderRight: '2px solid #808080',
+                  color: '#b91c1c',
+                  fontWeight: 'bold',
+                  fontSize: '11.5px',
+                  cursor: 'pointer',
+                }}
+              >
+                🗑 Remove
+              </button>
+            )}
+          </div>
+
+          {savedNotice && (
+            <div style={{ fontSize: '11px', color: '#15803d', fontWeight: 'bold' }}>
+              ✓ {savedNotice}
+            </div>
+          )}
+
+          <div
+            style={{
+              fontSize: '10px',
+              color: '#374151',
+              lineHeight: 1.4,
+              backgroundColor: '#ece9d8',
+              padding: '8px 10px',
+              borderRadius: '10px',
+              border: '1px solid #a3a3a3',
+            }}
+          >
+            🔒 {API_KEY_PRIVACY_DISCLOSURE}
+          </div>
         </div>
-        {onToggleCrt && (
-          <button type="button" className="win95-button" style={{ minHeight: '44px', fontSize: '11px' }} onClick={onToggleCrt}>
-            📺 CRT Scanline Filter: {crtEnabled ? 'ON' : 'OFF'}
-          </button>
-        )}
-        <button type="button" className="win95-button" style={{ minHeight: '44px', fontSize: '11px' }} onClick={onToggleMute}>
-          {isMuted ? '🔇 Sound Effects: MUTED' : '🔊 Sound Effects: ON'}
-        </button>
-        <button type="button" className="win95-button" style={{ minHeight: '44px', fontSize: '11px' }} onClick={onOpenSnapshots}>
-          💾 Checkpoints & Savepoints
-        </button>
-        <button type="button" className="win95-button" style={{ minHeight: '44px', fontSize: '11px' }} onClick={onExportSqlite}>
-          📦 Export SQLite Database (.sqlite)
-        </button>
-        <button type="button" className="win95-button" style={{ minHeight: '44px', fontSize: '11px' }} onClick={onSwitchToDesktop}>
-          🖥️ Switch to Desktop IDE Studio
-        </button>
-        <button type="button" className="win95-button" style={{ minHeight: '44px', fontSize: '11px', color: '#b91c1c' }} onClick={onClearHistory}>
-          🗑️ Clear Chat History
-        </button>
-        <button type="button" className="win95-button" style={{ minHeight: '44px', fontSize: '11px', color: '#b91c1c' }} onClick={onResetKernel}>
-          🔄 Reset In-Memory Database
-        </button>
       </div>
     </div>
   );
