@@ -6,6 +6,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import type { TableEntryDTO } from '../../engine/worker/catalogAdapter';
+import { TablesArtifactIcon } from '../Brand/ExIcons';
 
 export interface CommandPaletteAction {
   id: string;
@@ -75,12 +76,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       onClick={onClose}
     >
       <div
-        className="win95-window"
+        className="win95-window ex-desktop-pop"
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: '480px',
+          width: '490px',
           maxWidth: '92vw',
-          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.5)',
+          boxShadow: '0 16px 40px rgba(0, 0, 0, 0.48)',
           background: 'var(--w95-gray, #c0c0c0)',
           color: 'var(--w95-text-color, #000000)',
           display: 'flex',
@@ -167,7 +168,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span>{item.icon}</span>
+                      {item.id.startsWith('tbl-') ? (
+                        <TablesArtifactIcon size={14} color={isSelected ? '#ffffff' : '#000080'} />
+                      ) : (
+                        <span>{item.icon}</span>
+                      )}
                       <span>{item.label}</span>
                     </div>
                     {item.shortcut && (

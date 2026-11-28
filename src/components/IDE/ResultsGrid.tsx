@@ -19,6 +19,15 @@ import {
   ColumnType,
 } from '../../engine/sql_exporter';
 import { pickSmartChartColumns } from '../../utils/chartColumnPicker';
+import {
+  BoltSelectIcon,
+  ChartBarsIcon,
+  CopySheetsIcon,
+  RerunCycleIcon,
+  SearchLensIcon,
+  TablesArtifactIcon,
+  VerifiedSealIcon,
+} from '../Brand/ExIcons';
 
 interface ResultsGridProps {
   result:          ExecutionSuccess | null;
@@ -634,7 +643,7 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span>⚡</span>
+            <BoltSelectIcon size={13} color="#b45309" />
             <span>
               <strong>DML Mutation:</strong> {mutationDiff.rowsAffected} row{mutationDiff.rowsAffected === 1 ? '' : 's'} affected on <code>{mutationDiff.tableName}</code>.
             </span>
@@ -643,20 +652,20 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
             {mutationDiff.preRows && mutationDiff.preRows.length > 0 && (
               <button
                 className="win95-button"
-                style={{ fontSize: '10px', padding: '1px 6px', display: 'flex', alignItems: 'center', gap: '3px' }}
+                style={{ fontSize: '10px', padding: '1px 6px', display: 'flex', alignItems: 'center', gap: '4px' }}
                 onClick={() => setShowDiffModal(true)}
               >
-                <span>🔍</span>
+                <SearchLensIcon size={11} color="currentColor" />
                 <span>Preview Diff</span>
               </button>
             )}
             <button
               className="win95-button"
-              style={{ fontSize: '10px', padding: '1px 8px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '3px' }}
+              style={{ fontSize: '10px', padding: '1px 8px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}
               onClick={handleUndoMutation}
               disabled={isUndoing}
             >
-              <span>↩️</span>
+              <RerunCycleIcon size={11} color="currentColor" />
               <span>{isUndoing ? 'Reverting...' : '1-Click Undo'}</span>
             </button>
           </div>
@@ -675,7 +684,7 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
             fontWeight: 'bold',
           }}
         >
-          <span>✅</span>
+          <VerifiedSealIcon size={13} color={isDark ? '#4ade80' : '#137333'} />
           <span style={{ marginLeft: '6px' }}>{undoStatus}</span>
         </div>
       )}
@@ -714,7 +723,7 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
             onClick={() => setViewMode('data')}
             title="View query results as tabular data grid"
           >
-            <span>📊</span>
+            <TablesArtifactIcon size={12} color="currentColor" />
             <span>Data</span>
           </button>
 
@@ -734,7 +743,7 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
             onClick={() => setViewMode('visual')}
             title="Visualize query results as interactive charts"
           >
-            <span>📈</span>
+            <ChartBarsIcon size={12} color="currentColor" />
             <span>Visual</span>
           </button>
 
@@ -744,11 +753,12 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
           <div style={{ position: 'relative' }}>
             <button
               className="win95-button"
-              style={{ fontSize: '11px', padding: '1px 8px' }}
+              style={{ fontSize: '11px', padding: '1px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
               onClick={() => setExportMenuOpen((prev) => !prev)}
               title="Export result set to file format"
             >
-              💾 Export ▾
+              <CopySheetsIcon size={11} color="currentColor" />
+              <span>Export ▾</span>
             </button>
 
             {exportMenuOpen && (
@@ -1333,24 +1343,35 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
                         <td
                           key={colIdx}
                           onDoubleClick={() => setInspectedCell({ val, colName: columns[colIdx], rowIdx: originalIndex + 1 })}
-                          onClick={() => {
-                            if (val !== null && val !== undefined && typeof navigator !== 'undefined' && navigator.clipboard) {
-                              navigator.clipboard.writeText(typeof val === 'object' ? JSON.stringify(val) : String(val));
-                              showToast(`📋 Copied: ${String(val).slice(0, 24)}`);
-                            }
-                          }}
-                          title="Click to copy, double-click to inspect cell value"
-                          style={{
-                            cursor: 'pointer',
-                            textAlign: isNum ? 'right' : 'left',
-                            fontVariantNumeric: isNum ? 'tabular-nums' : undefined,
-                            fontFamily: isNum ? 'var(--w95-mono)' : undefined,
-                            padding: '2px 8px',
-                          }}
-                        >
-                          {val === null || val === undefined ? (
-                            <span style={{ color: 'var(--w95-dark-gray, #999999)', fontStyle: 'italic', opacity: 0.6 }}>&lt;NULL&gt;</span>
-                          ) : typeof val === 'object' ? (
+                            onClick={() => {
+                              if (val !== null && val !== undefined && typeof navigator !== 'undefined' && navigator.clipboard) {
+                                navigator.clipboard.writeText(typeof val === 'object' ? JSON.stringify(val) : String(val));
+                                showToast(`Copied: ${String(val).slice(0, 24)}`);
+                              }
+                            }}
+                            title="Click to copy, double-click to inspect cell value"
+                            style={{
+                              cursor: 'pointer',
+                              textAlign: isNum ? 'right' : 'left',
+                              fontVariantNumeric: isNum ? 'tabular-nums' : undefined,
+                              fontFamily: isNum ? 'var(--w95-mono)' : undefined,
+                              padding: '2px 8px',
+                            }}
+                          >
+                            {val === null || val === undefined ? (
+                              <span
+                                style={{
+                                  fontSize: '9.5px',
+                                  padding: '1px 5px',
+                                  borderRadius: '4px',
+                                  background: isDark ? 'rgba(148, 163, 184, 0.16)' : '#f1f5f9',
+                                  color: isDark ? '#94a3b8' : '#64748b',
+                                  fontStyle: 'italic',
+                                }}
+                              >
+                                NULL
+                              </span>
+                            ) : typeof val === 'object' ? (
                             JSON.stringify(val)
                           ) : (
                             String(val)

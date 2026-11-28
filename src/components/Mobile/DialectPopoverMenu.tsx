@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { Dialect } from '../../engine/parser';
+import { DialectBadgeMark, VerifiedSealIcon } from '../Brand/ExIcons';
 
 interface DialectPopoverMenuProps {
   isOpen: boolean;
@@ -184,19 +185,19 @@ export const DialectPopoverMenu: React.FC<DialectPopoverMenuProps> = ({
               >
                 <div
                   style={{
-                    width: '16px',
-                    fontWeight: 800,
-                    color: isActive ? '#4ade80' : '#15803d',
-                    fontSize: '13px',
-                    lineHeight: '1.2',
+                    width: '18px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     flexShrink: 0,
+                    paddingTop: '2px',
                   }}
                 >
-                  {isActive ? '✓' : ''}
+                  {isActive && <VerifiedSealIcon size={15} color="#4ade80" />}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ fontSize: '12px' }}>{item.icon}</span>
+                    <DialectBadgeMark dialect={item.id} size={17} />
                     <span style={{ fontSize: '12px', fontWeight: 800 }}>{item.name}</span>
                     <span
                       style={{

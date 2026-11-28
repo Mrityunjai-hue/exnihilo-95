@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * ResponsiveSheet.tsx — Adaptive Native Container
- * Renders as a swipe-to-dismiss bottom sheet on mobile (< 1024px)
- * and a centered classic dialog window on desktop (>= 1024px).
+ * ResponsiveSheet.tsx — Adaptive Pointer-Driven Liquid Sheet
+ * Unified Pointer Events with flick-velocity dismissal, upward rubber-band stretch,
+ * and live backdrop blur/opacity interpolation on mobile (< 1024px).
  */
 
 import React, { useEffect, useRef, useState } from 'react';
@@ -17,6 +17,10 @@ interface ResponsiveSheetProps {
   footer?: React.ReactNode;
 }
 
+export function shouldDismissSheetSwipe(deltaY: number, velocityPxPerMs: number): boolean {
+  return deltaY > 85 || (deltaY > 28 && velocityPxPerMs > 0.45);
+}
+
 export const ResponsiveSheet: React.FC<ResponsiveSheetProps> = ({
   isOpen,
   onClose,
@@ -27,7 +31,11 @@ export const ResponsiveSheet: React.FC<ResponsiveSheetProps> = ({
 }) => {
   const [isMobile, setIsMobile] = useState(true);
   const [dragOffsetY, setDragOffsetY] = useState(0);
-  const touchStartYRef = useRef<number | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const startYRef = useRef<number | null>(null);
+  const lastSampleRef = useRef<{ y: number; t: number }>({ y: 0, t: 0 });
+  const velocityRef = useRef(0);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -38,28 +46,61 @@ export const ResponsiveSheet: React.FC<ResponsiveSheetProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!isOpen) setDragOffsetY(0);
+    if (!isOpen) {
+      setDragOffsetY(0);
+      setIsDragging(false);
+    }
   }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartYRef.current = e.touches[0]?.clientY ?? null;
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isMobile) return;
+    if ((e.target as HTMLElement)?.closest('button')) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Synthetic events in tests may omit pointer capture
+    }
+    startYRef.current = e.clientY;
+    lastSampleRef.current = { y: e.clientY, t: performance.now() };
+    velocityRef.current = 0;
+    setIsDragging(true);
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchStartYRef.current === null) return;
-    const delta = (e.touches[0]?.clientY ?? touchStartYRef.current) - touchStartYRef.current;
-    if (delta > 0) setDragOffsetY(delta);
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || startYRef.current === null) return;
+    const rawDelta = e.clientY - startYRef.current;
+    const now = performance.now();
+    const dt = now - lastSampleRef.current.t;
+    if (dt >= 8) {
+      velocityRef.current = (e.clientY - lastSampleRef.current.y) / dt;
+      lastSampleRef.current = { y: e.clientY, t: now };
+    }
+    // Downward moves 1:1; upward pulls apply subtle rubber-band resistance
+    setDragOffsetY(rawDelta >= 0 ? rawDelta : rawDelta * 0.22);
   };
 
-  const handleTouchEnd = () => {
-    if (dragOffsetY > 85) {
+  const handlePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging) return;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // Ignore
+    }
+    const shouldDismiss = shouldDismissSheetSwipe(dragOffsetY, velocityRef.current);
+    setIsDragging(false);
+    startYRef.current = null;
+    if (shouldDismiss) {
+      setDragOffsetY(0);
       onClose();
+      return;
     }
     setDragOffsetY(0);
-    touchStartYRef.current = null;
   };
+
+  const dragRatio = Math.min(1, Math.max(0, dragOffsetY / 320));
+  const backdropAlpha = Math.max(0.08, 0.5 * (1 - dragRatio));
 
   return (
     <div
@@ -68,9 +109,9 @@ export const ResponsiveSheet: React.FC<ResponsiveSheetProps> = ({
         position: 'fixed',
         inset: 0,
         zIndex: 99995,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-        backdropFilter: 'blur(6px)',
-        WebkitBackdropFilter: 'blur(6px)',
+        backgroundColor: `rgba(0, 0, 0, ${backdropAlpha.toFixed(3)})`,
+        backdropFilter: `blur(${Math.max(1, 6 * (1 - dragRatio)).toFixed(1)}px)`,
+        WebkitBackdropFilter: `blur(${Math.max(1, 6 * (1 - dragRatio)).toFixed(1)}px)`,
         display: 'flex',
         alignItems: isMobile ? 'flex-end' : 'center',
         justifyContent: 'center',
@@ -80,13 +121,13 @@ export const ResponsiveSheet: React.FC<ResponsiveSheetProps> = ({
       onClick={onClose}
     >
       <div
-        className={`win95-window ${dragOffsetY === 0 ? 'ex-flow-sheet' : ''}`}
+        className={`win95-window ${!isDragging && dragOffsetY === 0 ? 'ex-flow-sheet' : ''}`}
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: isMobile ? '100%' : '560px',
+          width: isMobile ? '100%' : '580px',
           maxWidth: isMobile ? '100%' : '92vw',
-          maxHeight: isMobile ? '88dvh' : '82vh',
-          borderRadius: isMobile ? '22px 22px 0 0' : '12px',
+          maxHeight: isMobile ? '89dvh' : '82vh',
+          borderRadius: isMobile ? '22px 22px 0 0' : '14px',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -99,31 +140,33 @@ export const ResponsiveSheet: React.FC<ResponsiveSheetProps> = ({
           borderLeft: isMobile ? 'none' : '2px solid #ffffff',
           borderRight: isMobile ? 'none' : '2px solid #808080',
           borderBottom: isMobile ? 'none' : '2px solid #808080',
-          transform: dragOffsetY > 0 ? `translateY(${dragOffsetY}px)` : undefined,
-          transition: dragOffsetY === 0 ? 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)' : undefined,
+          transform: dragOffsetY !== 0 ? `translateY(${dragOffsetY}px)` : undefined,
+          transition: isDragging ? 'none' : 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
           paddingBottom: isMobile ? 'env(safe-area-inset-bottom, 0px)' : undefined,
         }}
       >
         {/* Drag Handle Pill on Mobile */}
         {isMobile && (
           <div
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerEnd}
+            onPointerCancel={handlePointerEnd}
             style={{
-              padding: '8px 0 4px 0',
+              padding: '9px 0 5px 0',
               display: 'flex',
               justifyContent: 'center',
-              cursor: 'grab',
+              cursor: isDragging ? 'grabbing' : 'grab',
               touchAction: 'none',
             }}
           >
             <div
               style={{
-                width: '40px',
-                height: '4px',
-                borderRadius: '2px',
-                backgroundColor: 'rgba(0, 0, 0, 0.28)',
+                width: isDragging ? '48px' : '40px',
+                height: '4.5px',
+                borderRadius: '9999px',
+                backgroundColor: isDragging ? 'rgba(0, 0, 128, 0.45)' : 'rgba(0, 0, 0, 0.28)',
+                transition: 'width 180ms ease, background-color 180ms ease',
               }}
             />
           </div>
@@ -132,17 +175,19 @@ export const ResponsiveSheet: React.FC<ResponsiveSheetProps> = ({
         {/* Titlebar */}
         <div
           className="win95-titlebar"
-          onTouchStart={isMobile ? handleTouchStart : undefined}
-          onTouchMove={isMobile ? handleTouchMove : undefined}
-          onTouchEnd={isMobile ? handleTouchEnd : undefined}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
           style={{
-            padding: '6px 10px',
+            padding: '7px 12px',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
             flexShrink: 0,
-            borderRadius: isMobile ? '8px 8px 0 0' : undefined,
-            margin: isMobile ? '0 4px' : undefined,
+            borderRadius: isMobile ? '12px 12px 0 0' : undefined,
+            margin: isMobile ? '0 5px' : undefined,
+            touchAction: isMobile ? 'none' : undefined,
           }}
         >
           <div className="win95-titlebar-text" style={{ fontSize: '12px', fontWeight: 'bold', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -155,9 +200,21 @@ export const ResponsiveSheet: React.FC<ResponsiveSheetProps> = ({
           </div>
           <button
             type="button"
-            className="win95-btn-titlebar"
             onClick={onClose}
-            style={{ minWidth: '28px', minHeight: '28px', fontSize: '12px' }}
+            style={{
+              minWidth: '28px',
+              minHeight: '28px',
+              borderRadius: '9999px',
+              border: '1px solid rgba(255,255,255,0.45)',
+              background: 'rgba(255,255,255,0.16)',
+              color: '#ffffff',
+              fontSize: '11px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
             title="Close"
           >
             ✕

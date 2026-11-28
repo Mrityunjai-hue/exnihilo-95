@@ -12,6 +12,13 @@ import {
   removeUserApiKey,
   setUserApiKey,
 } from '../../utils/apiQuota';
+import {
+  EyeClosedIcon,
+  EyeOpenIcon,
+  KeyArtifactIcon,
+  TrashCanIcon,
+  VerifiedSealIcon,
+} from '../Brand/ExIcons';
 
 interface MobileQuotaCardProps {
   onKeySaved?: () => void;
@@ -56,28 +63,18 @@ export const MobileQuotaCard: React.FC<MobileQuotaCardProps> = ({ onKeySaved }) 
           gap: '6px',
         }}
       >
-        <div style={{ fontSize: '11.5px', fontWeight: 'bold', color: '#166534' }}>
-          ✅ Key saved ({savedMasked}). AI Copilot is now unlimited for you.
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 'bold', color: '#166534' }}>
+          <VerifiedSealIcon size={15} color="#166534" />
+          <span>Key saved ({savedMasked}). AI Copilot is now unlimited for you.</span>
         </div>
         <button
           type="button"
+          className="ex-pill-btn"
           onClick={handleRemove}
-          style={{
-            alignSelf: 'flex-start',
-            minHeight: '36px',
-            fontSize: '10.5px',
-            color: '#b91c1c',
-            padding: '0 10px',
-            borderRadius: '10px',
-            backgroundColor: '#d4d0c8',
-            borderTop: '2px solid #ffffff',
-            borderLeft: '2px solid #ffffff',
-            borderBottom: '2px solid #808080',
-            borderRight: '2px solid #808080',
-            cursor: 'pointer',
-          }}
+          style={{ alignSelf: 'flex-start', minHeight: '34px', color: '#b91c1c', padding: '0 12px' }}
         >
-          🗑 Remove Key
+          <TrashCanIcon size={13} color="#b91c1c" />
+          <span>Remove Key</span>
         </button>
       </div>
     );
@@ -97,17 +94,21 @@ export const MobileQuotaCard: React.FC<MobileQuotaCardProps> = ({ onKeySaved }) 
         boxShadow: '0 4px 12px rgba(0, 0, 0, 0.18)',
       }}
     >
-      <div
-        style={{
-          background: 'linear-gradient(90deg, #000080 0%, #1084d0 100%)',
-          color: '#ffffff',
-          padding: '6px 10px',
-          fontSize: '11px',
-          fontWeight: 'bold',
-        }}
-      >
-        🔑 5 Free Shared AI Calls Used Today
-      </div>
+        <div
+          style={{
+            background: 'linear-gradient(90deg, #000080 0%, #1084d0 100%)',
+            color: '#ffffff',
+            padding: '6px 10px',
+            fontSize: '11px',
+            fontWeight: 'bold',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+          }}
+        >
+          <KeyArtifactIcon size={14} color="#ffffff" />
+          <span>5 Free Shared AI Calls Used Today</span>
+        </div>
 
       <div style={{ padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <div style={{ fontSize: '11px', color: '#111827', lineHeight: 1.4 }}>
@@ -145,7 +146,6 @@ export const MobileQuotaCard: React.FC<MobileQuotaCardProps> = ({ onKeySaved }) 
                 style={{
                   minWidth: '44px',
                   minHeight: '44px',
-                  fontSize: '14px',
                   borderRadius: '10px',
                   backgroundColor: '#d4d0c8',
                   borderTop: '2px solid #ffffff',
@@ -153,46 +153,31 @@ export const MobileQuotaCard: React.FC<MobileQuotaCardProps> = ({ onKeySaved }) 
                   borderBottom: '2px solid #808080',
                   borderRight: '2px solid #808080',
                   cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
                 title={showKey ? 'Hide key' : 'Show key'}
               >
-                {showKey ? '🙈' : '👁'}
+                {showKey ? <EyeClosedIcon size={16} /> : <EyeOpenIcon size={16} />}
               </button>
             </div>
             <div style={{ display: 'flex', gap: '6px' }}>
               <button
                 type="button"
+                className="ex-pill-primary"
                 onClick={handleSave}
                 disabled={!keyDraft.trim()}
-                style={{
-                  flex: 1,
-                  minHeight: '42px',
-                  fontWeight: 'bold',
-                  fontSize: '11.5px',
-                  color: '#ffffff',
-                  background: 'linear-gradient(90deg, #000080 0%, #1084d0 100%)',
-                  borderRadius: '10px',
-                  border: '1px solid #000080',
-                  cursor: 'pointer',
-                }}
+                style={{ flex: 1, minHeight: '42px', fontSize: '11.5px' }}
               >
-                💾 Save Key
+                <VerifiedSealIcon size={14} color="#ffffff" />
+                <span>Save Key</span>
               </button>
               <button
                 type="button"
+                className="ex-pill-btn"
                 onClick={() => setIsEditing(false)}
-                style={{
-                  minHeight: '42px',
-                  fontSize: '11px',
-                  padding: '0 10px',
-                  borderRadius: '10px',
-                  backgroundColor: '#d4d0c8',
-                  borderTop: '2px solid #ffffff',
-                  borderLeft: '2px solid #ffffff',
-                  borderBottom: '2px solid #808080',
-                  borderRight: '2px solid #808080',
-                  cursor: 'pointer',
-                }}
+                style={{ minHeight: '42px', fontSize: '11px', padding: '0 12px' }}
               >
                 Cancel
               </button>
@@ -202,20 +187,12 @@ export const MobileQuotaCard: React.FC<MobileQuotaCardProps> = ({ onKeySaved }) 
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <button
               type="button"
+              className="ex-pill-primary"
               onClick={() => setIsEditing(true)}
-              style={{
-                flex: 1,
-                minHeight: '44px',
-                borderRadius: '10px',
-                background: 'linear-gradient(90deg, #000080 0%, #1084d0 100%)',
-                color: '#ffffff',
-                border: '1px solid #000080',
-                fontWeight: 'bold',
-                fontSize: '11px',
-                cursor: 'pointer',
-              }}
+              style={{ flex: 1, minHeight: '44px', fontSize: '11px' }}
             >
-              🔑 Add My Gemini Key
+              <KeyArtifactIcon size={14} color="#ffffff" />
+              <span>Add My Gemini Key</span>
             </button>
             <a
               href="https://aistudio.google.com/app/apikey"

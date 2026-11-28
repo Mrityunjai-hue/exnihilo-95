@@ -15,6 +15,13 @@ import {
   removeUserApiKey,
   setUserApiKey,
 } from '../../utils/apiQuota';
+import {
+  EyeClosedIcon,
+  EyeOpenIcon,
+  KeyArtifactIcon,
+  TrashCanIcon,
+  VerifiedSealIcon,
+} from '../Brand/ExIcons';
 
 interface MobileApiKeyTabProps {
   onKeyUpdated?: () => void;
@@ -69,7 +76,10 @@ export const MobileMoreTab: React.FC<MobileApiKeyTabProps> = ({ onKeyUpdated }) 
             alignItems: 'center',
           }}
         >
-          <span>🔑 Personal Gemini API Key</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <KeyArtifactIcon size={15} color="#ffffff" />
+            <span>Personal Gemini API Key</span>
+          </span>
           <a
             href="https://aistudio.google.com/app/apikey"
             target="_blank"
@@ -128,10 +138,10 @@ export const MobileMoreTab: React.FC<MobileApiKeyTabProps> = ({ onKeyUpdated }) 
             <button
               type="button"
               onClick={() => setShowKey((v) => !v)}
+              title={showKey ? 'Hide key' : 'Show key'}
               style={{
                 minWidth: '44px',
                 minHeight: '44px',
-                fontSize: '15px',
                 borderRadius: '10px',
                 backgroundColor: '#d4d0c8',
                 borderTop: '2px solid #ffffff',
@@ -139,43 +149,36 @@ export const MobileMoreTab: React.FC<MobileApiKeyTabProps> = ({ onKeyUpdated }) 
                 borderBottom: '2px solid #808080',
                 borderRight: '2px solid #808080',
                 cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#111827',
               }}
-              title={showKey ? 'Hide key' : 'Show key'}
             >
-              {showKey ? '🙈' : '👁'}
+              {showKey ? <EyeClosedIcon size={17} /> : <EyeOpenIcon size={17} />}
             </button>
           </div>
 
           <div style={{ display: 'flex', gap: '8px' }}>
             <button
               type="button"
+              className="ex-pill-primary"
               onClick={() => {
                 setUserApiKey(keyInput);
                 setSavedNotice(keyInput.trim() ? 'Key saved securely on this device.' : 'Key cleared.');
                 onKeyUpdated?.();
                 setTimeout(() => setSavedNotice(''), 2500);
               }}
-              style={{
-                flex: 1,
-                minHeight: '44px',
-                borderRadius: '10px',
-                background: 'linear-gradient(90deg, #000080 0%, #1084d0 100%)',
-                color: '#ffffff',
-                borderTop: '2px solid #60a5fa',
-                borderLeft: '2px solid #60a5fa',
-                borderBottom: '2px solid #000040',
-                borderRight: '2px solid #000040',
-                fontWeight: 'bold',
-                fontSize: '12px',
-                cursor: 'pointer',
-              }}
+              style={{ flex: 1, minHeight: '44px', fontSize: '12px' }}
             >
-              💾 Save API Key
+              <VerifiedSealIcon size={14} color="#ffffff" />
+              <span>Save API Key</span>
             </button>
 
             {maskedKey && (
               <button
                 type="button"
+                className="ex-pill-btn"
                 onClick={() => {
                   removeUserApiKey();
                   setKeyInput('');
@@ -184,29 +187,18 @@ export const MobileMoreTab: React.FC<MobileApiKeyTabProps> = ({ onKeyUpdated }) 
                   onKeyUpdated?.();
                   setTimeout(() => setSavedNotice(''), 2500);
                 }}
-                style={{
-                  minHeight: '44px',
-                  padding: '0 12px',
-                  borderRadius: '10px',
-                  backgroundColor: '#d4d0c8',
-                  borderTop: '2px solid #ffffff',
-                  borderLeft: '2px solid #ffffff',
-                  borderBottom: '2px solid #808080',
-                  borderRight: '2px solid #808080',
-                  color: '#b91c1c',
-                  fontWeight: 'bold',
-                  fontSize: '11.5px',
-                  cursor: 'pointer',
-                }}
+                style={{ minHeight: '44px', padding: '0 14px', color: '#b91c1c', fontSize: '11.5px' }}
               >
-                🗑 Remove
+                <TrashCanIcon size={14} color="#b91c1c" />
+                <span>Remove</span>
               </button>
             )}
           </div>
 
           {savedNotice && (
-            <div style={{ fontSize: '11px', color: '#15803d', fontWeight: 'bold' }}>
-              ✓ {savedNotice}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: '#15803d', fontWeight: 'bold' }}>
+              <VerifiedSealIcon size={13} color="#15803d" />
+              <span>{savedNotice}</span>
             </div>
           )}
 
@@ -221,7 +213,7 @@ export const MobileMoreTab: React.FC<MobileApiKeyTabProps> = ({ onKeyUpdated }) 
               border: '1px solid #a3a3a3',
             }}
           >
-            🔒 {API_KEY_PRIVACY_DISCLOSURE}
+            {API_KEY_PRIVACY_DISCLOSURE}
           </div>
         </div>
       </div>

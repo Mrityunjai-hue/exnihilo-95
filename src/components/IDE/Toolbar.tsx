@@ -8,6 +8,12 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Dialect } from '../../engine/parser';
 import { useTheme } from '../../hooks/useTheme';
 import { CopilotIcon } from '../Win95/Win95Icons';
+import {
+  BoltSelectIcon,
+  RunTriangleIcon,
+  SearchLensIcon,
+  WandFormatIcon,
+} from '../Brand/ExIcons';
 
 interface ToolbarProps {
   dialect:              Dialect;
@@ -205,7 +211,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               onClick={onRun}
               title={hasSelection ? 'Execute Selected SQL (⌘↵)' : 'Execute All Queries (F5)'}
             >
-              <span>▶</span>
+              <RunTriangleIcon size={12} color="currentColor" />
               <span>
                 {hasSelection
                   ? `Run Selection (⌘↵${selectedLineCount > 0 ? ` · ${selectedLineCount} ln` : ''})`
@@ -232,7 +238,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 cursor: hasSelection ? 'pointer' : 'default',
               }}
             >
-              <span>⚡</span>
+              <BoltSelectIcon size={12} color="currentColor" />
               <span>Run Selection</span>
             </button>
           </>
@@ -245,9 +251,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           onClick={onFormatSql}
           disabled={isLoading}
           title="Format & Beautify SQL Query (Ctrl+Shift+F)"
-          style={{ padding: '2px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+          style={{ padding: '2px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
         >
-          <span>⚡</span>
+          <WandFormatIcon size={12} color="currentColor" />
           <span>Format</span>
         </button>
 
@@ -297,9 +303,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onClick={onOpenExplainPlan}
             disabled={isLoading}
             title="View Query Execution Plan & Cost Tree (Ctrl+E)"
-            style={{ padding: '2px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+            style={{ padding: '2px 8px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
           >
-            <span>🔍</span>
+            <SearchLensIcon size={12} color="currentColor" />
             <span>Explain</span>
           </button>
         )}

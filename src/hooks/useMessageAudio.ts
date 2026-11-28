@@ -200,9 +200,22 @@ export function useMessageAudio() {
     }
   }, [getAudioContext, isMuted]);
 
+  const triggerHaptic = useCallback(
+    (ms = 6) => {
+      if (isMuted || typeof navigator === 'undefined') return;
+      try {
+        navigator.vibrate?.(ms);
+      } catch {
+        // Ignore on unsupported browsers
+      }
+    },
+    [isMuted]
+  );
+
   return {
     playSendSound,
     playReceiveSound,
+    triggerHaptic,
     isMuted,
     toggleMute,
   };

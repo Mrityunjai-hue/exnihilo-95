@@ -8,6 +8,7 @@
 
 import React from 'react';
 import { useFlowyPillDrag } from '../../hooks/useFlowyPillDrag';
+import { ChatArtifactIcon, KeyArtifactIcon, TablesArtifactIcon } from '../Brand/ExIcons';
 
 export type MobileTabId = 'chat' | 'tables' | 'apikey';
 
@@ -16,12 +17,13 @@ interface MobileTabBarProps {
   onSelectTab: (tab: MobileTabId) => void;
   tableCount: number;
   hidden?: boolean;
+  onTabSnap?: () => void;
 }
 
-const TABS: Array<{ id: MobileTabId; icon: string; label: string; hasBadge?: boolean }> = [
-  { id: 'chat', icon: '💬', label: 'Chat' },
-  { id: 'tables', icon: '🗄️', label: 'Tables', hasBadge: true },
-  { id: 'apikey', icon: '🔑', label: 'API Key' },
+const TABS: Array<{ id: MobileTabId; label: string; hasBadge?: boolean }> = [
+  { id: 'chat', label: 'Chat' },
+  { id: 'tables', label: 'Tables', hasBadge: true },
+  { id: 'apikey', label: 'API Key' },
 ];
 
 export const MobileTabBar: React.FC<MobileTabBarProps> = ({
@@ -29,6 +31,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
   onSelectTab,
   tableCount,
   hidden = false,
+  onTabSnap,
 }) => {
   const activeIdx = Math.max(
     0,
@@ -40,7 +43,10 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
     activeIndex: activeIdx,
     onSelect: (idx) => {
       const target = TABS[idx];
-      if (target) onSelectTab(target.id);
+      if (target) {
+        onTabSnap?.();
+        onSelectTab(target.id);
+      }
     },
   });
 
@@ -136,19 +142,20 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
                 WebkitTapHighlightColor: 'transparent',
               }}
             >
-              <span style={{ fontSize: '13.5px', lineHeight: 1 }}>
-                {tab.icon}
+              <span style={{ display: 'inline-flex', alignItems: 'center', lineHeight: 1 }}>
+                {tab.id === 'chat' && <ChatArtifactIcon size={16} color={isHighlighted ? '#ffffff' : '#0f172a'} />}
+                {tab.id === 'tables' && <TablesArtifactIcon size={16} color={isHighlighted ? '#ffffff' : '#0f172a'} />}
+                {tab.id === 'apikey' && <KeyArtifactIcon size={16} color={isHighlighted ? '#ffffff' : '#0f172a'} />}
                 {tab.hasBadge && tableCount > 0 && (
                   <span
                     style={{
-                      marginLeft: '3px',
+                      marginLeft: '4px',
                       backgroundColor: isHighlighted ? 'rgba(255,255,255,0.92)' : '#000080',
                       color: isHighlighted ? '#000080' : '#ffffff',
                       borderRadius: '9999px',
-                      padding: '0 5px',
+                      padding: '1px 5px',
                       fontSize: '8.5px',
                       fontWeight: 800,
-                      verticalAlign: 'top',
                       transition: 'background-color 180ms ease, color 180ms ease',
                     }}
                   >

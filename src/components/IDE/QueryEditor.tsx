@@ -20,6 +20,7 @@ import { tags } from '@lezer/highlight';
 import { useTheme } from '../../hooks/useTheme';
 import { createSqlCompletionSource } from './sqlAutocomplete';
 import { extractStatementUnderCursor } from '../../utils/sqlStatementExtractor';
+import { DialectBadgeMark, RunTriangleIcon } from '../Brand/ExIcons';
 
 export interface SqlErrorLocation {
   line: number;
@@ -210,6 +211,7 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
   const { activeTheme } = useTheme();
   const isDark = activeTheme === 'macos-glass' || activeTheme === 'win95-noir';
   const [selectionPill, setSelectionPill] = useState<{ text: string; lines: number; top: number; left: number } | null>(null);
+  const [cursorHud, setCursorHud] = useState<{ line: number; col: number }>({ line: 1, col: 1 });
 
   // Keep latest handlers in refs for keymap and listeners
   const onRunRef = useRef(onRun);
@@ -304,6 +306,7 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
         const pos = sel.head;
         const line = update.state.doc.lineAt(pos);
         const col = pos - line.from + 1;
+        setCursorHud({ line: line.number, col });
         onCursorChangeRef.current?.(line.number, col);
       }
     });
@@ -432,17 +435,54 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
   }, [value]);
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+    <div style={{ position: 'relative', width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
       <div
         ref={containerRef}
         className="win95-inset"
         style={{
           width: '100%',
-          height: '100%',
+          flex: 1,
+          minHeight: 0,
           overflow: 'hidden',
           background: 'var(--w95-editor-bg, #ffffff)',
         }}
       />
+      {/* Embedded Status HUD Bar */}
+      <div
+        style={{
+          height: '22px',
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 8px',
+          fontSize: '10px',
+          background: 'var(--w95-gray, #c0c0c0)',
+          color: 'var(--w95-text-color, #1e293b)',
+          borderTop: '1px solid var(--w95-dark-gray, #808080)',
+          fontFamily: 'var(--w95-mono)',
+          userSelect: 'none',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 700 }}>
+            <DialectBadgeMark dialect={dialect} size={13} />
+            <span>{dialect}</span>
+          </span>
+          <span style={{ opacity: 0.78 }}>
+            Ln {cursorHud.line}, Col {cursorHud.col}
+          </span>
+          {errorLocation && (
+            <span style={{ color: '#dc2626', fontWeight: 700 }}>
+              Err L{errorLocation.line}
+            </span>
+          )}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', opacity: 0.8 }}>
+          <span>Ctrl+Enter Run</span>
+          <span>Ctrl+Space Suggest</span>
+        </div>
+      </div>
       {selectionPill && (
         <button
           type="button"
@@ -465,10 +505,16 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
             borderRadius: '4px',
             boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
             cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
           }}
           title="Execute only the highlighted SQL selection"
         >
-          ▶ Run Selection · {selectionPill.lines} {selectionPill.lines === 1 ? 'line' : 'lines'}
+          <RunTriangleIcon size={10} color="currentColor" />
+          <span>
+            Run Selection · {selectionPill.lines} {selectionPill.lines === 1 ? 'line' : 'lines'}
+          </span>
         </button>
       )}
     </div>
