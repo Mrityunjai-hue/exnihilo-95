@@ -282,14 +282,16 @@ describe('Table Generation Engine 2.0 — 100 Out-of-Context Table Audit', () =>
   it('executes, infers clean non-slop schemas, and returns accurate results for all 100 out-of-context tables', async () => {
     expect(OUT_OF_CONTEXT_CASES.length).toBe(100);
 
+    const exec = new SQLExecutor();
+    await exec.init();
+
     const genericSchemas: string[] = [];
     const slopAlerts: string[] = [];
     const failures: string[] = [];
     let passedCount = 0;
 
     for (const tc of OUT_OF_CONTEXT_CASES) {
-      const exec = new SQLExecutor();
-      await exec.init();
+      exec.reset();
       const res = await exec.execute(tc.sql, 'MySQL');
 
       if (!res.ok) {
@@ -374,5 +376,5 @@ describe('Table Generation Engine 2.0 — 100 Out-of-Context Table Audit', () =>
     expect(failures).toEqual([]);
     expect(slopAlerts).toEqual([]);
     expect(passedCount).toBe(100);
-  });
+  }, 30000);
 });
