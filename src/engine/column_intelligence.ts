@@ -225,7 +225,7 @@ export function inferColumnIntelligence(
       return {
         semanticType: 'entity_name',
         logicalType: 'VARCHAR',
-        generate: () => `${tblTitle} ${faker.helpers.arrayElement(['Alpha', 'Prime', 'Nexus', 'Apex', 'Matrix', 'Pro', 'Nova', 'Pleiades'])} #${faker.number.int({ min: 10, max: 99 })}`,
+        generate: () => `${faker.helpers.arrayElement(['Meridian', 'Nordic', 'Horizon', 'Vertex', 'Cascade', 'Solstice', 'Harbor', 'Crown'])} ${tblTitle}`,
       };
     }
   }

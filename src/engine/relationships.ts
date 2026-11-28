@@ -238,22 +238,31 @@ export function extractRelationshipsFromAST(
       });
     }
 
-    // 3. Walk WHERE for comma joins (e.g. FROM customers c, orders o WHERE c.id = o.customer_id)
-    if (node.where && fromList.length > 1 && !fromList.some((f: any) => f.join)) {
+    // 3. Walk WHERE for implicit equi-joins (supports mixed explicit JOIN + WHERE joins)
+    if (node.where && fromList.length > 1) {
       const pairs = extractPairsFromExpr(node.where, localAliasMap, []);
       for (const pair of pairs) {
         if (pair.t1 !== pair.t2) {
           const pc = identifyParentChild(pair.t1, pair.c1, pair.t2, pair.c2);
-          relationships.push({
-            parentTable:   pc.parentTable,
-            parentColumns: [pc.parentCol],
-            childTable:    pc.childTable,
-            childColumns:  [pc.childCol],
-            joinType:      'INNER',
-            isSelfJoin:    false,
-            isNonEqui:     pair.op !== '=',
-            operator:      pair.op,
-          });
+          const alreadyTracked = relationships.some(
+            (r) =>
+              r.parentTable === pc.parentTable &&
+              r.childTable === pc.childTable &&
+              r.parentColumns.includes(pc.parentCol) &&
+              r.childColumns.includes(pc.childCol)
+          );
+          if (!alreadyTracked) {
+            relationships.push({
+              parentTable:   pc.parentTable,
+              parentColumns: [pc.parentCol],
+              childTable:    pc.childTable,
+              childColumns:  [pc.childCol],
+              joinType:      'INNER',
+              isSelfJoin:    false,
+              isNonEqui:     pair.op !== '=',
+              operator:      pair.op,
+            });
+          }
         }
       }
     }

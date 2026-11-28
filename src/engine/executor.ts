@@ -32,7 +32,7 @@ import {
   extractTriggerStatements,
   extractRecursiveCtes,
 } from './parser';
-import { inferSchema, InferredSchemaMap, DEFAULT_COLUMNS, TableSchema, SQLITE_DDL } from './inference';
+import { inferSchema, InferredSchemaMap, DEFAULT_COLUMNS, TableSchema, SQLITE_DDL, alignForeignKeySchemaTypes } from './inference';
 import { inferSchemaCached } from './inferenceCache';
 
 import { buildTableGenerationPlan } from './relationships';
@@ -1457,7 +1457,19 @@ export class SQLExecutor {
       try {
         const inferredSchemas = inferSchemaCached(trimmedQuery, dialect);
         const plan = buildTableGenerationPlan(trimmedQuery, dialect, missingTables);
-        const dataset = generateSyntheticDataset(inferredSchemas, plan, { ...options, predicates: extractedPredicates });
+        alignForeignKeySchemaTypes(inferredSchemas, plan.relationships);
+
+        const neededRows = (extractedPredicates.requestedLimit || 0) + (extractedPredicates.requestedOffset || 0);
+        const autoScaledRows =
+          options?.rowsPerTable === undefined && neededRows > 20
+            ? Math.min(100, neededRows)
+            : options?.rowsPerTable;
+
+        const dataset = generateSyntheticDataset(inferredSchemas, plan, {
+          ...options,
+          ...(autoScaledRows !== undefined ? { rowsPerTable: autoScaledRows } : {}),
+          predicates: extractedPredicates,
+        });
 
         for (const [tblName, data] of dataset) {
           // Create table in sql.js

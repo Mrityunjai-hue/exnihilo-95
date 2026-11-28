@@ -67,8 +67,9 @@ function singularizeWord(word: string): string {
     return w.slice(0, -3) + 'y';
   }
 
-  // 4. -ves -> -f or -fe (wolves -> wolf, scarves -> scarf)
-  if (w.endsWith('ves') && w.length > 4) {
+  // 4. Strict -ves -> -f list only (prevents dives -> dif, hives -> hif, drives -> drif)
+  const VES_TO_F = new Set(['wolves', 'scarves', 'elves', 'loaves', 'thieves', 'sheaves', 'wharves', 'hooves', 'dwarves']);
+  if (VES_TO_F.has(w)) {
     return w.slice(0, -3) + 'f';
   }
 

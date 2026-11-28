@@ -117,8 +117,17 @@ function generateVarchar(colName: string, tableName: string): string {
         'Orion Molecular Cloud', 'Perseus Arm Transit', 'Cygnus High-Energy Source'
       ]);
     }
-    if (t.includes('prod') || t.includes('item') || t.includes('sku') || t.includes('merch')) {
+    if (t.includes('pastry') || t.includes('bakery') || t.includes('patisserie')) {
+      return faker.helpers.arrayElement(['Almond Croissant', 'Pain au Chocolat', 'Cardamom Bun', 'Pistachio Eclair', 'Lemon Tartlet', 'Cinnamon Brioche']);
+    }
+    if (n === 'item_name' || n === 'product_name' || t.includes('prod') || t.includes('item') || t.includes('sku') || t.includes('merch')) {
       return faker.commerce.productName();
+    }
+    if (n === 'basin_name' || t.includes('geolog') || t.includes('survey')) {
+      return faker.helpers.arrayElement(['Permian Basin', 'Williston Basin', 'Cascade Margin', 'North Sea Trough', 'Andean Foreland', 'Appalachian Basin']);
+    }
+    if (n === 'team_or_club' || n.includes('team') || n.includes('club')) {
+      return faker.helpers.arrayElement(['Apex Racing', 'Metro United', 'Northern Titans', 'Pacific Mariners', 'Royal Strikers', 'Alpine Falcons']);
     }
     if (t.includes('dept') || t.includes('department')) {
       return faker.commerce.department();
@@ -126,10 +135,10 @@ function generateVarchar(colName: string, tableName: string): string {
     if (t.includes('comp') || t.includes('org') || t.includes('vendor') || t.includes('agency')) {
       return faker.company.name();
     }
-    // Contextual domain label
+    // Contextual domain label (zero generic #123 slop)
     const cleanTbl = t.replace(/[^a-zA-Z0-9]/g, '');
     const tblTitle = cleanTbl ? cleanTbl.charAt(0).toUpperCase() + cleanTbl.slice(1) : 'Entity';
-    return `${tblTitle} ${faker.helpers.arrayElement(['Alpha', 'Prime', 'Nexus', 'Spectrum', 'Apex', 'Matrix', 'Pro', 'Elite'])} #${faker.number.int({ min: 10, max: 99 })}`;
+    return `${faker.helpers.arrayElement(['Meridian', 'Nordic', 'Horizon', 'Vertex', 'Cascade', 'Solstice', 'Harbor', 'Apex'])} ${tblTitle}`;
   }
 
   if (n === 'title' || n === 'job_title') return faker.person.jobTitle();
@@ -144,12 +153,42 @@ function generateVarchar(colName: string, tableName: string): string {
   if (n === 'status') return faker.helpers.arrayElement(['active', 'pending', 'completed', 'shipped', 'cancelled', 'processing']);
   if (n === 'role') return faker.helpers.arrayElement(['admin', 'user', 'manager', 'editor', 'viewer']);
   if (n === 'type' || n === 'category') return faker.helpers.arrayElement(['standard', 'premium', 'basic', 'enterprise']);
-  
-  // Non-Latin sensible title descriptor for arbitrary columns
+
+  // Semantic stem fallbacks (zero "#123" or Latin slop; word-boundary protected so biome !== bio)
+  const cleanTblPrefix = tableName.replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase() || 'REC';
+  if (/\b(desc|description|summary|bio|biography|note|notes|comment|review|detail|reason|headline)\b/.test(n)) {
+    return faker.helpers.arrayElement([
+      'Verified record synchronized during active cycle',
+      'Standard specification reviewed for accuracy',
+      'Updated entry aligned with primary schedule',
+      'Validated record queued for reporting',
+    ]);
+  }
+  if (/code|sku|ref|slug|token|serial|tag/.test(n)) {
+    return `${cleanTblPrefix}-${faker.string.alphanumeric(6).toUpperCase()}`;
+  }
+  if (/url|link|uri|avatar|image|photo|website/.test(n)) {
+    return `https://cdn.example.org/${tableName.toLowerCase().replace(/[^a-z0-9]/g, '')}/${faker.string.alphanumeric(6).toLowerCase()}`;
+  }
+  if (/region|zone|territory|market/.test(n)) {
+    return faker.helpers.arrayElement(['North America', 'Europe West', 'Asia Pacific', 'Latin America', 'Nordics']);
+  }
+  if (/plan|tier|level|grade|priority/.test(n)) {
+    return faker.helpers.arrayElement(['Starter', 'Standard', 'Pro', 'Enterprise']);
+  }
+  if (/genre|style|theme|format|mode/.test(n)) {
+    return faker.helpers.arrayElement(['Classic', 'Modern', 'Editorial', 'Minimalist', 'Specialist']);
+  }
+  if (/lang|locale/.test(n)) {
+    return faker.helpers.arrayElement(['en-US', 'en-GB', 'de-DE', 'fr-FR', 'ja-JP']);
+  }
+  if (/channel|source|medium|origin/.test(n)) {
+    return faker.helpers.arrayElement(['Direct', 'Organic', 'Partner', 'API Sync', 'Editorial']);
+  }
+
   const clean = colName.replace(/[_.\-]+/g, ' ').trim();
   const label = clean.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-  const code = faker.number.int({ min: 100, max: 999 });
-  return `${label} #${code}`;
+  return `${label} ${faker.helpers.arrayElement(['Core', 'Prime', 'Standard', 'Active', 'Reserve', 'Signature'])}`;
 }
 
 function generateNumeric(colName: string, rowIndex: number): number {
@@ -326,6 +365,27 @@ function generateLikeConformingString(pattern: string, rowIndex: number): string
   return pattern.replace(/%/g, token).replace(/_/g, 'a');
 }
 
+function pickExclusionSafeFallback(
+  col: ColumnDef,
+  rowIndex: number,
+  excluded: Array<string | number | boolean>
+): any {
+  const isExcluded = (v: any) => excluded.some((e) => String(e).toLowerCase() === String(v).toLowerCase());
+  if (col.logicalType === 'INTEGER' || col.logicalType === 'NUMERIC') {
+    let candidate = col.logicalType === 'INTEGER' ? 100 + rowIndex * 7 : Number((100.5 + rowIndex * 7.25).toFixed(2));
+    while (isExcluded(candidate)) candidate += 11;
+    return candidate;
+  }
+  if (col.logicalType === 'BOOLEAN') {
+    return isExcluded(1) || isExcluded(true) ? 0 : 1;
+  }
+  const pool = ['verified_alt', 'standard_option', 'secondary_tier', 'alternate_state', 'reserve_entry'];
+  for (const cand of pool) {
+    if (!isExcluded(cand)) return cand;
+  }
+  return `alt_value_${rowIndex + 1}`;
+}
+
 function enforcePredicateConstraintsOnRow(
   row: Record<string, any>,
   tableName: string,
@@ -336,7 +396,7 @@ function enforcePredicateConstraintsOnRow(
 ): void {
   if (!predicates?.constraints) return;
   const targetMatchCount = Math.ceil(rowsPerTable * 0.55);
-  if (rowIndex >= targetMatchCount && rowIndex % 2 !== 0) return;
+  const inMatchCohort = rowIndex < targetMatchCount || rowIndex % 2 === 0;
 
   const tblLower = tableName.toLowerCase();
   for (const col of schema.columns) {
@@ -347,40 +407,51 @@ function enforcePredicateConstraintsOnRow(
       predicates.constraints[`${tblLower}.${colLower}`] || predicates.constraints[colLower];
     if (!c) continue;
 
-    if (c.inValues.length > 0) {
-      row[col.name] = c.inValues[rowIndex % c.inValues.length];
-      continue;
+    const excluded = [...(c.notEquals || []), ...(c.notInValues || [])];
+
+    // Enforce IS NOT NULL across all rows when requested
+    if (c.isNotNull && (row[col.name] === null || row[col.name] === undefined)) {
+      row[col.name] = generateScalarValue(col, tableName, rowIndex);
     }
-    if (c.equals.length > 0) {
-      const v = c.equals[rowIndex % c.equals.length];
-      row[col.name] = typeof v === 'boolean' ? (v ? 1 : 0) : v;
-      continue;
-    }
-    if (c.likePatterns.length > 0) {
-      row[col.name] = generateLikeConformingString(c.likePatterns[rowIndex % c.likePatterns.length], rowIndex);
-      continue;
-    }
-    if (c.min || c.max) {
-      const minVal = c.min?.value;
-      const maxVal = c.max?.value;
-      // Numeric bounds
-      if (typeof minVal === 'number' || typeof maxVal === 'number') {
-        const lo = typeof minVal === 'number' ? minVal + (c.min?.inclusive ? 0 : 1) : (typeof maxVal === 'number' ? maxVal - 100 : 1);
-        const hi = typeof maxVal === 'number' ? maxVal - (c.max?.inclusive ? 0 : 1) : lo + 500;
-        const span = Math.max(1, hi - lo);
-        const val = lo + ((rowIndex * 37) % Math.max(1, Math.floor(span))) + (col.logicalType === 'NUMERIC' ? 0.5 : 0);
-        row[col.name] = col.logicalType === 'INTEGER' ? Math.round(Math.min(hi, Math.max(lo, val))) : Number(Math.min(hi, Math.max(lo, val)).toFixed(2));
-      } else if (typeof minVal === 'string' || typeof maxVal === 'string') {
-        // ISO Date bounds (e.g. order_date >= '2026-01-01')
-        const loMs = typeof minVal === 'string' ? Date.parse(minVal) : Date.now() - 180 * 86400000;
-        const hiMs = typeof maxVal === 'string' ? Date.parse(maxVal) : loMs + 90 * 86400000;
-        if (Number.isFinite(loMs) && Number.isFinite(hiMs)) {
-          const safeLo = c.min?.inclusive === false ? loMs + 86400000 : loMs;
-          const safeHi = Math.max(safeLo, c.max?.inclusive === false ? hiMs - 86400000 : hiMs);
-          const pickMs = safeLo + ((rowIndex * 86400000) % Math.max(86400000, safeHi - safeLo + 86400000));
-          const iso = new Date(Math.min(safeHi, Math.max(safeLo, pickMs))).toISOString();
-          row[col.name] = col.logicalType === 'TIMESTAMP' ? iso.replace('T', ' ').substring(0, 19) : iso.split('T')[0];
+
+    if (inMatchCohort) {
+      if (c.inValues.length > 0) {
+        row[col.name] = c.inValues[rowIndex % c.inValues.length];
+      } else if (c.equals.length > 0) {
+        const v = c.equals[rowIndex % c.equals.length];
+        row[col.name] = typeof v === 'boolean' ? (v ? 1 : 0) : v;
+      } else if (c.likePatterns.length > 0) {
+        row[col.name] = generateLikeConformingString(c.likePatterns[rowIndex % c.likePatterns.length], rowIndex);
+      } else if (c.min || c.max) {
+        const minVal = c.min?.value;
+        const maxVal = c.max?.value;
+        // Numeric bounds
+        if (typeof minVal === 'number' || typeof maxVal === 'number') {
+          const lo = typeof minVal === 'number' ? minVal + (c.min?.inclusive ? 0 : 1) : (typeof maxVal === 'number' ? maxVal - 100 : 1);
+          const hi = typeof maxVal === 'number' ? maxVal - (c.max?.inclusive ? 0 : 1) : lo + 500;
+          const span = Math.max(1, hi - lo);
+          const val = lo + ((rowIndex * 37) % Math.max(1, Math.floor(span))) + (col.logicalType === 'NUMERIC' ? 0.5 : 0);
+          row[col.name] = col.logicalType === 'INTEGER' ? Math.round(Math.min(hi, Math.max(lo, val))) : Number(Math.min(hi, Math.max(lo, val)).toFixed(2));
+        } else if (typeof minVal === 'string' || typeof maxVal === 'string') {
+          // ISO Date bounds (e.g. order_date >= '2026-01-01')
+          const loMs = typeof minVal === 'string' ? Date.parse(minVal) : Date.now() - 180 * 86400000;
+          const hiMs = typeof maxVal === 'string' ? Date.parse(maxVal) : loMs + 90 * 86400000;
+          if (Number.isFinite(loMs) && Number.isFinite(hiMs)) {
+            const safeLo = c.min?.inclusive === false ? loMs + 86400000 : loMs;
+            const safeHi = Math.max(safeLo, c.max?.inclusive === false ? hiMs - 86400000 : hiMs);
+            const pickMs = safeLo + ((rowIndex * 86400000) % Math.max(86400000, safeHi - safeLo + 86400000));
+            const iso = new Date(Math.min(safeHi, Math.max(safeLo, pickMs))).toISOString();
+            row[col.name] = col.logicalType === 'TIMESTAMP' ? iso.replace('T', ' ').substring(0, 19) : iso.split('T')[0];
+          }
         }
+      }
+    }
+
+    // Enforce negative exclusions (!= / <> / NOT IN) across all rows
+    if (excluded.length > 0 && row[col.name] !== null && row[col.name] !== undefined) {
+      const curStr = String(row[col.name]).toLowerCase();
+      if (excluded.some((e) => String(e).toLowerCase() === curStr)) {
+        row[col.name] = pickExclusionSafeFallback(col, rowIndex, excluded);
       }
     }
   }
@@ -395,6 +466,9 @@ export function generateSyntheticDataset(
 ): GeneratedDataset {
   const rowsPerTable = options.rowsPerTable ?? 20;
   const seedOffset   = options.seedOffset ?? 42;
+  const groupByCols = options.predicates?.groupByCols || [];
+  const havingMin = Math.max(3, options.predicates?.havingMinCount || 3);
+  const groupBucketCount = Math.max(2, Math.min(6, Math.floor(rowsPerTable / havingMin)));
 
   const dataset: GeneratedDataset = new Map();
   // Stores generated row objects for parent tables so child tables can sample keys/tuples
@@ -409,8 +483,25 @@ export function generateSyntheticDataset(
     const tableSeed = stringToSeed(tableName, seedOffset);
     faker.seed(tableSeed);
 
+    const tblLower = tableName.toLowerCase();
     const columns = (schema?.columns || []).map(c => c.name);
     const rows: Record<string, any>[] = [];
+
+    // Pre-seed clustered value pools for GROUP BY columns so HAVING COUNT >= K always succeeds
+    const groupValuePools = new Map<string, any[]>();
+    if (groupByCols.length > 0) {
+      for (const col of schema.columns) {
+        const colLower = col.name.toLowerCase();
+        if (colLower === 'id' || colLower.endsWith('_pk')) continue;
+        if (groupByCols.includes(colLower) || groupByCols.includes(`${tblLower}.${colLower}`)) {
+          const pool: any[] = [];
+          for (let b = 0; b < groupBucketCount; b++) {
+            pool.push(generateScalarValue(col, tableName, b));
+          }
+          groupValuePools.set(col.name, pool);
+        }
+      }
+    }
 
     // Find incoming relationships where this table is the CHILD
     const incomingRels = plan.relationships.filter(
@@ -423,9 +514,10 @@ export function generateSyntheticDataset(
     for (let rIdx = 0; rIdx < rowsPerTable; rIdx++) {
       const row: Record<string, any> = {};
 
-      // 1. Generate baseline values for each column
+      // 1. Generate baseline values for each column (clustered for GROUP BY columns)
       for (const col of schema.columns) {
-        row[col.name] = generateScalarValue(col, tableName, rIdx);
+        const gPool = groupValuePools.get(col.name);
+        row[col.name] = gPool ? gPool[rIdx % gPool.length] : generateScalarValue(col, tableName, rIdx);
       }
 
       // 2. Apply Foreign Key Referential Integrity from Parent Tables
@@ -436,23 +528,31 @@ export function generateSyntheticDataset(
         // Skip self-referencing joins if childTable === parentTable
         if (rel.parentTable === tableName) continue;
 
-        // Determine match vs orphan status based on join type
+        // Determine match vs orphan status based on join type (keep rows 0..1 non-orphan for Golden Cohort)
         let isOrphan = false;
         if (rel.joinType === 'LEFT' || rel.joinType === 'FULL') {
-          // ~20% orphan ratio for realistic outer join testing (e.g. index % 5 === 4)
-          isOrphan = (rIdx % 5 === 4);
+          isOrphan = rIdx >= 2 && (rIdx % 5 === 4);
         }
+
+        // Skew FK cardinality when GROUP BY / HAVING COUNT is active so joined groups stay populated
+        const fkSpan = groupByCols.length > 0
+          ? Math.min(parentRows.length, groupBucketCount)
+          : parentRows.length;
 
         for (let k = 0; k < rel.childColumns.length; k++) {
           const childCol  = rel.childColumns[k];
           const parentCol = rel.parentColumns[k];
+          const fkConstraint = childCol
+            ? options.predicates?.constraints?.[`${tblLower}.${childCol.toLowerCase()}`] ||
+              options.predicates?.constraints?.[childCol.toLowerCase()]
+            : undefined;
 
           // Protect table's primary key ('id') from being overwritten by FK sampling or nulls
           if (childCol && parentCol && childCol.toLowerCase() !== 'id' && !childCol.toLowerCase().endsWith('_pk')) {
-            if (isOrphan) {
+            if (isOrphan && !fkConstraint?.isNotNull) {
               row[childCol] = null;
             } else {
-              const parentRowIndex = rIdx % parentRows.length;
+              const parentRowIndex = rIdx % fkSpan;
               const parentRow = parentRows[parentRowIndex];
               if (parentRow && parentRow[parentCol] !== undefined) {
                 row[childCol] = parentRow[parentCol];

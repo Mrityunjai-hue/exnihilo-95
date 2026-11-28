@@ -1,9 +1,9 @@
 /**
  * omni_domain_classifier.ts — Omni-Domain Semantic Classifier & Contextual Generator
  *
- * Automatically resolves any arbitrary table name (e.g. heart, revenue, pod, galaxy)
- * to its authentic, astonishing domain schema with realistic physical, biological,
- * financial, and technical columns.
+ * Automatically resolves arbitrary table names (e.g. heart, revenue, pod, galaxy,
+ * chess_tournaments, bonsai_trees) to authentic, domain-specific relational schemas
+ * with zero generic slop.
  */
 
 import { fakerEN as faker } from '@faker-js/faker';
@@ -11,9 +11,11 @@ import { DomainColumnSpec, EXPANDED_DOMAIN_CATALOG } from './domain_catalog_data
 import { OMNI_DOMAINS } from './omni_domain_catalog';
 import { normalizeTableName } from './morphology';
 
-export function resolveOmniDomainSchema(rawTableName: string): DomainColumnSpec[] {
+export function resolveOmniDomainSchema(rawTableName: string): DomainColumnSpec[];
+export function resolveOmniDomainSchema(rawTableName: string, strictOnly: true): DomainColumnSpec[] | null;
+export function resolveOmniDomainSchema(rawTableName: string, strictOnly = false): DomainColumnSpec[] | null {
   if (!rawTableName || !rawTableName.trim()) {
-    return generateContextualSchema('entity');
+    return strictOnly ? null : generateContextualSchema('entity');
   }
 
   const info = normalizeTableName(rawTableName);
@@ -29,7 +31,7 @@ export function resolveOmniDomainSchema(rawTableName: string): DomainColumnSpec[
         k === cleanedName ||
         k === singularName ||
         tokens.includes(k) ||
-        (k.length > 3 && (cleanedName.includes(k) || singularName.includes(k)))
+        (k.length > 4 && (cleanedName.includes(k) || singularName.includes(k)))
       );
     });
 
@@ -50,7 +52,6 @@ export function resolveOmniDomainSchema(rawTableName: string): DomainColumnSpec[
     }
   }
 
-  // Subword/token lookup in existing catalog
   for (const key of Object.keys(EXPANDED_DOMAIN_CATALOG)) {
     const spec = EXPANDED_DOMAIN_CATALOG[key];
     if (tokens.some((t) => spec.aliases.includes(t) || t === key || t === key.replace(/s$/, ''))) {
@@ -58,13 +59,30 @@ export function resolveOmniDomainSchema(rawTableName: string): DomainColumnSpec[
     }
   }
 
-  // ── Step 3: Domain-Specific Contextual Generators (The Astonishment Engine) ───
-  // Specific real-world concept handlers for high-volume domains:
+  // ── Step 3: Domain-Specific Contextual Generators ──────────────────────────
+  const contextualPack = matchContextualDomainPack(singularName, tokens);
+  if (contextualPack) {
+    return contextualPack;
+  }
 
-  // Food, Agriculture & Beverage (e.g. coffee, wine, beer, crops, food)
-  if (tokens.some((t) => ['coffee', 'bean', 'roast', 'tea', 'wine', 'beer', 'brew', 'grain', 'crop', 'distillery'].includes(t))) {
+  // Allow caller pipeline (domain_dictionary.ts) to fall through to ML & Procedural Synthesis
+  if (strictOnly) {
+    return null;
+  }
+
+  // ── Step 4: Morphological Contextual Fallback ──────────────────────────────
+  return generateContextualSchema(singularName, tokens);
+}
+
+function matchContextualDomainPack(singularName: string, tokens: string[]): DomainColumnSpec[] | null {
+  const clean = singularName.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'entity';
+  const label = clean.charAt(0).toUpperCase() + clean.slice(1);
+  const hasAny = (keys: string[]) => tokens.some((t) => keys.includes(t)) || keys.some((k) => k.length > 4 && clean.includes(k));
+
+  // Food, Agriculture & Beverage
+  if (hasAny(['coffee', 'bean', 'roast', 'espresso', 'tea', 'wine', 'beer', 'brew', 'grain', 'crop', 'distillery', 'cocoa', 'vineyard'])) {
     return [
-      { name: `${singularName}_id`, logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 101, max: 9999 }) },
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 101, max: 9999 }) },
       { name: 'origin_region', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Ethiopia Yirgacheffe', 'Colombia Huila', 'Guatemala Antigua', 'Bordeaux Superior', 'Napa Valley Reserve', 'Scottish Highlands']) },
       { name: 'variety_or_blend', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Single Origin Arabica', 'Estate Geisha', 'Bourbon Red', 'Cabernet Sauvignon', 'Single Malt Peated']) },
       { name: 'altitude_meters', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 800, max: 2200 }) },
@@ -75,10 +93,11 @@ export function resolveOmniDomainSchema(rawTableName: string): DomainColumnSpec[
     ];
   }
 
-  // Drone, Robotics & Autonomous Systems (e.g. drone, robot, rover, bot, arm)
-  if (tokens.some((t) => ['drone', 'robot', 'robotic', 'rover', 'arm', 'sensor', 'autonomous', 'uav', 'agv'].includes(t))) {
+  // Drone, Robotics & Autonomous Systems
+  if (hasAny(['drone', 'robot', 'robotic', 'rover', 'autonomous', 'uav', 'agv', 'actuator', 'lidar'])) {
     return [
-      { name: 'serial_id', logicalType: 'VARCHAR', isPrimaryKey: true, fakerGenerator: () => `ROB-${faker.string.alphanumeric(8).toUpperCase()}` },
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 101, max: 9999 }) },
+      { name: 'serial_id', logicalType: 'VARCHAR', fakerGenerator: () => `ROB-${faker.string.alphanumeric(8).toUpperCase()}` },
       { name: 'model_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Apex Scout UAV-4', 'CyberArm Precision-6X', 'Titan AGV Hauler', 'Perception Rover Mk-II']) },
       { name: 'battery_level_pct', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 15, max: 100 }) },
       { name: 'payload_capacity_kg', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 2.5, max: 45.0, fractionDigits: 1 }).toFixed(1)) },
@@ -88,21 +107,22 @@ export function resolveOmniDomainSchema(rawTableName: string): DomainColumnSpec[
     ];
   }
 
-  // Energy, Solar, Nuclear & Utilities (e.g. energy, solar, grid, turbine, power)
-  if (tokens.some((t) => ['solar', 'energy', 'power', 'grid', 'turbine', 'battery', 'voltage', 'nuclear', 'panel'].includes(t))) {
+  // Energy, Solar, Nuclear & Utilities
+  if (hasAny(['solar', 'energy', 'power', 'grid', 'turbine', 'battery', 'voltage', 'nuclear', 'panel', 'windfarm', 'ev_charger'])) {
     return [
-      { name: 'asset_id', logicalType: 'VARCHAR', isPrimaryKey: true, fakerGenerator: () => `PWR-${faker.string.alphanumeric(6).toUpperCase()}` },
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 101, max: 9999 }) },
+      { name: 'asset_id', logicalType: 'VARCHAR', fakerGenerator: () => `PWR-${faker.string.alphanumeric(6).toUpperCase()}` },
       { name: 'power_output_mw', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 2.5, max: 450.0, fractionDigits: 2 }).toFixed(2)) },
       { name: 'grid_frequency_hz', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 49.95, max: 50.05, fractionDigits: 3 }).toFixed(3)) },
       { name: 'capacity_factor_pct', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 35.0, max: 92.5, fractionDigits: 1 }).toFixed(1)) },
       { name: 'efficiency_rating', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 0.82, max: 0.98, fractionDigits: 2 }).toFixed(2)) },
-      { name: 'substation_node', logicalType: 'VARCHAR', fakerGenerator: () => `Node-${faker.number.int({ min: 101, max: 999 })}` },
+      { name: 'substation_node', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Grid North-A1', 'Coastal Array-B4', 'Substation West-09', 'Highland HV-03']) },
       { name: 'operational_state', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['OPTIMAL_GENERATION', 'PEAK_LOAD_DISPATCH', 'MAINTENANCE_CURTAILED', 'GRID_SYNCHRONIZED']) },
     ];
   }
 
   // Paleontology, Fossils, Specimen & Archaeology
-  if (tokens.some((t) => ['fossil', 'fossils', 'dinosaur', 'excavation', 'specimen', 'artifact', 'archaeology', 'paleontology'].includes(t))) {
+  if (hasAny(['fossil', 'fossils', 'dinosaur', 'excavation', 'specimen', 'artifact', 'archaeology', 'paleontology', 'relic'])) {
     return [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: 'specimen_id', logicalType: 'VARCHAR', fakerGenerator: () => `FOS-${faker.string.alphanumeric(6).toUpperCase()}` },
@@ -115,21 +135,292 @@ export function resolveOmniDomainSchema(rawTableName: string): DomainColumnSpec[
     ];
   }
 
-  // ── Step 4: Universal Contextual Archetype Generator (Zero Generic Slop) ─────
-  return generateContextualSchema(singularName);
-}
+  // Sports, Racing, Tournaments & Athletics
+  if (hasAny(['sport', 'match', 'tournament', 'league', 'athlete', 'stadium', 'coach', 'racing', 'lap', 'driver', 'f1', 'cricket', 'football', 'soccer', 'nba', 'tennis', 'olympic', 'championship', 'chess', 'marathon'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'event_code', logicalType: 'VARCHAR', fakerGenerator: () => `SPR-${faker.string.alphanumeric(6).toUpperCase()}` },
+      { name: 'competition_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Grand Prix Masters', 'Champions Open', 'Premier Invitational', 'World Cup Qualifier', 'Continental Finals']) },
+      { name: 'team_or_club', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Apex Racing', 'Metro United', 'Northern Titans', 'Pacific Mariners', 'Royal Strikers', 'Alpine Falcons']) },
+      { name: 'venue_city', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['London', 'Monaco', 'Tokyo', 'Melbourne', 'New York', 'Barcelona']) },
+      { name: 'score_points', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 12, max: 145 }) },
+      { name: 'ranking_position', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 1, max: 32 }) },
+      { name: 'season_year', logicalType: 'INTEGER', fakerGenerator: () => faker.helpers.arrayElement([2024, 2025, 2026]) },
+      { name: 'match_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['COMPLETED', 'SCHEDULED', 'IN_PROGRESS', 'FINALS']) },
+    ];
+  }
 
-/**
- * Dynamically synthesizes an authentic, astonishing relational schema for any
- * unforeseen table name with meaningful, domain-specific column names.
- */
-export function generateContextualSchema(singularName: string): DomainColumnSpec[] {
-  const clean = singularName.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'entity';
-  const label = clean.charAt(0).toUpperCase() + clean.slice(1);
+  // Gaming, Esports, RPG & Interactive Worlds
+  if (hasAny(['game', 'quest', 'guild', 'hero', 'weapon', 'armor', 'loot', 'dungeon', 'esport', 'leaderboard', 'skin', 'champion', 'arcade', 'chessboard', 'puzzle'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'player_tag', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['ShadowVex', 'NovaKestrel', 'IronPulse', 'EchoStrider', 'CobaltZen', 'ApexRook']) },
+      { name: 'title_or_realm', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Obsidian Citadel', 'Starfall Arena', 'Aether Rift', 'Crimson Keep', 'Skyline Drift']) },
+      { name: 'rarity_tier', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Common', 'Rare', 'Epic', 'Legendary', 'Mythic']) },
+      { name: 'mmr_rating', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 1150, max: 3450 }) },
+      { name: 'win_rate_pct', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 41.0, max: 74.5, fractionDigits: 1 }).toFixed(1)) },
+      { name: 'region_server', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['NA-East', 'EU-West', 'AP-Tokyo', 'KR-Seoul', 'SA-Brazil']) },
+      { name: 'played_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 30 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
 
-  // ── High-Volume Real-World Semantic Domains ──────────────────────────────
-  const isBio = ['organ', 'cell', 'tissue', 'bio', 'specimen', 'heart', 'lung', 'brain', 'blood', 'body', 'cardio', 'neural', 'gene', 'dna', 'protein'].some(k => clean.includes(k));
-  if (isBio) {
+  // Crypto, Web3, DeFi & Digital Ledgers
+  if (hasAny(['crypto', 'bitcoin', 'ethereum', 'blockchain', 'wallet', 'staking', 'defi', 'nft', 'airdrop', 'validator', 'swap', 'mempool'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'tx_hash', logicalType: 'VARCHAR', fakerGenerator: () => `0x${faker.string.hexadecimal({ length: 16, casing: 'lower', prefix: '' })}` },
+      { name: 'network_chain', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Ethereum Mainnet', 'Solana', 'Arbitrum One', 'Base', 'Polygon PoS']) },
+      { name: 'asset_symbol', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['ETH', 'BTC', 'SOL', 'USDC', 'AVAX', 'ARB']) },
+      { name: 'amount_value', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 0.05, max: 14500.0, fractionDigits: 4 }).toFixed(4)) },
+      { name: 'gas_fee_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 0.02, max: 24.5, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'confirmation_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['FINALIZED', 'CONFIRMED', 'PENDING_BLOCK', 'VERIFIED']) },
+      { name: 'block_timestamp', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 20 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
+
+  // Real Estate, Architecture & Housing
+  if (hasAny(['property', 'apartment', 'house', 'condo', 'mortgage', 'lease', 'tenant', 'landlord', 'realtor', 'villa', 'estate', 'building', 'floorplan', 'rent'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'listing_code', logicalType: 'VARCHAR', fakerGenerator: () => `MLS-${faker.string.numeric(6)}` },
+      { name: 'street_address', logicalType: 'VARCHAR', fakerGenerator: () => faker.location.streetAddress() },
+      { name: 'city', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Austin', 'Seattle', 'Chicago', 'Denver', 'Boston', 'San Diego']) },
+      { name: 'property_type', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Single Family', 'Townhouse', 'Penthouse Loft', 'Commercial Retail', 'Duplex']) },
+      { name: 'area_sqft', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 650, max: 4800 }) },
+      { name: 'monthly_rent_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 1450, max: 8900, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'occupancy_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['LEASED', 'AVAILABLE', 'UNDER_CONTRACT', 'INSPECTION_PENDING']) },
+    ];
+  }
+
+  // Hospitality, Hotels & Travel Bookings
+  if (hasAny(['hotel', 'resort', 'booking', 'reservation', 'itinerary', 'luggage', 'passport', 'cruise', 'hostel', 'cabin', 'concierge'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'confirmation_code', logicalType: 'VARCHAR', fakerGenerator: () => `RES-${faker.string.alphanumeric(6).toUpperCase()}` },
+      { name: 'property_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['The Meridian Grand', 'Harborview Suites', 'Alpine Lodge', 'Solstice Boutique', 'Parkside Inn']) },
+      { name: 'destination_city', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Kyoto', 'Lisbon', 'Zurich', 'Vancouver', 'Barcelona', 'Montreal']) },
+      { name: 'room_tier', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Standard King', 'Deluxe Ocean', 'Executive Suite', 'Penthouse Terrace']) },
+      { name: 'nightly_rate_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 119.0, max: 690.0, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'guest_rating', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 4.1, max: 4.98, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'booking_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'PENDING_UPGRADE']) },
+    ];
+  }
+
+  // Fitness, Wellness & Nutrition
+  if (hasAny(['workout', 'exercise', 'fitness', 'gym', 'calorie', 'sleep', 'meditation', 'yoga', 'cardio', 'nutrition', 'hydration', 'strava'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'session_code', logicalType: 'VARCHAR', fakerGenerator: () => `FIT-${faker.string.alphanumeric(5).toUpperCase()}` },
+      { name: 'activity_type', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Strength Training', 'Tempo Run', 'HIIT Circuit', 'Zone 2 Cycling', 'Mobility Flow', 'Rowing Intervals']) },
+      { name: 'duration_minutes', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 20, max: 95 }) },
+      { name: 'calories_burned', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 160, max: 890 }) },
+      { name: 'avg_heart_rate_bpm', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 105, max: 172 }) },
+      { name: 'intensity_zone', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Recovery', 'Aerobic', 'Threshold', 'VO2 Peak']) },
+      { name: 'completed_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 21 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
+
+  // Cybersecurity, Incidents & Compliance
+  if (hasAny(['vulnerability', 'cve', 'exploit', 'firewall', 'threat', 'malware', 'breach', 'incident', 'certificate', 'intrusion', 'siem', 'phishing'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'incident_id', logicalType: 'VARCHAR', fakerGenerator: () => `SEC-${faker.number.int({ min: 2025, max: 2026 })}-${faker.string.numeric(4)}` },
+      { name: 'threat_vector', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Credential Stuffing', 'TLS Certificate Expiry', 'SQL Injection Probe', 'Privilege Escalation', 'Anomalous Egress']) },
+      { name: 'severity_level', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']) },
+      { name: 'cvss_score', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 3.1, max: 9.8, fractionDigits: 1 }).toFixed(1)) },
+      { name: 'affected_service', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['auth-gateway', 'billing-api', 'edge-waf', 'identity-vault', 'checkout-worker']) },
+      { name: 'remediation_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['MITIGATED', 'PATCH_VERIFIED', 'TRIAGING', 'CONTAINED']) },
+      { name: 'detected_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 14 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
+
+  // Books, Libraries, Publishing & Journalism
+  if (hasAny(['book', 'novel', 'author', 'publisher', 'isbn', 'chapter', 'magazine', 'article', 'journal', 'manuscript', 'comic', 'manga', 'library', 'newsletter'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'isbn_code', logicalType: 'VARCHAR', fakerGenerator: () => `978-${faker.string.numeric(1)}-${faker.string.numeric(4)}-${faker.string.numeric(4)}-${faker.string.numeric(1)}` },
+      { name: 'title', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Glass Meridian', 'The Cartographer’s Ledger', 'Signals in Quiet Water', 'Winter Over Harbor', 'Clockwork Republic', 'Salt & Granite']) },
+      { name: 'author_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.person.fullName() },
+      { name: 'genre', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Literary Fiction', 'Systems Engineering', 'Modern History', 'Speculative', 'Investigative Journalism']) },
+      { name: 'page_count', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 184, max: 640 }) },
+      { name: 'reader_rating', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 3.8, max: 4.95, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'published_year', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 2016, max: 2026 }) },
+    ];
+  }
+
+  // Apiary, Pollinators & Honeybees
+  if (hasAny(['beehive', 'apiary', 'hive', 'honeybee', 'pollinator'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'hive_code', logicalType: 'VARCHAR', fakerGenerator: () => `HIVE-${faker.string.alphanumeric(5).toUpperCase()}` },
+      { name: 'apiary_zone', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Meadow Ridge', 'Clover Valley', 'Orchard North', 'Wildflower Slope']) },
+      { name: 'queen_age_months', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 3, max: 36 }) },
+      { name: 'honey_yield_kg', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 8.5, max: 42.0, fractionDigits: 1 }).toFixed(1)) },
+      { name: 'colony_strength_pct', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 68.0, max: 98.5, fractionDigits: 1 }).toFixed(1)) },
+      { name: 'inspection_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['THRIVING', 'NECTAR_FLOW', 'QUEEN_RIGHT', 'WINTER_PREPPED']) },
+    ];
+  }
+
+  // Marine, Coral Reefs, Aquariums & Oceanography (matched BEFORE SaaS surveys!)
+  if (hasAny(['reef', 'coral', 'bleaching', 'aquarium', 'submarine', 'trench', 'sonar', 'dive', 'marine', 'whale', 'oceanic'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'station_code', logicalType: 'VARCHAR', fakerGenerator: () => `MAR-${faker.string.alphanumeric(5).toUpperCase()}` },
+      { name: 'marine_zone', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Great Barrier Sector', 'Coral Triangle', 'Monterey Canyon', 'Galapagos Shelf', 'Red Sea Lagoon']) },
+      { name: 'depth_meters', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 12.0, max: 1450.0, fractionDigits: 1 }).toFixed(1)) },
+      { name: 'water_temp_c', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 4.5, max: 29.5, fractionDigits: 1 }).toFixed(1)) },
+      { name: 'salinity_psu', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 33.2, max: 36.8, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'ecosystem_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['HEALTHY_RECOVERY', 'MONITORING_ACTIVE', 'THERMAL_WATCH', 'NOMINAL_DIVE']) },
+    ];
+  }
+
+  // Pharma, Vaccines, Cold Chain & Biotech Assays
+  if (hasAny(['vaccine', 'cold_chain', 'coldchain', 'pharma', 'biotech', 'assay', 'reagent', 'dosage', 'serum', 'antibody'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'lot_number', logicalType: 'VARCHAR', fakerGenerator: () => `BIO-${faker.string.alphanumeric(6).toUpperCase()}` },
+      { name: 'compound_or_protocol', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['mRNA-412 Stabilizer', 'ELISA Titer Assay', 'Thermal Vials Batch', 'Monoclonal Panel-B', 'Cryo Storage Unit']) },
+      { name: 'storage_temp_c', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: -78.0, max: 8.0, fractionDigits: 1 }).toFixed(1)) },
+      { name: 'purity_pct', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 94.0, max: 99.9, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'dose_count', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 120, max: 12000 }) },
+      { name: 'qc_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['RELEASED_QC', 'COLD_VERIFIED', 'INCUBATION_COMPLETE', 'STERILE_APPROVED']) },
+    ];
+  }
+
+  // Clinical Emergency & Hospital Triage
+  if (hasAny(['triage', 'icu', 'ward', 'ambulance', 'diagnostic', 'clinic', 'hospital'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'case_code', logicalType: 'VARCHAR', fakerGenerator: () => `TRI-${faker.string.numeric(5)}` },
+      { name: 'department_unit', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Emergency Triage', 'Cardiology ICU', 'Trauma Bay 2', 'Orthopedic Care', 'Outpatient Diagnostics']) },
+      { name: 'acuity_level', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 1, max: 5 }) },
+      { name: 'wait_time_mins', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 4, max: 55 }) },
+      { name: 'care_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['ADMITTED', 'IN_EXAM', 'STABILIZED', 'DISCHARGED']) },
+    ];
+  }
+
+  // Customs, Global Trade & Freight Compliance
+  if (hasAny(['customs', 'declaration', 'tariff', 'import', 'export', 'brokerage'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'entry_number', logicalType: 'VARCHAR', fakerGenerator: () => `CUS-${faker.string.numeric(7)}` },
+      { name: 'hs_code', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.string.numeric(4)}.${faker.string.numeric(2)}.${faker.string.numeric(2)}` },
+      { name: 'origin_country', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Germany', 'Japan', 'South Korea', 'Netherlands', 'Canada', 'Vietnam']) },
+      { name: 'declared_value_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 1850.0, max: 145000.0, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'duty_amount_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 95.0, max: 8400.0, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'clearance_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['CLEARED', 'RELEASED', 'DOCUMENT_REVIEW', 'INSPECTED']) },
+    ];
+  }
+
+  // AdTech & Performance Marketing
+  if (hasAny(['ad_impression', 'impression', 'impressions', 'ctr', 'roas', 'advertiser', 'adtech'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'campaign_code', logicalType: 'VARCHAR', fakerGenerator: () => `CMP-${faker.string.alphanumeric(5).toUpperCase()}` },
+      { name: 'ad_channel', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Search Network', 'Connected TV', 'Mobile In-App', 'Programmatic Display', 'Newsletter Sponsor']) },
+      { name: 'impressions', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 8500, max: 920000 }) },
+      { name: 'clicks', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 140, max: 28000 }) },
+      { name: 'spend_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 240.0, max: 18500.0, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'pacing_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['ACTIVE', 'ON_PACING', 'OPTIMIZED', 'COMPLETED']) },
+    ];
+  }
+
+  // Meteorology, Meteor Showers & Atmospheric Science
+  if (hasAny(['weather', 'forecast', 'climate', 'storm', 'hurricane', 'earthquake', 'volcano', 'eruption', 'glacier', 'aurora', 'rainfall', 'wind', 'tide', 'ocean', 'seismic', 'meteor', 'shower'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'station_code', logicalType: 'VARCHAR', fakerGenerator: () => `MET-${faker.string.alphanumeric(5).toUpperCase()}` },
+      { name: 'observation_region', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['North Atlantic Basin', 'Cascade Range', 'Reykjanes Ridge', 'Coral Sea', 'Patagonian Icefield', 'Mauna Loa Summit']) },
+      { name: 'temperature_c', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: -14.0, max: 36.5, fractionDigits: 1 }).toFixed(1)) },
+      { name: 'intensity_index', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 1.2, max: 8.6, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'wind_speed_kmh', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 8, max: 145 }) },
+      { name: 'condition_state', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['CLEAR_STABLE', 'BAROMETRIC_DROP', 'ADVISORY_ACTIVE', 'ELEVATED_ACTIVITY']) },
+      { name: 'observed_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 14 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
+
+  // Space, Astronomy, Astrophysics & Satellites
+  if (hasAny(['planet', 'exoplanet', 'galaxy', 'nebula', 'asteroid', 'comet', 'rocket', 'satellite', 'orbit', 'telescope', 'astronaut', 'lunar', 'martian', 'spacecraft', 'launch'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'catalog_designation', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.helpers.arrayElement(['KEP', 'JWST', 'TESS', 'SAT', 'ORB'])}-${faker.string.numeric(4)}` },
+      { name: 'object_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Kepler-442b', 'Vela Pulsar-B', 'Sentinel-6A', 'Artemis Relay-II', 'Cygnus X-1', 'Orion Nebular Core']) },
+      { name: 'classification', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Super-Earth Exoplanet', 'Low Earth Orbit', 'Geostationary Relay', 'Spiral Galaxy', 'Deep Space Probe']) },
+      { name: 'distance_value', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 410.0, max: 18500.0, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'signal_strength_db', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: -118.0, max: -62.0, fractionDigits: 1 }).toFixed(1)) },
+      { name: 'mission_phase', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['NOMINAL_ORBIT', 'CALIBRATING', 'TELEMETRY_LOCK', 'ACTIVE_SURVEY']) },
+    ];
+  }
+
+  // Horology & Mechanical Systems
+  if (hasAny(['clockwork', 'gear', 'horology', 'turbine_blade', 'pendulum', 'escapement'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'part_code', logicalType: 'VARCHAR', fakerGenerator: () => `MEC-${faker.string.alphanumeric(5).toUpperCase()}` },
+      { name: 'component_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Brass Helical Pinion', 'Tourbillon Balance Wheel', 'Planetary Gear Ring', 'Stainless Mainspring', 'Precision Ratchet Pawl']) },
+      { name: 'tooth_count', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 12, max: 96 }) },
+      { name: 'tolerance_mm', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 0.01, max: 0.12, fractionDigits: 3 }).toFixed(3)) },
+      { name: 'rpm_rating', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 60, max: 3600 }) },
+      { name: 'material_alloy', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Hardened Steel', 'Naval Brass', 'Titanium Grade 5', 'Phosphor Bronze']) },
+    ];
+  }
+
+  // Arts, Studios, Origami, Calligraphy, Ceramics & Tattoo Craft
+  if (hasAny(['tattoo', 'origami', 'calligraphy', 'ceramic', 'kiln', 'pottery', 'painting', 'sculpture', 'museum', 'gallery', 'exhibit', 'photography', 'camera', 'vinyl'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'work_code', logicalType: 'VARCHAR', fakerGenerator: () => `ART-${faker.string.alphanumeric(5).toUpperCase()}` },
+      { name: 'piece_title', logicalType: 'VARCHAR', fakerGenerator: () => `${label} ${faker.helpers.arrayElement(['Monograph', 'Kintsugi Study', 'Folio Edition', 'Studio Proof', 'Curated Piece', 'Seasonal Motif'])}` },
+      { name: 'medium_style', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Sumi Ink Wash', 'Stoneware Glaze', 'Washi Fold', 'Fine Linework', 'Analog Mastering']) },
+      { name: 'studio_city', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Kyoto', 'Berlin', 'Portland', 'Antwerp', 'Copenhagen', 'Melbourne']) },
+      { name: 'session_hours', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 1.5, max: 14.0, fractionDigits: 1 }).toFixed(1)) },
+      { name: 'appraisal_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 85.0, max: 1850.0, fractionDigits: 2 }).toFixed(2)) },
+    ];
+  }
+
+  // History, Fantasy, Tabletop, Attractions & Mythology
+  if (hasAny(['alchemy', 'potion', 'medieval', 'siege', 'carnival', 'ride', 'attraction', 'tarot', 'myth', 'folklore'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'entry_code', logicalType: 'VARCHAR', fakerGenerator: () => `ARC-${faker.string.alphanumeric(5).toUpperCase()}` },
+      { name: 'entry_name', logicalType: 'VARCHAR', fakerGenerator: () => `${label} ${faker.helpers.arrayElement(['Chronicle', 'Solstice', 'Bastion', 'Elixir', 'Pavilion', 'Arcana'])}` },
+      { name: 'origin_era', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Late Antiquity', 'High Middle Ages', 'Renaissance', 'Golden Arcade', 'Celestial Folio']) },
+      { name: 'intensity_rating', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 4.5, max: 9.9, fractionDigits: 1 }).toFixed(1)) },
+      { name: 'rarity_class', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Common', 'Uncommon', 'Rare', 'Historic Reserve']) },
+      { name: 'status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['CATALOGED', 'ACTIVE', 'FEATURED', 'PRESERVED']) },
+    ];
+  }
+
+  // Fashion, Footwear, Action Gear & Physical Goods
+  if (hasAny(['sneaker', 'shoe', 'skateboard', 'apparel', 'garment', 'watch', 'jewelry', 'perfume', 'cosmetic', 'wardrobe', 'guitar', 'bicycle', 'antique'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'sku_code', logicalType: 'VARCHAR', fakerGenerator: () => `${clean.slice(0, 3).toUpperCase()}-${faker.string.numeric(5)}` },
+      { name: `${clean}_title`, logicalType: 'VARCHAR', fakerGenerator: () => `${label} ${faker.helpers.arrayElement(['Heritage Edition', 'Pro Series', 'Limited Drop', 'Studio Edition', 'Carbon Spec'])}` },
+      { name: 'brand_studio', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Portland Lab', 'Tokyo Works', 'Milan Atelier', 'Copenhagen Craft', 'Vanguard Co.']) },
+      { name: 'edition_grade', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Archival Mint', 'Limited Drop', 'Collector Grade', 'Core Line']) },
+      { name: 'unit_price_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 48.0, max: 940.0, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'stock_units', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 3, max: 240 }) },
+      { name: 'release_year', logicalType: 'INTEGER', fakerGenerator: () => faker.helpers.arrayElement([2023, 2024, 2025, 2026]) },
+    ];
+  }
+
+  // SaaS, Subscriptions, Tickets, Support, Surveys & Webhooks
+  if (hasAny(['subscription', 'tenant', 'workspace', 'ticket', 'feedback', 'survey', 'campaign', 'funnel', 'cohort', 'churn', 'webhook', 'changelog', 'roadmap'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: 'record_key', logicalType: 'VARCHAR', fakerGenerator: () => `${clean.slice(0, 3).toUpperCase()}-${faker.string.alphanumeric(6).toUpperCase()}` },
+      { name: 'account_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.company.name() },
+      { name: 'plan_tier', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Starter', 'Growth', 'Business', 'Enterprise']) },
+      { name: 'mrr_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 29.0, max: 2490.0, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'priority_level', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['P1-Urgent', 'P2-High', 'P3-Normal', 'P4-Low']) },
+      { name: 'lifecycle_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['ACTIVE', 'TRIALING', 'RESOLVED', 'IN_REVIEW']) },
+      { name: 'updated_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 30 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
+
+  // Biology & Medical
+  if (hasAny(['organ', 'cell', 'tissue', 'specimen', 'heart', 'lung', 'brain', 'blood', 'cardio', 'neural', 'gene', 'dna', 'protein'])) {
     return [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: `${clean}_id`, logicalType: 'VARCHAR', fakerGenerator: () => `BIO-${faker.string.alphanumeric(6).toUpperCase()}` },
@@ -141,8 +432,8 @@ export function generateContextualSchema(singularName: string): DomainColumnSpec
     ];
   }
 
-  const isFinancial = ['finance', 'money', 'cost', 'fee', 'charge', 'rate', 'price', 'profit', 'tax', 'fund', 'revenue', 'expense', 'budget', 'salary', 'invoice'].some(k => clean.includes(k));
-  if (isFinancial) {
+  // Financial & Economics
+  if (hasAny(['finance', 'money', 'cost', 'fee', 'charge', 'price', 'profit', 'tax', 'fund', 'revenue', 'expense', 'budget', 'salary', 'invoice'])) {
     return [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: `${clean}_id`, logicalType: 'VARCHAR', fakerGenerator: () => `TX-${faker.string.alphanumeric(8).toUpperCase()}` },
@@ -154,8 +445,8 @@ export function generateContextualSchema(singularName: string): DomainColumnSpec
     ];
   }
 
-  const isAcademic = ['student', 'course', 'exam', 'grade', 'university', 'college', 'professor', 'school', 'scholarship', 'class', 'lecture', 'subject', 'curriculum', 'thesis'].some(k => clean.includes(k));
-  if (isAcademic) {
+  // Education & Academic
+  if (hasAny(['student', 'course', 'exam', 'grade', 'university', 'college', 'professor', 'school', 'scholarship', 'class', 'lecture', 'subject', 'curriculum', 'thesis'])) {
     return [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: `${clean}_id`, logicalType: 'VARCHAR', fakerGenerator: () => `EDU-${faker.string.alphanumeric(6).toUpperCase()}` },
@@ -167,8 +458,8 @@ export function generateContextualSchema(singularName: string): DomainColumnSpec
     ];
   }
 
-  const isFaunaEcology = ['animal', 'species', 'fauna', 'wildlife', 'bird', 'fish', 'mammal', 'reptile', 'pet', 'dog', 'cat', 'insect', 'safari', 'habitat', 'zoo'].some(k => clean.includes(k));
-  if (isFaunaEcology) {
+  // Zoology & Wildlife
+  if (hasAny(['animal', 'species', 'fauna', 'wildlife', 'bird', 'fish', 'mammal', 'reptile', 'pet', 'dog', 'cat', 'insect', 'safari', 'habitat', 'zoo'])) {
     return [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: 'species_id', logicalType: 'VARCHAR', fakerGenerator: () => `SPEC-${faker.string.alphanumeric(6).toUpperCase()}` },
@@ -180,34 +471,34 @@ export function generateContextualSchema(singularName: string): DomainColumnSpec
     ];
   }
 
-  const isFloraBotany = ['plant', 'tree', 'flower', 'leaf', 'botanical', 'flora', 'forest', 'timber', 'seed', 'crop', 'herb', 'botany'].some(k => clean.includes(k));
-  if (isFloraBotany) {
+  // Botany, Mycology & Forestry
+  if (hasAny(['plant', 'tree', 'flower', 'leaf', 'botanical', 'flora', 'forest', 'timber', 'seed', 'herb', 'botany', 'orchid', 'cactus', 'bonsai', 'mushroom', 'foraging', 'mycology'])) {
     return [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: 'botanical_id', logicalType: 'VARCHAR', fakerGenerator: () => `BOT-${faker.string.alphanumeric(6).toUpperCase()}` },
-      { name: 'common_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Coast Redwood', 'Bristlecone Pine', 'Japanese Cherry', 'Giant Sequoia', 'Silver Birch', 'English Oak']) },
+      { name: 'common_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Coast Redwood', 'Japanese Maple Bonsai', 'Chanterelle Cluster', 'Bristlecone Pine', 'White Pine', 'Morel Mycelium']) },
       { name: 'growth_rate_cm_yr', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 15.0, max: 120.0, fractionDigits: 1 }).toFixed(1)) },
       { name: 'soil_ph_requirement', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 5.5, max: 7.2, fractionDigits: 1 }).toFixed(1)) },
-      { name: 'foliage_type', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Evergreen Conifer', 'Deciduous Broadleaf', 'Broadleaf Evergreen', 'Succulent']) },
-      { name: 'native_region', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Pacific Northwest', 'Mediterranean Basin', 'East Asian Temperate', 'Himalayan Subalpine']) },
+      { name: 'foliage_type', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Evergreen Conifer', 'Deciduous Broadleaf', 'Saprotrophic Mycelium', 'Perennial Specimen']) },
+      { name: 'native_region', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Pacific Northwest', 'Kyoto Uplands', 'East Asian Temperate', 'Himalayan Subalpine']) },
     ];
   }
 
-  const isCulinaryFood = ['recipe', 'ingredient', 'dish', 'meal', 'chef', 'cuisine', 'restaurant', 'food', 'bakery', 'kitchen', 'flavor', 'diet'].some(k => clean.includes(k));
-  if (isCulinaryFood) {
+  // Culinary, Artisan Fermentation & Dining
+  if (hasAny(['recipe', 'ingredient', 'dish', 'meal', 'chef', 'cuisine', 'restaurant', 'food', 'bakery', 'kitchen', 'flavor', 'diet', 'pastry', 'noodle', 'sushi', 'platter', 'ramen', 'sourdough', 'ferment', 'starter'])) {
     return [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: `${clean}_id`, logicalType: 'VARCHAR', fakerGenerator: () => `REC-${faker.string.alphanumeric(6).toUpperCase()}` },
-      { name: 'dish_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Truffle Tagliolini', 'Pan-Seared Scallops', 'Dry-Aged Ribeye', 'Saffron Risotto', 'Wild Berry Tart', 'Miso Glazed Black Cod']) },
-      { name: 'cuisine_type', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Italian Fine Dining', 'French Contemporary', 'Japanese Kaiseki', 'Basque Molecular', 'Nordic Foraged']) },
+      { name: 'dish_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Otoro Nigiri Platter', 'Country Levain Boule', 'Truffle Tagliolini', 'Tonkotsu Ramen', 'Dry-Aged Ribeye', 'Miso Glazed Black Cod']) },
+      { name: 'cuisine_type', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Japanese Kaiseki', 'Artisan Viennoiserie', 'Italian Fine Dining', 'French Contemporary', 'Nordic Fermentation']) },
       { name: 'calories_kcal', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 280, max: 950 }) },
       { name: 'preparation_time_mins', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 15, max: 90 }) },
       { name: 'price_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 18.0, max: 95.0, fractionDigits: 2 }).toFixed(2)) },
     ];
   }
 
-  const isEntertainmentMedia = ['music', 'song', 'album', 'track', 'artist', 'band', 'movie', 'film', 'cinema', 'video', 'podcast', 'show', 'theater'].some(k => clean.includes(k));
-  if (isEntertainmentMedia) {
+  // Music, Cinema & Audio
+  if (hasAny(['music', 'song', 'album', 'track', 'artist', 'band', 'movie', 'film', 'cinema', 'video', 'podcast', 'theater', 'concert', 'festival', 'playlist'])) {
     return [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: `${clean}_id`, logicalType: 'VARCHAR', fakerGenerator: () => `MED-${faker.string.alphanumeric(8).toUpperCase()}` },
@@ -219,8 +510,8 @@ export function generateContextualSchema(singularName: string): DomainColumnSpec
     ];
   }
 
-  const isTransportAviation = ['flight', 'airline', 'airport', 'plane', 'aircraft', 'pilot', 'cargo', 'rail', 'train', 'vessel', 'transit', 'route'].some(k => clean.includes(k));
-  if (isTransportAviation) {
+  // Aviation, Rail & Maritime Transit
+  if (hasAny(['flight', 'airline', 'airport', 'plane', 'aircraft', 'pilot', 'cargo', 'rail', 'train', 'vessel', 'transit', 'ferry', 'subway'])) {
     return [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: 'carrier_code', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.string.alpha({ length: 2, casing: 'upper' })}-${faker.number.int({ min: 100, max: 999 })}` },
@@ -232,8 +523,8 @@ export function generateContextualSchema(singularName: string): DomainColumnSpec
     ];
   }
 
-  const isLegalGovernance = ['legal', 'law', 'contract', 'court', 'case', 'statute', 'judge', 'verdict', 'attorney', 'clause', 'patent', 'license'].some(k => clean.includes(k));
-  if (isLegalGovernance) {
+  // Legal & Governance
+  if (hasAny(['legal', 'law', 'contract', 'court', 'statute', 'judge', 'verdict', 'attorney', 'clause', 'patent', 'license', 'treaty'])) {
     return [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: 'docket_id', logicalType: 'VARCHAR', fakerGenerator: () => `CASE-${faker.number.int({ min: 2024, max: 2026 })}-${faker.string.numeric(5)}` },
@@ -244,8 +535,8 @@ export function generateContextualSchema(singularName: string): DomainColumnSpec
     ];
   }
 
-  const isTechDevops = ['server', 'cluster', 'container', 'node', 'pod', 'cloud', 'pipeline', 'deployment', 'endpoint', 'api', 'gateway', 'microservice'].some(k => clean.includes(k));
-  if (isTechDevops) {
+  // Cloud, DevOps & Distributed Systems
+  if (hasAny(['server', 'cluster', 'container', 'node', 'pod', 'cloud', 'pipeline', 'deployment', 'endpoint', 'gateway', 'microservice', 'queue', 'cache'])) {
     return [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: 'service_id', logicalType: 'VARCHAR', fakerGenerator: () => `SVC-${faker.string.alphanumeric(8).toLowerCase()}` },
@@ -257,44 +548,58 @@ export function generateContextualSchema(singularName: string): DomainColumnSpec
     ];
   }
 
-  // Universal Contextual Entity Schema (Zero Slop Fallback)
-  return [
-    {
-      name: 'id',
-      logicalType: 'INTEGER',
-      isPrimaryKey: true,
-      fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }),
-    },
-    {
-      name: `${clean}_id`,
-      logicalType: 'VARCHAR',
-      fakerGenerator: () => `${clean.slice(0, 3).toUpperCase()}-${faker.string.alphanumeric(6).toUpperCase()}`,
-    },
-    {
-      name: `${clean}_name`,
-      logicalType: 'VARCHAR',
-      fakerGenerator: () => `${label} ${faker.helpers.arrayElement(['Alpha', 'Prime', 'Nexus', 'Spectrum', 'Apex', 'Matrix', 'Pro', 'Elite'])} #${faker.number.int({ min: 10, max: 99 })}`,
-    },
-    {
-      name: 'operational_tier',
-      logicalType: 'VARCHAR',
-      fakerGenerator: () => faker.helpers.arrayElement(['Strategic Enterprise', 'Production Standard', 'Experimental Lab', 'Long-Term Archive']),
-    },
-    {
-      name: 'operational_status',
-      logicalType: 'VARCHAR',
-      fakerGenerator: () => faker.helpers.arrayElement(['ACTIVE_OPTIMAL', 'PENDING_VALIDATION', 'SYNCHRONIZED', 'ARCHIVED']),
-    },
-    {
-      name: 'utilization_pct',
-      logicalType: 'NUMERIC',
-      fakerGenerator: () => parseFloat(faker.number.float({ min: 62.0, max: 99.4, fractionDigits: 1 }).toFixed(1)),
-    },
-    {
-      name: 'last_calibrated_at',
-      logicalType: 'TIMESTAMP',
-      fakerGenerator: () => faker.date.recent({ days: 45 }).toISOString().replace('T', ' ').substring(0, 19),
-    },
-  ];
+  return null;
 }
 
+/**
+ * Dynamically synthesizes an authentic, zero-slop relational schema for any
+ * unforeseen table name using morphological noun-archetype decomposition.
+ */
+export function generateContextualSchema(singularName: string, tokens: string[] = []): DomainColumnSpec[] {
+  const clean = singularName.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'entity';
+  const label = clean.charAt(0).toUpperCase() + clean.slice(1);
+
+  const pack = matchContextualDomainPack(singularName, tokens);
+  if (pack) return pack;
+
+  const isOccurrence = tokens.some((t) =>
+    ['shot', 'eruption', 'sighting', 'launch', 'drop', 'incident', 'session', 'visit', 'trip', 'run', 'shift', 'donation', 'claim'].includes(t)
+  );
+  if (isOccurrence) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: `${clean}_code`, logicalType: 'VARCHAR', fakerGenerator: () => `${clean.slice(0, 3).toUpperCase()}-${faker.string.alphanumeric(6).toUpperCase()}` },
+      { name: 'category', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Primary', 'Scheduled', 'Priority', 'Routine']) },
+      { name: 'region', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['North America', 'Europe West', 'Asia Pacific', 'Nordics']) },
+      { name: 'intensity_score', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 10.0, max: 99.0, fractionDigits: 1 }).toFixed(1)) },
+      { name: 'status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['VERIFIED', 'ACTIVE', 'COMPLETED', 'PENDING']) },
+      { name: 'occurred_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 45 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
+
+  const isPlaceOrFacility = tokens.some((t) =>
+    ['colony', 'garden', 'park', 'sanctuary', 'studio', 'shop', 'hub', 'lab', 'vault', 'clinic', 'campus', 'warehouse', 'depot', 'harbor', 'tower'].includes(t)
+  );
+  if (isPlaceOrFacility) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+      { name: `${clean}_code`, logicalType: 'VARCHAR', fakerGenerator: () => `${clean.slice(0, 3).toUpperCase()}-${faker.string.numeric(4)}` },
+      { name: `${clean}_name`, logicalType: 'VARCHAR', fakerGenerator: () => `${faker.helpers.arrayElement(['Northern', 'Harbor', 'Meridian', 'Crestwood', 'Solstice', 'Highland'])} ${label}` },
+      { name: 'city', logicalType: 'VARCHAR', fakerGenerator: () => faker.location.city() },
+      { name: 'capacity', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 25, max: 1200 }) },
+      { name: 'status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['OPEN', 'ACTIVE', 'AT_CAPACITY', 'MAINTENANCE']) },
+      { name: 'established_year', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 2012, max: 2026 }) },
+    ];
+  }
+
+  // Balanced clean Entity schema (zero generic slop, zero #123 hashes)
+  return [
+    { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
+    { name: `${clean}_code`, logicalType: 'VARCHAR', fakerGenerator: () => `${clean.slice(0, 3).toUpperCase()}-${faker.string.alphanumeric(6).toUpperCase()}` },
+    { name: 'title', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.helpers.arrayElement(['Meridian', 'Nordic', 'Horizon', 'Vertex', 'Cascade', 'Solstice'])} ${label}` },
+    { name: 'category', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Core', 'Standard', 'Precision', 'Specialty']) },
+    { name: 'rating_score', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 65.0, max: 99.4, fractionDigits: 1 }).toFixed(1)) },
+    { name: 'status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['ACTIVE', 'VERIFIED', 'IN_REVIEW', 'ARCHIVED']) },
+    { name: 'recorded_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 45 }).toISOString().replace('T', ' ').substring(0, 19) },
+  ];
+}

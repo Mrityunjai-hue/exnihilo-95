@@ -64,39 +64,44 @@ export function matchColumnToken(colName: string): ColumnMatchResult | null {
     };
   }
 
-  // Tier 2: Exact Set Lookups (O(1))
+  // Tier 2: Exact Set Lookups (O(1)) — leave table-sensitive names ('name', 'sku', etc.) able to use table context when undefined
   if (EXACT_VARCHAR_COLS.has(n)) {
+    const gen = getFakerGeneratorForToken(n);
     return {
       logicalType: 'VARCHAR',
-      fakerGenerator: getFakerGeneratorForToken(n),
+      ...(gen ? { fakerGenerator: gen } : {}),
       source: `token dictionary: exact match '${n}' → VARCHAR`
     };
   }
   if (EXACT_NUMERIC_COLS.has(n)) {
+    const gen = getFakerGeneratorForToken(n);
     return {
       logicalType: 'NUMERIC',
-      fakerGenerator: getFakerGeneratorForToken(n),
+      ...(gen ? { fakerGenerator: gen } : {}),
       source: `token dictionary: exact match '${n}' → NUMERIC`
     };
   }
   if (EXACT_INTEGER_COLS.has(n)) {
+    const gen = getFakerGeneratorForToken(n);
     return {
       logicalType: 'INTEGER',
-      fakerGenerator: getFakerGeneratorForToken(n),
+      ...(gen ? { fakerGenerator: gen } : {}),
       source: `token dictionary: exact match '${n}' → INTEGER`
     };
   }
   if (EXACT_DATE_COLS.has(n)) {
+    const gen = getFakerGeneratorForToken(n);
     return {
       logicalType: 'DATE',
-      fakerGenerator: getFakerGeneratorForToken(n),
+      ...(gen ? { fakerGenerator: gen } : {}),
       source: `token dictionary: exact match '${n}' → DATE`
     };
   }
   if (EXACT_BOOLEAN_COLS.has(n)) {
+    const gen = getFakerGeneratorForToken(n);
     return {
       logicalType: 'BOOLEAN',
-      fakerGenerator: getFakerGeneratorForToken(n),
+      ...(gen ? { fakerGenerator: gen } : {}),
       source: `token dictionary: exact match '${n}' → BOOLEAN`
     };
   }
@@ -111,15 +116,35 @@ export function matchColumnToken(colName: string): ColumnMatchResult | null {
     };
   }
 
-  // Tier 3: Strict Suffix Rules
-  if (n.endsWith('_country') || n.endsWith('_city') || n.endsWith('_state') || n.endsWith('_name') || n.endsWith('_email') || n.endsWith('_phone') || n.endsWith('_code') || n.endsWith('_author') || n.endsWith('_title')) {
-    return { logicalType: 'VARCHAR', fakerGenerator: getFakerGeneratorForToken(n), source: `token dictionary: suffix rule → VARCHAR` };
+  // Tier 3: Strict Suffix Rules & Engineering/Time Unit Suffixes
+  if (
+    n.endsWith('_country') || n.endsWith('_city') || n.endsWith('_state') || n.endsWith('_name') ||
+    n.endsWith('_email') || n.endsWith('_phone') || n.endsWith('_code') || n.endsWith('_author') ||
+    n.endsWith('_title') || n.endsWith('_zone') || n.endsWith('_status') || n.endsWith('_tier') ||
+    n.endsWith('_style') || n.endsWith('_season') || n.endsWith('_symbol')
+  ) {
+    const gen = getFakerGeneratorForToken(n);
+    return { logicalType: 'VARCHAR', ...(gen ? { fakerGenerator: gen } : {}), source: `token dictionary: suffix rule → VARCHAR` };
   }
-  if (n.endsWith('_price') || n.endsWith('_amount') || n.endsWith('_cost') || n.endsWith('_score') || n.endsWith('_rate') || n.endsWith('_balance') || n.endsWith('_salary')) {
-    return { logicalType: 'NUMERIC', fakerGenerator: getFakerGeneratorForToken(n), source: `token dictionary: suffix rule → NUMERIC` };
+  if (
+    n.endsWith('_price') || n.endsWith('_amount') || n.endsWith('_cost') || n.endsWith('_score') ||
+    n.endsWith('_rate') || n.endsWith('_balance') || n.endsWith('_salary') || n.endsWith('_nm') ||
+    n.endsWith('_ms') || n.endsWith('_km') || n.endsWith('_m') || n.endsWith('_kg') ||
+    n.endsWith('_mw') || n.endsWith('_pct') || n.endsWith('_db') || n.endsWith('_tbps') ||
+    n.endsWith('_hz') || n.endsWith('_usd') || n.endsWith('_eur') || n.endsWith('_ratio') ||
+    n.endsWith('_gpa')
+  ) {
+    const gen = getFakerGeneratorForToken(n);
+    return { logicalType: 'NUMERIC', ...(gen ? { fakerGenerator: gen } : {}), source: `token dictionary: numeric/unit suffix rule → NUMERIC` };
   }
-  if (n.endsWith('_count') || n.endsWith('_qty') || n.endsWith('_pages') || n.endsWith('_num') || n.endsWith('_year')) {
-    return { logicalType: 'INTEGER', fakerGenerator: getFakerGeneratorForToken(n), source: `token dictionary: suffix rule → INTEGER` };
+  if (
+    n.endsWith('_count') || n.endsWith('_qty') || n.endsWith('_pages') || n.endsWith('_num') ||
+    n.endsWith('_year') || n.endsWith('_seconds') || n.endsWith('_secs') || n.endsWith('_mins') ||
+    n.endsWith('_minutes') || n.endsWith('_hours') || n.endsWith('_days') || n.endsWith('_years') ||
+    n.endsWith('_sqft') || n.endsWith('_bpm') || n.endsWith('_kcal') || n.endsWith('_left')
+  ) {
+    const gen = getFakerGeneratorForToken(n);
+    return { logicalType: 'INTEGER', ...(gen ? { fakerGenerator: gen } : {}), source: `token dictionary: integer/duration suffix rule → INTEGER` };
   }
   if (n.endsWith('_at') || n.endsWith('_date') || n.endsWith('_time')) {
     return { logicalType: 'TIMESTAMP', fakerGenerator: getFakerGeneratorForToken(n), source: `token dictionary: suffix rule → TIMESTAMP` };
@@ -180,7 +205,7 @@ export function matchColumnToken(colName: string): ColumnMatchResult | null {
   return null;
 }
 
-export function getFakerGeneratorForToken(colName: string): () => any {
+export function getFakerGeneratorForToken(colName: string): (() => any) | undefined {
   const n = colName.toLowerCase().trim();
 
   // Check stem decomposer first for calibrated domain values
@@ -223,6 +248,32 @@ export function getFakerGeneratorForToken(colName: string): () => any {
   if (n === 'url' || n.includes('website') || n.endsWith('_url') || n.startsWith('url_') || n.includes('_url_')) return () => faker.internet.url();
   if (n === 'ip' || n.includes('ip_address') || n.endsWith('_ip') || n.startsWith('ip_') || n.includes('_ip_')) return () => faker.internet.ipv4();
   if (n === 'uuid' || n === 'guid' || n.endsWith('_uuid') || n.endsWith('_guid')) return () => faker.string.uuid();
+  if (n === 'sku' || n.endsWith('_code') || n === 'account_code') {
+    const prefix = n.replace(/_code$/, '').slice(0, 3).toUpperCase() || 'REC';
+    return () => `${prefix}-${faker.string.alphanumeric(6).toUpperCase()}`;
+  }
+  if (n === 'status' || n.endsWith('_status')) return () => faker.helpers.arrayElement(['active', 'pending', 'completed', 'verified', 'archived']);
+  if (n === 'category' || n === 'type') return () => faker.helpers.arrayElement(['Core', 'Standard', 'Premium', 'Specialty', 'Enterprise']);
+  if (n === 'role') return () => faker.helpers.arrayElement(['admin', 'member', 'manager', 'editor', 'viewer']);
+  if (n === 'genre') return () => faker.helpers.arrayElement(['Drama', 'Documentary', 'Sci-Fi', 'Thriller', 'Indie Feature', 'Animation']);
+  if (n === 'edition') return () => faker.helpers.arrayElement(['First Edition', 'Collector Reprint', 'Revised Edition', 'Digital Release']);
+  if (n === 'publisher') return () => faker.company.name();
+  if (n === 'isbn') return () => `978-${faker.string.numeric(1)}-${faker.string.numeric(4)}-${faker.string.numeric(4)}-${faker.string.numeric(1)}`;
+  if (n === 'company' || n === 'organization') return () => faker.company.name();
+  if (n === 'department') return () => faker.helpers.arrayElement(['Engineering', 'Marketing', 'Sales', 'Operations', 'Finance', 'Research']);
+  if (n === 'currency') return () => faker.helpers.arrayElement(['USD', 'EUR', 'GBP', 'JPY']);
+  if (n === 'plan_tier' || n.endsWith('_tier')) return () => faker.helpers.arrayElement(['Starter', 'Growth', 'Business', 'Enterprise']);
+  if (n === 'blood_type') return () => faker.helpers.arrayElement(['O+', 'A+', 'B+', 'AB+', 'O-', 'A-']);
+  if (n === 'address' || n === 'street') return () => faker.location.streetAddress();
+  if (n === 'zip' || n === 'postal') return () => faker.location.zipCode();
+  if (n === 'first_name' || n === 'firstname') return () => faker.person.firstName();
+  if (n === 'last_name' || n === 'lastname') return () => faker.person.lastName();
+  if (n === 'full_name' || n === 'customer_name' || n === 'user_name' || n === 'employee_name' || n === 'doctor_name' || n === 'patient_name' || n === 'manager_name' || n === 'pilot_name' || n === 'driver_name' || n === 'student_name') {
+    return () => faker.person.fullName();
+  }
+  if (n === 'name' || n.endsWith('_name') || n === 'description' || n === 'notes' || n === 'comment' || n === 'body' || n === 'message' || n === 'chat_message' || n.endsWith('_style') || n.endsWith('_season') || n.endsWith('_symbol') || n.endsWith('_zone') || n.endsWith('_nm') || n.endsWith('_seconds') || n.endsWith('_mins') || n.endsWith('_hours')) {
+    return undefined; // Defer to table-context-aware generator in generator.ts / column_intelligence.ts
+  }
   if (n.includes('discount')) return () => parseFloat(faker.number.float({ min: 0.05, max: 0.50, fractionDigits: 2 }).toFixed(2));
   if (n.includes('price') || n.includes('amount') || n.includes('cost') || n === 'total') return () => parseFloat(faker.commerce.price({ min: 10, max: 1000, dec: 2 }));
   if (n.includes('salary')) return () => faker.number.int({ min: 45000, max: 185000 });
@@ -233,5 +284,5 @@ export function getFakerGeneratorForToken(colName: string): () => any {
   if (n.includes('date') || n.includes('time') || n.includes('_at')) return () => faker.date.recent().toISOString();
   if (n.startsWith('is_') || n.startsWith('has_') || n === 'active') return () => faker.datatype.boolean();
 
-  return () => faker.person.fullName();
+  return undefined;
 }

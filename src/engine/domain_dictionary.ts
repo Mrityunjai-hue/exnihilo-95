@@ -15,7 +15,7 @@ import { matchColumnToken } from './token_dictionary';
 import { normalizeTableName } from './morphology';
 import { EXPANDED_DOMAIN_CATALOG, DomainColumnSpec, DomainTableSpec } from './domain_catalog_data';
 import { predictDomainWithML } from './ml_schema_predictor';
-import { synthesizeProceduralSchema } from './procedural_synthesizer';
+import { synthesizeProceduralSchema, synthesizeStructuralArchetype } from './procedural_synthesizer';
 import { continualLearner } from './continual_learner';
 import { resolveOmniDomainSchema } from './omni_domain_classifier';
 
@@ -62,13 +62,13 @@ export function resolveDomainSchema(rawTableName: string): DomainColumnSpec[] | 
     if (isExact) return spec.columns;
   }
 
-  // ── Step 4: Omni-Domain Semantic Knowledge Base (OSI 500+) ───────────────
-  const omniMatch = resolveOmniDomainSchema(rawTableName);
-  if (omniMatch && omniMatch.length > 0) {
-    return omniMatch;
+  // ── Step 3.5: Structural Archetypes (Logs, Metrics, M:N Bridges) ──────────
+  const structuralSchema = synthesizeStructuralArchetype(info);
+  if (structuralSchema) {
+    return structuralSchema;
   }
 
-  // Token matching (e.g. 'hospital_patients' -> matches 'patients' catalog)
+  // ── Step 4: Token matching in 50+ Domain Catalog (e.g. hospital_patients -> patients)
   for (const key of Object.keys(EXPANDED_DOMAIN_CATALOG)) {
     const spec = EXPANDED_DOMAIN_CATALOG[key];
     if (tokens.some((t) => spec.aliases.includes(t) || t === key || t === key.replace(/s$/, ''))) {
@@ -76,22 +76,27 @@ export function resolveDomainSchema(rawTableName: string): DomainColumnSpec[] | 
     }
   }
 
-  // Substring matching
+  // ── Step 5: Strict Omni-Domain Semantic Classifier ────────────────────────
+  const omniMatch = resolveOmniDomainSchema(rawTableName, true);
+  if (omniMatch && omniMatch.length > 0) {
+    return omniMatch;
+  }
+
+  // ── Step 6: Word-safe root substring matching in Domain Catalog ───────────
   for (const key of Object.keys(EXPANDED_DOMAIN_CATALOG)) {
     const keyRoot = key.replace(/s$/, '');
-    if (cleanedName.includes(keyRoot) || singularName.includes(keyRoot)) {
+    if (keyRoot.length >= 4 && (cleanedName.includes(keyRoot) || singularName.includes(keyRoot))) {
       return EXPANDED_DOMAIN_CATALOG[key].columns;
     }
   }
 
-  // ── Step 4: Machine Learning Subword Vector & Cosine Similarity Matcher ───
+  // ── Step 7: Machine Learning Subword Vector & Cosine Similarity Matcher ───
   const mlMatch = predictDomainWithML(cleanedName);
   if (mlMatch) {
     return mlMatch.columns;
   }
 
-  // ── Step 5: Dynamic Procedural Synthesizer for Unknown / Novel Tables ──────
-  // Guarantees that any table name gets an authentic, context-rich schema
+  // ── Step 8: Dynamic Procedural Synthesizer for Unknown / Novel Tables ──────
   return synthesizeProceduralSchema(info);
 }
 

@@ -3,7 +3,7 @@
  *
  * Features:
  * - Locked 100dvh / --app-vvh VisualViewport app-shell with zero body-scroll drift
- * - Bottom Tab Bar (Chat, Tables (N), Insights, More) with auto-hide on soft keyboard
+ * - Bottom Tab Bar (Chat, Tables (N), API Key) with auto-hide on soft keyboard
  * - Segmented [ SQL | AI ] composer toggle with independent sqlDraft / aiDraft buffers
  * - Grounded & dry-run verified Gemini Copilot + 5/day shared courtesy quota & BYOK card
  * - Zero-state starter chips, 300ms stop-button threshold, multi-statement result tabs
@@ -22,13 +22,13 @@ import type { TableEntryDTO } from '../../engine/worker/catalogAdapter';
 import { ResponsiveSheet } from '../Common/ResponsiveSheet';
 import { MobileTabBar, type MobileTabId } from './MobileTabBar';
 import { MobileTableInspector } from './MobileTableInspector';
-import { MobileInsightsTab } from './MobileInsightsTab';
 import { MobileMoreTab } from './MobileMoreTab';
 import { MobileQuotaCard } from './MobileQuotaCard';
 import { DialectPopoverMenu } from './DialectPopoverMenu';
 import { sqlWorkerClient } from '../../engine/worker/SQLWorkerClient';
 import { useMessageAudio } from '../../hooks/useMessageAudio';
 import { useCatalog } from '../../hooks/useCatalog';
+import { useFlowyPillDrag } from '../../hooks/useFlowyPillDrag';
 import { resolveOmniDomainSchema } from '../../engine/omni_domain_classifier';
 import { parseSemanticQuery } from '../../engine/semantic_query_parser';
 import {
@@ -519,6 +519,12 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
     }
   };
 
+  const canGoBackInsideApp =
+    Boolean(inspectedTable) ||
+    Boolean(fullscreenTable) ||
+    isDialectMenuOpen ||
+    activeTab !== 'chat';
+
   const handleBack = () => {
     if (inspectedTable) {
       setInspectedTable(null);
@@ -528,22 +534,27 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
       setFullscreenTable(null);
       return;
     }
-    if (activeTab !== 'chat') {
-      setActiveTab('chat');
+    if (isDialectMenuOpen) {
+      setIsDialectMenuOpen(false);
       return;
     }
-    if (typeof window !== 'undefined') {
-      if (window.history.length > 1) {
-        window.history.back();
-      } else {
-        window.location.href = '/landing';
-      }
+    if (activeTab !== 'chat') {
+      setActiveTab('chat');
     }
   };
 
   // Keep shared counter re-evaluated cleanly
   const sharedRemaining = useMemo(() => remainingSharedCalls(), [quotaTick]);
   const userHasKey = useMemo(() => hasUserApiKey(), [quotaTick]);
+
+  const composerPillDrag = useFlowyPillDrag({
+    count: 2,
+    activeIndex: composerMode === 'sql' ? 0 : 1,
+    onSelect: (idx) => {
+      setComposerMode(idx === 0 ? 'sql' : 'ai');
+      textareaRef.current?.focus({ preventScroll: true });
+    },
+  });
 
   return (
     <div
@@ -573,7 +584,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           overflow: 'hidden',
         }}
       >
-        {/* ── Floating Top Bar (Back · OG Win95 Hero Pill · Catalog Counter) ── */}
+        {/* ── Floating Top Bar (Contextual In-App Back · Centered OG Win95 Hero Pill) ── */}
         <div
           style={{
             position: 'absolute',
@@ -583,41 +594,45 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
             zIndex: 100,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '6px',
+            justifyContent: 'center',
+            minHeight: '38px',
             pointerEvents: 'none',
           }}
         >
-          <button
-            type="button"
-            className="ex-flow-press"
-            onClick={handleBack}
-            style={{
-              height: '38px',
-              borderRadius: '9999px',
-              padding: '0 13px',
-              fontSize: '11.5px',
-              fontWeight: 'bold',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              backgroundColor: 'rgba(192, 192, 192, 0.9)',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-              borderTop: '2px solid rgba(255, 255, 255, 0.9)',
-              borderLeft: '2px solid rgba(255, 255, 255, 0.9)',
-              borderBottom: '2px solid #808080',
-              borderRight: '2px solid #808080',
-              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.24)',
-              color: '#000080',
-              cursor: 'pointer',
-              pointerEvents: 'auto',
-            }}
-            title="Go Back"
-          >
-            <span style={{ fontSize: '10px' }}>◀</span>
-            <span>Back</span>
-          </button>
+          {canGoBackInsideApp && (
+            <button
+              type="button"
+              className="ex-flow-press ex-flow-bubble"
+              onClick={handleBack}
+              style={{
+                position: 'absolute',
+                left: 0,
+                height: '38px',
+                borderRadius: '9999px',
+                padding: '0 13px',
+                fontSize: '11.5px',
+                fontWeight: 'bold',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                backgroundColor: 'rgba(192, 192, 192, 0.9)',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+                borderTop: '2px solid rgba(255, 255, 255, 0.9)',
+                borderLeft: '2px solid rgba(255, 255, 255, 0.9)',
+                borderBottom: '2px solid #808080',
+                borderRight: '2px solid #808080',
+                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.24)',
+                color: '#000080',
+                cursor: 'pointer',
+                pointerEvents: 'auto',
+              }}
+              title="Back to Chat"
+            >
+              <span style={{ fontSize: '10px' }}>◀</span>
+              <span>Back</span>
+            </button>
+          )}
 
           <div
             className="ex-flow-press ex-glass-pill"
@@ -660,49 +675,6 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
               </div>
             </div>
           </div>
-
-          <button
-            type="button"
-            className={`ex-flow-press ${activeTab === 'tables' ? 'ex-glass-pill' : ''}`}
-            onClick={() => setActiveTab((prev) => (prev === 'tables' ? 'chat' : 'tables'))}
-            style={{
-              height: '38px',
-              borderRadius: '9999px',
-              padding: '0 11px',
-              fontSize: '11px',
-              fontWeight: 'bold',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              backgroundColor: activeTab === 'tables' ? undefined : 'rgba(192, 192, 192, 0.9)',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-              borderTop: activeTab === 'tables' ? undefined : '2px solid rgba(255, 255, 255, 0.9)',
-              borderLeft: activeTab === 'tables' ? undefined : '2px solid rgba(255, 255, 255, 0.9)',
-              borderBottom: activeTab === 'tables' ? undefined : '2px solid #808080',
-              borderRight: activeTab === 'tables' ? undefined : '2px solid #808080',
-              boxShadow: activeTab === 'tables' ? undefined : '0 4px 12px rgba(0, 0, 0, 0.24)',
-              color: activeTab === 'tables' ? '#ffffff' : '#111827',
-              cursor: 'pointer',
-              pointerEvents: 'auto',
-            }}
-            title={activeTab === 'tables' ? 'Close Tables Catalog' : `Open Tables Catalog (${catalogTables.length} tables)`}
-          >
-            <span>🗄️</span>
-            <span
-              style={{
-                backgroundColor: activeTab === 'tables' ? 'rgba(255,255,255,0.92)' : '#000080',
-                color: activeTab === 'tables' ? '#000080' : '#ffffff',
-                padding: '1px 6px',
-                borderRadius: '9999px',
-                fontSize: '9px',
-                fontWeight: 800,
-                transition: 'all 240ms ease',
-              }}
-            >
-              {catalogTables.length}
-            </span>
-          </button>
         </div>
 
         <DialectPopoverMenu
@@ -1185,8 +1157,10 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
               )}
 
               <div style={{ display: 'flex', gap: '6px', alignItems: 'flex-end', width: '100%' }}>
-                {/* Gliding Liquid-Glass [ SQL | ✨AI ] Pill Switcher */}
+                {/* Draggable Liquid-Glass [ SQL | ✨AI ] Pill Switcher */}
                 <div
+                  ref={composerPillDrag.trackRef}
+                  {...composerPillDrag.trackHandlers}
                   style={{
                     position: 'relative',
                     display: 'grid',
@@ -1200,8 +1174,11 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                     borderRight: '2px solid #ffffff',
                     flexShrink: 0,
                     height: '40px',
-                    minWidth: '96px',
+                    minWidth: '98px',
                     boxSizing: 'border-box',
+                    touchAction: 'pan-y',
+                    userSelect: 'none',
+                    cursor: composerPillDrag.isDragging ? 'grabbing' : 'pointer',
                   }}
                 >
                   <div
@@ -1214,15 +1191,14 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                       bottom: '3px',
                       width: 'calc((100% - 6px) / 2)',
                       borderRadius: '9999px',
-                      transform: `translateX(${composerMode === 'ai' ? '100%' : '0%'})`,
-                      transition: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      transform: composerPillDrag.pillTransform,
+                      transition: composerPillDrag.isDragging ? 'none' : 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
                       pointerEvents: 'none',
                       zIndex: 0,
                     }}
                   />
                   <button
                     type="button"
-                    className="ex-flow-press"
                     onClick={() => {
                       setComposerMode('sql');
                       textareaRef.current?.focus({ preventScroll: true });
@@ -1235,17 +1211,17 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                       padding: '0 8px',
                       fontSize: '11px',
                       fontWeight: 'bold',
-                      cursor: 'pointer',
+                      cursor: composerPillDrag.isDragging ? 'grabbing' : 'pointer',
                       background: 'transparent',
-                      color: composerMode === 'sql' ? '#ffffff' : '#1f2937',
-                      transition: 'color 220ms ease',
+                      color: composerPillDrag.visualIndex === 0 ? '#ffffff' : '#1f2937',
+                      transition: 'color 180ms ease',
+                      WebkitTapHighlightColor: 'transparent',
                     }}
                   >
                     SQL
                   </button>
                   <button
                     type="button"
-                    className="ex-flow-press"
                     onClick={() => {
                       setComposerMode('ai');
                       textareaRef.current?.focus({ preventScroll: true });
@@ -1258,10 +1234,11 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                       padding: '0 8px',
                       fontSize: '11px',
                       fontWeight: 'bold',
-                      cursor: 'pointer',
+                      cursor: composerPillDrag.isDragging ? 'grabbing' : 'pointer',
                       background: 'transparent',
-                      color: composerMode === 'ai' ? '#ffffff' : '#1f2937',
-                      transition: 'color 220ms ease',
+                      color: composerPillDrag.visualIndex === 1 ? '#ffffff' : '#1f2937',
+                      transition: 'color 180ms ease',
+                      WebkitTapHighlightColor: 'transparent',
                     }}
                   >
                     ✨AI
@@ -1486,12 +1463,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           </div>
         )}
 
-        {/* ── TAB 3: INSIGHTS ANALYTICS ── */}
-        {activeTab === 'insights' && (
-          <MobileInsightsTab result={result} onGoToChat={() => setActiveTab('chat')} />
-        )}
-
-        {/* ── TAB 4: PERSONAL GEMINI API KEY ── */}
+        {/* ── TAB 3: PERSONAL GEMINI API KEY ── */}
         {activeTab === 'apikey' && (
           <MobileMoreTab onKeyUpdated={() => setQuotaTick((t) => t + 1)} />
         )}

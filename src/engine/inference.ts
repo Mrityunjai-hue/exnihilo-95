@@ -240,7 +240,7 @@ function walkExpr(
           addSignal(signals, t, c, 'VARCHAR', P_FUNCTION,
             `spec 3.2 row 4: ${op} operator → VARCHAR`);
         }
-        walkExpr(rhs, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames);
+        walkExpr(rhs, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap);
         return;
       }
 
@@ -267,8 +267,8 @@ function walkExpr(
           addSignal(signals, t, c, 'NUMERIC', P_FUNCTION,
             `spec 3.2 row 6: arithmetic '${expr.operator}' context → NUMERIC`);
         }
-        walkExpr(lhs, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames);
-        walkExpr(rhs, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames);
+        walkExpr(lhs, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap);
+        walkExpr(rhs, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap);
         return;
       }
 
@@ -300,8 +300,8 @@ function walkExpr(
       }
 
       // Recurse
-      walkExpr(lhs, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames);
-      walkExpr(rhs, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames);
+      walkExpr(lhs, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap);
+      walkExpr(rhs, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap);
       break;
     }
 
@@ -320,7 +320,7 @@ function walkExpr(
         addSignal(signals, tbl, col, 'NUMERIC', P_FUNCTION,
           `spec 3.2 row 6: ${funcName}() aggregate → NUMERIC`);
       } else if (argExpr) {
-        walkExpr(argExpr, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames);
+        walkExpr(argExpr, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap);
       }
       break;
     }
@@ -352,7 +352,7 @@ function walkExpr(
       }
 
       for (const arg of args) {
-        walkExpr(arg, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames);
+        walkExpr(arg, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap);
       }
       break;
     }
@@ -372,7 +372,7 @@ function walkExpr(
         addSignal(signals, tbl, col, targetType, P_CAST,
           `spec 3.2 row 1: CAST(${col} AS ${expr.target?.[0]?.dataType}) → ${targetType}`);
       } else if (inner) {
-        walkExpr(inner, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames);
+        walkExpr(inner, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap);
       }
       break;
     }
@@ -392,15 +392,15 @@ function walkExpr(
           addSignal(signals, tbl, col, targetType, P_CAST,
             `spec 3.2 row 1: ${col}::${expr.target?.[0]?.dataType} → ${targetType}`);
         } else if (inner) {
-          walkExpr(inner, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames);
+          walkExpr(inner, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap);
         }
         break;
       }
       for (const v of Object.values(expr)) {
         if (v && typeof v === 'object') {
           Array.isArray(v)
-            ? v.forEach(item => walkExpr(item, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames))
-            : walkExpr(v, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames);
+            ? v.forEach(item => walkExpr(item, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap))
+            : walkExpr(v, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap);
         }
       }
       break;
@@ -420,7 +420,7 @@ function walkExpr(
 
     // ── Subquery (correlated subquery in WHERE/SELECT/HAVING) ────────────────
     case 'select': {
-      walkStatement(expr, signals, colRefs, tableSet, cteNames, aliasMap);
+      walkStatement(expr, signals, colRefs, tableSet, cteNames, aliasMap, literalsMap);
       break;
     }
 
@@ -429,9 +429,9 @@ function walkExpr(
       const items = Array.isArray(expr.value) ? expr.value : [];
       for (const item of items) {
         if (item?.ast) {
-          walkStatement(item.ast, signals, colRefs, tableSet, cteNames, aliasMap);
+          walkStatement(item.ast, signals, colRefs, tableSet, cteNames, aliasMap, literalsMap);
         } else if (item) {
-          walkExpr(item, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames);
+          walkExpr(item, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap);
         }
       }
       break;
@@ -439,20 +439,20 @@ function walkExpr(
 
     // ── Unary expression ─────────────────────────────────────────────────────
     case 'unary_expr': {
-      walkExpr(expr.expr, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames);
+      walkExpr(expr.expr, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap);
       break;
     }
 
     // ── Default: recurse into any child objects ───────────────────────────────
     default: {
       if (expr.ast) {
-        walkStatement(expr.ast, signals, colRefs, tableSet, cteNames, aliasMap);
+        walkStatement(expr.ast, signals, colRefs, tableSet, cteNames, aliasMap, literalsMap);
       }
       for (const v of Object.values(expr)) {
         if (v && typeof v === 'object') {
           Array.isArray(v)
-            ? v.forEach(item => walkExpr(item, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames))
-            : walkExpr(v, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames);
+            ? v.forEach(item => walkExpr(item, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap))
+            : walkExpr(v, aliasMap, scopeTables, signals, colRefs, tableSet, cteNames, literalsMap);
         }
       }
     }
@@ -507,6 +507,7 @@ function walkFrom(
   aliasMap:   Map<string, string>,
   signals:    SignalMap,
   colRefs:    ColRefMap,
+  literalsMap: LiteralsMap = new Map(),
 ): string[] {
   const scope: string[] = [];
 
@@ -525,12 +526,12 @@ function walkFrom(
       if (alias !== tableName) aliasMap.set(tableName, tableName);
 
       if (item.on) {
-        walkExpr(item.on, aliasMap, scope, signals, colRefs, tableSet, cteNames);
+        walkExpr(item.on, aliasMap, scope, signals, colRefs, tableSet, cteNames, literalsMap);
       }
     } else if (item.expr) {
       const subAst = item.expr.ast ?? item.expr;
       if (subAst) {
-        walkStatement(subAst, signals, colRefs, tableSet, cteNames, aliasMap);
+        walkStatement(subAst, signals, colRefs, tableSet, cteNames, aliasMap, literalsMap);
         if (Array.isArray(subAst.from)) {
           for (const f of subAst.from) {
             if (f && f.table) {
@@ -566,7 +567,7 @@ function walkStatement(
     case 'select': walkSelect(ast, signals, colRefs, tableSet, cteNames, aliasMap, literalsMap); break;
     case 'insert': walkInsert(ast, signals, colRefs, tableSet); break;
     case 'update': walkUpdate(ast, signals, colRefs, tableSet); break;
-    case 'delete': walkDelete(ast, signals, colRefs, tableSet, cteNames, aliasMap); break;
+    case 'delete': walkDelete(ast, signals, colRefs, tableSet, cteNames, aliasMap, literalsMap); break;
     default: break;
   }
 }
@@ -597,7 +598,7 @@ function walkSelect(
 
   // 2. Process FROM clause (tables, JOINs, derived tables)
   const scope = Array.isArray(ast.from)
-    ? walkFrom(ast.from, tableSet, cteNames, aliasMap, signals, colRefs)
+    ? walkFrom(ast.from, tableSet, cteNames, aliasMap, signals, colRefs, literalsMap)
     : [];
 
   // 3. Walk WHERE
@@ -631,7 +632,7 @@ function walkSelect(
 
   // 6. Walk HAVING
   if (ast.having) {
-    walkExpr(ast.having, aliasMap, scope, signals, colRefs, tableSet, cteNames);
+    walkExpr(ast.having, aliasMap, scope, signals, colRefs, tableSet, cteNames, literalsMap);
   }
 
   // 7. Walk ORDER BY (captures columns in ORDER BY across any query so schemas are fully populated)
@@ -645,7 +646,7 @@ function walkSelect(
 
   // 8. Walk UNION / INTERSECT / EXCEPT via _next chain (spec 3.1)
   if (ast._next) {
-    walkStatement(ast._next, signals, colRefs, tableSet, cteNames, aliasMap);
+    walkStatement(ast._next, signals, colRefs, tableSet, cteNames, aliasMap, literalsMap);
   }
 }
 
@@ -717,16 +718,17 @@ function walkDelete(
   tableSet: Set<string>,
   cteNames: Set<string>,
   aliasMap: Map<string, string>,
+  literalsMap: LiteralsMap = new Map(),
 ): void {
   const tableEntry = Array.isArray(ast.table) ? ast.table[0] : ast.table;
   if (tableEntry?.table) {
     const tableName = normTable(tableEntry.table);
     tableSet.add(tableName);
     const localAlias = new Map([[normTable(tableEntry.as ?? tableName), tableName]]);
-    if (ast.where) walkExpr(ast.where, localAlias, [tableName], signals, colRefs);
+    if (ast.where) walkExpr(ast.where, localAlias, [tableName], signals, colRefs, tableSet, cteNames, literalsMap);
   } else if (Array.isArray(ast.from)) {
-    const scope = walkFrom(ast.from, tableSet, cteNames, aliasMap, signals, colRefs);
-    if (ast.where) walkExpr(ast.where, aliasMap, scope, signals, colRefs);
+    const scope = walkFrom(ast.from, tableSet, cteNames, aliasMap, signals, colRefs, literalsMap);
+    if (ast.where) walkExpr(ast.where, aliasMap, scope, signals, colRefs, tableSet, cteNames, literalsMap);
   }
 }
 
@@ -895,4 +897,30 @@ export function inferSchema(queryText: string, dialect: Dialect): InferredSchema
   }
 
   return buildSchemaMap(tableSet, cteNames, signals, colRefs, literalsMap);
+}
+
+/**
+ * Aligns child FK column types with their referenced parent PK columns so non-integer keys
+ * (e.g. UUID / SKU / code) keep identical types across DDL, data generation, and ERD.
+ */
+export function alignForeignKeySchemaTypes(
+  schemas: InferredSchemaMap,
+  relationships: Array<{ parentTable: string; parentColumns: string[]; childTable: string; childColumns: string[] }>
+): void {
+  for (const rel of relationships) {
+    const parentSchema = schemas.get(rel.parentTable);
+    const childSchema = schemas.get(rel.childTable);
+    if (!parentSchema || !childSchema) continue;
+
+    for (let i = 0; i < rel.parentColumns.length; i++) {
+      const pColName = rel.parentColumns[i];
+      const cColName = rel.childColumns[i];
+      const pCol = parentSchema.columns.find((c) => c.name.toLowerCase() === pColName?.toLowerCase());
+      const cCol = childSchema.columns.find((c) => c.name.toLowerCase() === cColName?.toLowerCase());
+      if (pCol && cCol && pCol.logicalType !== cCol.logicalType) {
+        cCol.logicalType = pCol.logicalType;
+        cCol.sqliteType = pCol.sqliteType;
+      }
+    }
+  }
 }

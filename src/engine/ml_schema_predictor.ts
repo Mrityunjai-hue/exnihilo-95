@@ -51,24 +51,36 @@ function cosineSimilarity(vecA: Map<string, number>, vecB: Map<string, number>):
   return dot;
 }
 
-// Pre-computed cluster centroids for each catalog domain
-const DOMAIN_CENTROIDS: Array<{ key: string; vector: Map<string, number> }> = Object.entries(EXPANDED_DOMAIN_CATALOG).map(([key, spec]) => {
-  const allAliases = [key, ...spec.aliases].join(' ');
-  return {
-    key,
-    vector: vectorizeSubwords(allAliases),
-  };
-});
+// Pre-computed per-alias vectors so typos match single domain names with high precision
+const DOMAIN_ALIAS_VECTORS: Array<{ key: string; alias: string; vector: Map<string, number> }> =
+  Object.entries(EXPANDED_DOMAIN_CATALOG).flatMap(([key, spec]) =>
+    Array.from(new Set([key, ...spec.aliases])).map((alias) => ({
+      key,
+      alias,
+      vector: vectorizeSubwords(alias),
+    }))
+  );
 
-export function predictDomainWithML(tableName: string, threshold = 0.48): MLPredictionResult | null {
+export function predictDomainWithML(tableName: string, threshold = 0.42): MLPredictionResult | null {
   const inputVec = vectorizeSubwords(tableName);
+  const strippedPrimary = tableName
+    .toLowerCase()
+    .trim()
+    .replace(/_(records|record|entries|entry|rows|row|items|item|data|info|details)$/, '');
+  const primaryVec = strippedPrimary && strippedPrimary !== tableName.toLowerCase().trim()
+    ? vectorizeSubwords(strippedPrimary)
+    : null;
 
   let bestMatch: { key: string; score: number } | null = null;
 
-  for (const centroid of DOMAIN_CENTROIDS) {
-    const score = cosineSimilarity(inputVec, centroid.vector);
+  for (const entry of DOMAIN_ALIAS_VECTORS) {
+    let score = cosineSimilarity(inputVec, entry.vector);
+    if (primaryVec) {
+      const primaryScore = cosineSimilarity(primaryVec, entry.vector);
+      if (primaryScore > score) score = primaryScore;
+    }
     if (!bestMatch || score > bestMatch.score) {
-      bestMatch = { key: centroid.key, score };
+      bestMatch = { key: entry.key, score };
     }
   }
 
