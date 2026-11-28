@@ -8,6 +8,21 @@
 import React, { useState, useEffect } from 'react';
 import { Dialect } from '../../engine/parser';
 import { useTheme } from '../../hooks/useTheme';
+import { useCatalog } from '../../hooks/useCatalog';
+import {
+  buildGroundedContextFromCatalog,
+} from '../../utils/copilotHelper';
+import { verifyAndRepairCopilotSql } from '../../utils/copilotClientVerify';
+import {
+  API_KEY_PRIVACY_DISCLOSURE,
+  getMaskedApiKey,
+  getUserApiKey,
+  hasSharedCallsRemaining,
+  incrementSharedCalls,
+  remainingSharedCalls,
+  removeUserApiKey,
+  setUserApiKey,
+} from '../../utils/apiQuota';
 
 interface CopilotDialogProps {
   isOpen: boolean;
@@ -26,35 +41,59 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
 }) => {
   const { activeTheme } = useTheme();
   const isDark = activeTheme === 'macos-glass' || activeTheme === 'win95-noir';
+  const { tables } = useCatalog();
 
   const [prompt, setPrompt] = useState('');
   const [apiKey, setApiKey] = useState('');
+  const [savedMaskedKey, setSavedMaskedKey] = useState('');
+  const [showKey, setShowKey] = useState(false);
+  const [remainingCalls, setRemainingCalls] = useState<number>(5);
   const [isLoading, setIsLoading] = useState(false);
   const [generatedSql, setGeneratedSql] = useState('');
+  const [verificationState, setVerificationState] = useState<{ verified: boolean; repaired: boolean } | null>(null);
+  const [explanationText, setExplanationText] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const savedKey = localStorage.getItem('exnihilo_gemini_api_key') || '';
+      const savedKey = getUserApiKey();
       setApiKey(savedKey);
+      setSavedMaskedKey(getMaskedApiKey(savedKey));
+      setRemainingCalls(remainingSharedCalls());
     }
   }, [isOpen]);
 
   const handleGenerate = async () => {
     if (!prompt.trim()) return;
+    const effectiveKey = apiKey.trim();
+
+    if (!effectiveKey && !hasSharedCallsRemaining()) {
+      setErrorMessage('You have used all 5 free shared AI calls today. Enter your own free Gemini API key below for unlimited Copilot access.');
+      setRemainingCalls(0);
+      return;
+    }
+
     setIsLoading(true);
     setErrorMessage(null);
     setGeneratedSql('');
+    setVerificationState(null);
+    setExplanationText('');
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
       try { controller.abort(); } catch {}
-    }, 8000);
+    }, 9000);
 
     try {
-      if (apiKey.trim()) {
-        localStorage.setItem('exnihilo_gemini_api_key', apiKey.trim());
+      if (effectiveKey) {
+        setUserApiKey(effectiveKey);
+        setSavedMaskedKey(getMaskedApiKey(effectiveKey));
+      } else {
+        incrementSharedCalls();
       }
+      setRemainingCalls(remainingSharedCalls());
+
+      const grounded = buildGroundedContextFromCatalog(tables);
 
       const res = await fetch('/api/copilot', {
         method: 'POST',
@@ -62,21 +101,32 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
         body: JSON.stringify({
           prompt: prompt.trim(),
           dialect,
-          schema: schemaContext,
-          userApiKey: apiKey.trim() || undefined,
+          schema: grounded.schemaText || schemaContext,
+          ddl: grounded.ddl,
+          sampleRows: grounded.sampleRows,
+          userApiKey: effectiveKey || undefined,
         }),
         signal: controller.signal,
       });
 
       const data = await res.json();
       if (data.ok && data.sql) {
-        setGeneratedSql(data.sql);
+        const verified = await verifyAndRepairCopilotSql({
+          sql: data.sql,
+          dialect,
+          ddl: grounded.ddl,
+          sampleRows: grounded.sampleRows,
+          userApiKey: effectiveKey || undefined,
+        });
+        setGeneratedSql(verified.sql);
+        setVerificationState({ verified: verified.verified, repaired: verified.repaired });
+        setExplanationText(data.explanation || data.text || '');
       } else {
         setErrorMessage(data.message || data.error || 'Failed to generate SQL.');
       }
     } catch (err: any) {
       if (err?.name === 'AbortError') {
-        setErrorMessage('Copilot request timed out after 8 seconds. Please try again.');
+        setErrorMessage('Copilot request timed out after 9 seconds. Please try again.');
       } else {
         setErrorMessage(err?.message || 'Network error communicating with Copilot endpoint.');
       }
@@ -84,6 +134,14 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
       clearTimeout(timeoutId);
       setIsLoading(false);
     }
+  };
+
+  const handleRemoveKey = () => {
+    removeUserApiKey();
+    setApiKey('');
+    setSavedMaskedKey('');
+    setShowKey(false);
+    setRemainingCalls(remainingSharedCalls());
   };
 
   const handleInsert = () => {
@@ -186,24 +244,61 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
           </div>
 
           <div>
-            <label style={{ fontSize: '10px', fontWeight: 'bold', display: 'block', marginBottom: '3px' }}>
-              GEMINI API KEY (OPTIONAL IF CONFIGURED IN ENV):
-            </label>
-            <input
-              type="password"
-              className="win95-sunken"
-              placeholder="AIzaSy... (Saved locally in your browser)"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '3px 6px',
-                fontSize: '11px',
-                background: 'var(--w95-sunken-bg, #ffffff)',
-                color: 'var(--w95-sunken-text, #000000)',
-                boxSizing: 'border-box',
-              }}
-            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+              <label style={{ fontSize: '10px', fontWeight: 'bold' }}>
+                GEMINI API KEY ({savedMaskedKey ? `SAVED: ${savedMaskedKey}` : `${remainingCalls === Infinity ? '∞' : remainingCalls}/5 SHARED CALLS TODAY`}):
+              </label>
+              <a
+                href="https://aistudio.google.com/app/apikey"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ fontSize: '10px', color: isDark ? '#93c5fd' : '#0000ee', textDecoration: 'underline' }}
+              >
+                Get free key →
+              </a>
+            </div>
+            <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+              <input
+                type={showKey ? 'text' : 'password'}
+                className="win95-sunken"
+                placeholder="AIzaSy... (Saved locally only on this device)"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                style={{
+                  flex: 1,
+                  padding: '3px 6px',
+                  fontSize: '11px',
+                  background: 'var(--w95-sunken-bg, #ffffff)',
+                  color: 'var(--w95-sunken-text, #000000)',
+                  boxSizing: 'border-box',
+                }}
+              />
+              <button
+                type="button"
+                className="win95-button"
+                onClick={() => setShowKey((v) => !v)}
+                style={{ fontSize: '10px', padding: '2px 6px' }}
+                title={showKey ? 'Hide key' : 'Show key'}
+              >
+                {showKey ? '🙈' : '👁'}
+              </button>
+              {apiKey.trim() && (
+                <button
+                  type="button"
+                  className="win95-button"
+                  onClick={handleRemoveKey}
+                  style={{ fontSize: '10px', padding: '2px 6px' }}
+                  title="Remove saved API key from this browser"
+                >
+                  🗑 Remove Key
+                </button>
+              )}
+            </div>
+            <div style={{ fontSize: '9px', opacity: 0.8, marginTop: '4px', lineHeight: 1.3 }}>
+              {API_KEY_PRIVACY_DISCLOSURE}
+            </div>
           </div>
 
           {errorMessage && (
@@ -222,9 +317,25 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
 
           {generatedSql && (
             <div>
-              <label style={{ fontSize: '10px', fontWeight: 'bold', display: 'block', marginBottom: '3px', color: isDark ? '#4ade80' : '#137333' }}>
-                GENERATED {dialect.toUpperCase()} SQL:
-              </label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+                <label style={{ fontSize: '10px', fontWeight: 'bold', color: isDark ? '#4ade80' : '#137333' }}>
+                  GENERATED {dialect.toUpperCase()} SQL:
+                </label>
+                {verificationState && (
+                  <span style={{ fontSize: '9px', padding: '1px 6px', borderRadius: '2px', background: verificationState.verified ? '#dcfce7' : '#fef9c3', color: verificationState.verified ? '#166534' : '#854d0e', fontWeight: 'bold' }}>
+                    {verificationState.verified
+                      ? verificationState.repaired
+                        ? '✓ Verified on live schema (auto-repaired)'
+                        : '✓ Verified on live schema'
+                      : '⚠ Unverified dry-run'}
+                  </span>
+                )}
+              </div>
+              {explanationText && (
+                <div style={{ fontSize: '10px', opacity: 0.9, marginBottom: '4px' }}>
+                  {explanationText}
+                </div>
+              )}
               <pre
                 className="win95-sunken"
                 style={{

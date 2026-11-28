@@ -546,19 +546,24 @@ export const Desktop: React.FC = () => {
   // Mobile Pocket SQL Mode (< 1024px or touch device)
   if (isMobileViewport && !forceDesktop) {
     return (
-      <PocketSQLChat
-        dialect={dialect}
-        onDialectChange={setDialect}
-        queryText={queryText}
-        onQueryChange={setQueryText}
-        onRun={(customSql) => handleRunQuery(customSql)}
-        onCancelQuery={handleCancelQuery}
-        isLoading={isLoading}
-        result={result}
-        activeError={activeError}
-        catalog={readOnlyCatalog}
-        onSwitchToDesktop={() => setForceDesktop(true)}
-      />
+      <>
+        <PocketSQLChat
+          dialect={dialect}
+          onDialectChange={setDialect}
+          queryText={queryText}
+          onQueryChange={setQueryText}
+          onRun={(customSql) => handleRunQuery(customSql)}
+          onCancelQuery={handleCancelQuery}
+          isLoading={isLoading}
+          result={result}
+          activeError={activeError}
+          catalog={readOnlyCatalog}
+          onSwitchToDesktop={() => setForceDesktop(true)}
+          crtEnabled={crtEnabled}
+          onToggleCrt={handleToggleCrt}
+        />
+        {crtEnabled && <div className="win95-crt-overlay" aria-hidden="true" />}
+      </>
     );
   }
 

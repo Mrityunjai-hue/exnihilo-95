@@ -9,7 +9,7 @@
  *  - Functions & Aggregates -> Deep Blue-Teal (#005a9c)
  */
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { EditorState, StateEffect, StateField } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightActiveLine, Decoration, DecorationSet } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
@@ -19,6 +19,7 @@ import { autocompletion } from '@codemirror/autocomplete';
 import { tags } from '@lezer/highlight';
 import { useTheme } from '../../hooks/useTheme';
 import { createSqlCompletionSource } from './sqlAutocomplete';
+import { extractStatementUnderCursor } from '../../utils/sqlStatementExtractor';
 
 export interface SqlErrorLocation {
   line: number;
@@ -208,6 +209,7 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
   const viewRef = useRef<EditorView | null>(null);
   const { activeTheme } = useTheme();
   const isDark = activeTheme === 'macos-glass' || activeTheme === 'win95-noir';
+  const [selectionPill, setSelectionPill] = useState<{ text: string; lines: number; top: number; left: number } | null>(null);
 
   // Keep latest handlers in refs for keymap and listeners
   const onRunRef = useRef(onRun);
@@ -253,8 +255,24 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
       return true;
     };
 
+    const runCurrentStatementCommand = () => {
+      if (viewRef.current) {
+        const state = viewRef.current.state;
+        const stmt = extractStatementUnderCursor(state.doc.toString(), state.selection.main.head);
+        if (stmt) {
+          onRunRef.current(stmt);
+          return true;
+        }
+      }
+      onRunRef.current();
+      return true;
+    };
+
     const customKeymap = keymap.of([
+      { key: 'Shift-Mod-Enter', run: runCurrentStatementCommand },
+      { key: 'Shift-Ctrl-Enter', run: runCurrentStatementCommand },
       { key: 'Ctrl-Enter', run: runCommand },
+      { key: 'Mod-Enter', run: runCommand },
       { key: 'F5', run: runCommand },
       ...defaultKeymap,
       ...historyKeymap,
@@ -269,6 +287,19 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
         const isSelected = !sel.empty;
         const txt = isSelected ? update.state.sliceDoc(sel.from, sel.to).trim() : '';
         onSelectionChangeRef.current?.(Boolean(txt), txt);
+
+        if (txt && containerRef.current) {
+          const coords = update.view.coordsAtPos(sel.from);
+          const rect = containerRef.current.getBoundingClientRect();
+          if (coords) {
+            const lineCount = txt.split(/\r?\n/).length;
+            const relTop = Math.max(4, coords.top - rect.top - 26);
+            const relLeft = Math.max(40, Math.min(rect.width - 170, coords.left - rect.left));
+            setSelectionPill({ text: txt, lines: lineCount, top: relTop, left: relLeft });
+          }
+        } else {
+          setSelectionPill(null);
+        }
 
         const pos = sel.head;
         const line = update.state.doc.lineAt(pos);
@@ -321,7 +352,13 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
         updateListener,
         EditorView.theme({
           '&': { height: '100%', backgroundColor: 'var(--w95-editor-bg, #ffffff)', color: 'var(--w95-editor-text, #000000)' },
-          '.cm-scroller': { overflow: 'auto', fontFamily: 'var(--w95-mono)', fontSize: '13px' },
+          '.cm-scroller': {
+            overflow: 'auto',
+            fontFamily: 'var(--w95-mono)',
+            fontSize: '13px',
+            fontVariantLigatures: 'none',
+            fontFeatureSettings: '"liga" 0, "calt" 0',
+          },
           '.cm-content': { caretColor: isDark ? '#00f0ff' : 'var(--w95-editor-text, #000000)' },
           '.cm-cursor': { borderLeftColor: isDark ? '#00f0ff' : 'var(--w95-editor-text, #000000)', borderLeftWidth: '2px' },
           '.cm-activeLine': { backgroundColor: isDark ? 'rgba(0, 240, 255, 0.08)' : 'rgba(0, 0, 128, 0.12)' },
@@ -395,15 +432,45 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
   }, [value]);
 
   return (
-    <div
-      ref={containerRef}
-      className="win95-inset"
-      style={{
-        width: '100%',
-        height: '100%',
-        overflow: 'hidden',
-        background: 'var(--w95-editor-bg, #ffffff)',
-      }}
-    />
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <div
+        ref={containerRef}
+        className="win95-inset"
+        style={{
+          width: '100%',
+          height: '100%',
+          overflow: 'hidden',
+          background: 'var(--w95-editor-bg, #ffffff)',
+        }}
+      />
+      {selectionPill && (
+        <button
+          type="button"
+          className="win95-button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            onRunRef.current(selectionPill.text);
+          }}
+          style={{
+            position: 'absolute',
+            top: `${selectionPill.top}px`,
+            left: `${selectionPill.left}px`,
+            zIndex: 40,
+            padding: '2px 8px',
+            fontSize: '10.5px',
+            fontWeight: 'bold',
+            color: isDark ? '#e9d5ff' : '#4c1d95',
+            backgroundColor: isDark ? '#3b0764' : '#f3e8ff',
+            border: '1px solid #9333ea',
+            borderRadius: '4px',
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
+            cursor: 'pointer',
+          }}
+          title="Execute only the highlighted SQL selection"
+        >
+          ▶ Run Selection · {selectionPill.lines} {selectionPill.lines === 1 ? 'line' : 'lines'}
+        </button>
+      )}
+    </div>
   );
 };

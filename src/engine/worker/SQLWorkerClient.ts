@@ -8,36 +8,14 @@ import type { ExecutionResult } from '../executor';
 import type { SQLChallenge } from '../../data/challenges/types';
 import type { EvaluationResult } from '../../utils/challengeEvaluator';
 import type { ColumnFormRow } from '../../utils/dbManagerUtils';
+import { buildCatalogSnapshotFromExecutor } from './catalogAdapter';
 import type { WorkerRequest, WorkerResponse, WorkerCatalogTableDTO, CatalogSnapshotDTO } from './protocol';
 
 type CatalogListener = (catalog: CatalogSnapshotDTO) => void;
 
-function extractFallbackCatalog(exec: any): CatalogSnapshotDTO {
+function extractFallbackCatalog(exec: any, touchedTables?: Set<string>): CatalogSnapshotDTO {
   try {
-    const cat = exec.getCatalog();
-    const dbNames = cat.getDatabaseNames ? cat.getDatabaseNames() : ['default'];
-    const entries = cat.getAll ? cat.getAll() : [];
-    const tables = entries.map((entry: any) => ({
-      tableName: entry.tableName,
-      dbName: entry.dbName || 'default',
-      rowCount: entry.rowCount,
-      isUserCreated: entry.isUserDefined,
-      columns: entry.schema?.columns?.map((col: any) => ({
-        name: col.name,
-        logicalType: col.logicalType,
-        sqliteType: col.sqliteType,
-        isPrimaryKey: Boolean(col.isPrimaryKey || col.name?.toLowerCase() === 'id'),
-        isForeignKey: Boolean(col.references),
-        referencesTable: col.references?.table,
-        referencesColumn: col.references?.column || 'id',
-      })) || [],
-      sampleRows: [],
-    }));
-    return {
-      databases: dbNames.length > 0 ? dbNames : ['default'],
-      tables,
-      version: Date.now(),
-    };
+    return buildCatalogSnapshotFromExecutor(exec, touchedTables);
   } catch {
     return { databases: ['default'], tables: [], version: Date.now() };
   }
@@ -200,7 +178,13 @@ export class SQLWorkerClient {
               timestamp: Date.now(),
             };
           }
-          resPayload = { result: res, catalog: extractFallbackCatalog(exec) };
+          const touched = new Set<string>();
+          if (res.ok) {
+            for (const t of res.inferredTables || []) touched.add(t.toLowerCase());
+            for (const t of res.reusedTables || []) touched.add(t.toLowerCase());
+          }
+          if (targetTable) touched.add(targetTable.toLowerCase());
+          resPayload = { result: res, catalog: extractFallbackCatalog(exec, touched) };
         } else if (type === 'UNDO_LAST_MUTATION') {
           if (!this.fallbackPreMutationSnapshot) {
             resPayload = { undone: false, message: 'No mutation checkpoint available to undo.' };
@@ -249,6 +233,8 @@ export class SQLWorkerClient {
           resPayload = { ok: true, catalog: extractFallbackCatalog(exec) };
         } else if (type === 'GET_CATALOG') {
           return extractFallbackCatalog(exec);
+        } else if (type === 'DRY_RUN_EXPLAIN') {
+          return exec.executeDryRunExplain(payload.sql);
         } else {
           throw new Error(`Unknown type: ${type}`);
         }
@@ -460,6 +446,19 @@ export class SQLWorkerClient {
       this.notifyCatalogListeners(res);
     }
     return this.cachedCatalogSnapshot.tables;
+  }
+
+  /**
+   * Read-only SQLite EXPLAIN QUERY PLAN validation with a strict 1.5s watchdog timeout.
+   * Never hangs the UI or mutates database state.
+   */
+  public async dryRunExplain(sql: string, timeoutMs: number = 1500): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const res = await this.sendRequest<{ ok: boolean; error?: string }>('DRY_RUN_EXPLAIN', { sql }, timeoutMs);
+      return res || { ok: false, error: 'Empty dry-run response' };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || String(err) };
+    }
   }
 
   public getCachedCatalog(): WorkerCatalogTableDTO[] {

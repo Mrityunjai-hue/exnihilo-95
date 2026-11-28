@@ -6,7 +6,8 @@ import { SQLExecutor } from '../executor';
 import { classifyError } from '../errors';
 import { evaluateChallengeSubmission } from '../../utils/challengeEvaluator';
 import { buildCreateTableSql } from '../../utils/dbManagerUtils';
-import type { WorkerRequest, WorkerResponse, CatalogSnapshotDTO, TableEntryDTO, MutationDiffDTO } from './protocol';
+import { buildCatalogSnapshotFromExecutor } from './catalogAdapter';
+import type { WorkerRequest, WorkerResponse, CatalogSnapshotDTO, MutationDiffDTO } from './protocol';
 
 let executor: SQLExecutor | null = null;
 let lastPreMutationSnapshot: Uint8Array | null = null;
@@ -19,46 +20,8 @@ function getExecutor(): SQLExecutor {
   return executor;
 }
 
-function extractCatalogSnapshot(exec: SQLExecutor): CatalogSnapshotDTO {
-  const cat = exec.getCatalog();
-  const dbNames = cat.getDatabaseNames();
-  const entries = cat.getAll();
-
-  const tables: TableEntryDTO[] = entries.map((entry) => {
-    const fks = exec.getTableForeignKeys(entry.tableName);
-    const fkMap = new Map<string, { table: string; column: string }>();
-    fks.forEach((f) => fkMap.set(f.from.toLowerCase(), { table: f.toTable, column: f.toCol }));
-
-    const sampleRows = exec.getTableSampleRows(entry.tableName, 5);
-
-    return {
-      tableName: entry.tableName,
-      dbName: entry.dbName || 'default',
-      rowCount: entry.rowCount,
-      isUserCreated: entry.isUserDefined,
-      columns: (entry.schema?.columns || []).map((col) => {
-        const colName = col?.name || String(col);
-        const colLower = colName.toLowerCase();
-        const fk = fkMap.get(colLower) || (col as any)?.references;
-        return {
-          name: colName,
-          logicalType: col?.logicalType || 'VARCHAR',
-          sqliteType: col?.sqliteType || 'TEXT',
-          isPrimaryKey: Boolean((col as any)?.isPrimaryKey || colLower === 'id' || colLower === `${entry.tableName.toLowerCase()}_id`),
-          isForeignKey: Boolean(fk),
-          referencesTable: fk?.table,
-          referencesColumn: fk?.column || 'id',
-        };
-      }),
-      sampleRows,
-    };
-  });
-
-  return {
-    databases: dbNames.length > 0 ? dbNames : ['default'],
-    tables,
-    version: Date.now(),
-  };
+function extractCatalogSnapshot(exec: SQLExecutor, touchedTables?: Set<string>): CatalogSnapshotDTO {
+  return buildCatalogSnapshotFromExecutor(exec, touchedTables);
 }
 
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
@@ -120,9 +83,16 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
           (result as any).mutationDiff = lastMutationDiff;
         }
 
+        const touchedTables = new Set<string>();
+        if (result.ok) {
+          for (const t of result.inferredTables || []) touchedTables.add(t.toLowerCase());
+          for (const t of result.reusedTables || []) touchedTables.add(t.toLowerCase());
+        }
+        if (mutationTargetTable) touchedTables.add(mutationTargetTable.toLowerCase());
+
         payload = {
           result,
-          catalog: extractCatalogSnapshot(exec),
+          catalog: extractCatalogSnapshot(exec, touchedTables),
         };
         break;
       }
@@ -193,6 +163,11 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
 
       case 'GET_CATALOG': {
         payload = extractCatalogSnapshot(exec);
+        break;
+      }
+
+      case 'DRY_RUN_EXPLAIN': {
+        payload = await exec.executeDryRunExplain(req.sql);
         break;
       }
 

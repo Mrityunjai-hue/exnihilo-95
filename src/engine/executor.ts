@@ -42,6 +42,8 @@ import { continualLearner } from './continual_learner';
 import { isAdminCommand, AdminSimulator } from './admin_simulator';
 import { isProceduralScript, ProceduralRunner } from './procedural_runner';
 import { hasDialectSugar, transpileDialectSugar } from './transpiler';
+import { extractPredicates } from './predicate_extractor';
+import { evolveInferredSchemasBeforeExecution } from './schema_evolver';
 
 // Module-level WASM binary loader singleton — avoids compiling WASM on each SQLExecutor instance
 let _sqlJsModulePromise: Promise<SqlJsStatic> | null = null;
@@ -862,6 +864,14 @@ export function transpileDialectForSqlite(sql: string): string {
     .replace(/(\b[a-zA-Z0-9_.]+\b)\s*(?:=|IS)\s+(?:TRUE|true)\b/g, "$1 IN (1, 'true', 'TRUE', 't', '1')")
     .replace(/(\b[a-zA-Z0-9_.]+\b)\s*(?:=|IS)\s+(?:FALSE|false)\b/g, "$1 IN (0, 'false', 'FALSE', 'f', '0')");
 
+  // 8. PostgreSQL ILIKE -> SQLite LIKE & simple ::type casts (outside quoted strings)
+  out = out
+    .replace(/('(?:[^'\\]|\\.|'')*'|"(?:[^"\\]|\\.|"")*")|\bILIKE\b/gi, (_m, quoted) => quoted || 'LIKE')
+    .replace(/('(?:[^'\\]|\\.|'')*'|"(?:[^"\\]|\\.|"")*")|(\b[a-zA-Z0-9_.]+)::(?:numeric|decimal|float|real|double(?:\s+precision)?|int|integer|bigint|smallint|text|varchar(?:\(\d+\))?|boolean)\b/gi, (m, quoted, ident) => {
+      if (quoted) return quoted;
+      return ident || m;
+    });
+
   return out.trim();
 }
 
@@ -1027,12 +1037,12 @@ export class SQLExecutor {
   }
 
   /**
-   * Return sample rows from a table for ERD preview
+   * Return sample rows from a table for ERD preview & Copilot grounding
    */
   getTableSampleRows(tableName: string, limit = 5): unknown[][] {
     if (!this.db) return [];
     try {
-      const res = this.db.exec(`SELECT * FROM "${tableName}" LIMIT ${limit};`);
+      const res = this.db.exec(`SELECT * FROM "${tableName.replace(/"/g, '""')}" LIMIT ${limit};`);
       if (res && res[0] && res[0].values) {
         return res[0].values;
       }
@@ -1040,6 +1050,44 @@ export class SQLExecutor {
       // ignore
     }
     return [];
+  }
+
+  /**
+   * Return the exact CREATE TABLE DDL stored in sqlite_master for a table.
+   */
+  getTableDdl(tableName: string): string {
+    if (!this.db) return '';
+    try {
+      const safeName = tableName.replace(/'/g, "''");
+      const res = this.db.exec(`SELECT sql FROM sqlite_master WHERE type='table' AND lower(name)=lower('${safeName}')`);
+      if (res && res[0] && res[0].values && res[0].values[0] && res[0].values[0][0]) {
+        return String(res[0].values[0][0]);
+      }
+    } catch {
+      // ignore
+    }
+    return '';
+  }
+
+  /**
+   * Non-destructive dry-run query validation via SQLite EXPLAIN QUERY PLAN.
+   * Always transpiles dialect-specific SQL syntax to SQLite before validation.
+   */
+  async executeDryRunExplain(sql: string): Promise<{ ok: boolean; error?: string }> {
+    await this.init();
+    if (!this.db) return { ok: false, error: 'Database not initialized' };
+    try {
+      const transpiled = transpileDialectForSqlite(sql).trim().replace(/;+\s*$/, '');
+      if (!transpiled) return { ok: false, error: 'Empty SQL statement' };
+      // Skip EXPLAIN for DDL statements since SQLite EXPLAIN QUERY PLAN only supports queries/DML
+      if (/^(CREATE|DROP|ALTER|PRAGMA)\b/i.test(transpiled)) {
+        return { ok: true };
+      }
+      this.db.exec(`EXPLAIN QUERY PLAN ${transpiled};`);
+      return { ok: true };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || String(err) };
+    }
   }
 
   /**
@@ -1402,13 +1450,14 @@ export class SQLExecutor {
 
 
     const inferredTables: string[] = [];
+    const extractedPredicates = extractPredicates(trimmedQuery, dialect);
 
     // ── 3. Infer & Materialize Missing Tables ─────────────────────────────────
     if (missingTables.length > 0) {
       try {
         const inferredSchemas = inferSchemaCached(trimmedQuery, dialect);
         const plan = buildTableGenerationPlan(trimmedQuery, dialect, missingTables);
-        const dataset = generateSyntheticDataset(inferredSchemas, plan, options);
+        const dataset = generateSyntheticDataset(inferredSchemas, plan, { ...options, predicates: extractedPredicates });
 
         for (const [tblName, data] of dataset) {
           // Create table in sql.js
@@ -1429,6 +1478,16 @@ export class SQLExecutor {
           executionTimeMs: performance.now() - startTime,
         };
       }
+    }
+
+    // ── 3.5 Non-Destructive Schema Evolution on Inferred Tables ───────────────
+    if (reusedTables.length > 0) {
+      evolveInferredSchemasBeforeExecution({
+        db: this.db,
+        catalog: this.catalog,
+        reusedTables,
+        predicates: extractedPredicates,
+      });
     }
 
     // ── 4. Execute Query in SQLite WASM ───────────────────────────────────────

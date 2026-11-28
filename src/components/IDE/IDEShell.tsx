@@ -36,6 +36,8 @@ import { FileTransferDialog, FileDialogMode } from '../Win95/FileTransferDialog'
 import { sqlWorkerClient } from '../../engine/worker/SQLWorkerClient';
 import { parseTabularFile, isSQLiteBinary, ParsedTableDataset } from '../../utils/tabularImporter';
 import { TableImportModal } from './TableImportModal';
+import { CommandPalette, type CommandPaletteAction } from './CommandPalette';
+import { useCatalog } from '../../hooks/useCatalog';
 
 import {
   useWorkspaceStorage,
@@ -200,6 +202,7 @@ export const IDEShell: React.FC<IDEShellProps> = ({
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
   const [isTranslateDialogOpen, setIsTranslateDialogOpen] = useState(false);
   const [isSnapshotsOpen, setIsSnapshotsOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [fileDialogOpen, setFileDialogOpen] = useState(false);
   const [fileDialogMode, setFileDialogMode] = useState<FileDialogMode>('open');
   const [importDataset, setImportDataset] = useState<ParsedTableDataset | null>(null);
@@ -318,17 +321,23 @@ export const IDEShell: React.FC<IDEShellProps> = ({
   // Editor cursor tracking & dynamic catalog autocomplete
   const [cursorPos, setCursorPos] = useState<{ line: number; col: number }>({ line: 1, col: 1 });
 
+  const { tables: liveWorkerTables, version: liveCatalogVersion } = useCatalog();
   const catalog = propCatalog || (executor ? executor.getCatalog() : new ReadOnlyCatalogAdapter({ databases: ['default'], tables: [], version: 0 }));
   const catalogSchemaMap = React.useMemo(() => {
     const map: Record<string, string[]> = {};
+    for (const t of liveWorkerTables || []) {
+      if (t?.tableName) {
+        map[t.tableName] = (t.columns || []).map((c) => c.name);
+      }
+    }
     const entries = catalog?.getAll ? catalog.getAll() : [];
     for (const entry of (entries || [])) {
-      if (entry && entry.tableName) {
+      if (entry && entry.tableName && !map[entry.tableName]) {
         map[entry.tableName] = (entry.schema?.columns || entry.columns || []).map((c: any) => c?.name || String(c));
       }
     }
     return map;
-  }, [catalog, refreshKey, initialResult]);
+  }, [liveWorkerTables, liveCatalogVersion, catalog, refreshKey, initialResult]);
 
   const filteredHistory = React.useMemo(() => {
     if (!historySearch.trim()) return queryHistory;
@@ -807,6 +816,10 @@ export const IDEShell: React.FC<IDEShellProps> = ({
         e.preventDefault();
         e.stopPropagation();
         setIsCopilotOpen(true);
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsCommandPaletteOpen((prev) => !prev);
       }
     };
 
@@ -1157,7 +1170,13 @@ export const IDEShell: React.FC<IDEShellProps> = ({
         rowsPerTable={rowsPerTable}
         onRowsPerTableChange={onRowsPerTableChange}
         onRun={handleExecute}
+        onRunSelection={() => {
+          if (hasSelection && selectedText) {
+            onRun(selectedText);
+          }
+        }}
         onCancelQuery={onCancelQuery}
+        onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
         onReset={handleReset}
         onFormatSql={handleFormatSql}
         onTranslateDialect={handleTranslateDialect}
@@ -1176,6 +1195,7 @@ export const IDEShell: React.FC<IDEShellProps> = ({
         onToggleCrt={onToggleCrt}
         isLoading={activeTab.isLoading}
         hasSelection={hasSelection}
+        selectedLineCount={hasSelection && selectedText ? selectedText.split(/\r?\n/).length : 0}
         historyCount={queryHistory.length}
       />
 
@@ -1773,6 +1793,29 @@ export const IDEShell: React.FC<IDEShellProps> = ({
             : ''
         }
         onInsertSql={(sql) => handleInsertTemplate(sql)}
+      />
+
+      {/* Power-User Command Palette (Cmd/Ctrl+K) */}
+      <CommandPalette
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        tables={liveWorkerTables}
+        onSelectTable={(tbl) => {
+          const q = `SELECT * FROM "${tbl}" LIMIT 20;`;
+          handleNewTab(`${tbl}.sql`, q);
+          onRun(q);
+        }}
+        actions={[
+          { id: 'run', icon: '▶', label: hasSelection ? 'Run Selected SQL' : 'Run All SQL', shortcut: 'F5', onRun: handleExecute },
+          { id: 'copilot', icon: '✨', label: 'Ask Gemini SQL Copilot', shortcut: 'Ctrl+I', onRun: () => setIsCopilotOpen(true) },
+          { id: 'format', icon: '⚡', label: 'Format & Beautify SQL', shortcut: 'Ctrl+Shift+F', onRun: handleFormatSql },
+          { id: 'erd', icon: '🌐', label: 'Open Entity Relationship Diagram (ERD)', onRun: handleOpenERD },
+          { id: 'snapshots', icon: '💾', label: 'Open Time-Travel Snapshots', onRun: () => setIsSnapshotsOpen(true) },
+          { id: 'translate', icon: '🌐', label: 'Translate SQL Dialect', shortcut: 'Ctrl+Shift+T', onRun: handleTranslateDialect },
+          { id: 'explain', icon: '🔍', label: 'View Query Explain Plan', shortcut: 'Ctrl+E', onRun: () => setIsExplainPlanOpen(true) },
+          { id: 'newtab', icon: '📄', label: 'Open New Query Tab', onRun: () => handleNewTab() },
+          { id: 'history', icon: '🕒', label: 'Execution History', onRun: () => setIsHistoryOpen(true) },
+        ] satisfies CommandPaletteAction[]}
       />
 
       {/* ── Visual Database Manager Modals ─────────────────────────────────── */}

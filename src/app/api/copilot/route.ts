@@ -1,26 +1,54 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  buildSystemPrompt,
   cleanCopilotResponse,
   buildSchemaSystemPrompt,
+  buildGroundedSystemPrompt,
+  buildRepairSystemPrompt,
   parseSchemaResponse,
 } from '../../../utils/copilotHelper';
 import { resolveOmniDomainSchema } from '../../../engine/omni_domain_classifier';
 import { parseSemanticQuery } from '../../../engine/semantic_query_parser';
 
 /**
- * route.ts — Grounded Gemini SQL Copilot API Route (v2.1)
- * Uses native Gemini systemInstruction REST payload, dialect few-shot calibration,
- * ExNihilo zero-config relational synthesis awareness, and on-demand table schema synthesis.
+ * route.ts — Grounded Gemini SQL Copilot API Route (v2.2)
+ * Security invariants:
+ * - SEC-1: API key passed exclusively via x-goog-api-key header (never in URL query string).
+ * - SEC-2: API key is never logged, persisted, or echoed back.
+ * Supports grounded DDL + 3-sample-row context, structured JSON output, and 1x auto-repair mode.
  */
+
+const SQL_COPILOT_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    intent: { type: 'STRING' },
+    sql: { type: 'STRING' },
+    explanation: { type: 'STRING' },
+    assumptions: { type: 'ARRAY', items: { type: 'STRING' } },
+    tips: { type: 'ARRAY', items: { type: 'STRING' } },
+  },
+  required: ['sql'],
+};
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { prompt, schema, dialect = 'SQLite', userApiKey, mode, tableName } = body;
+    // SECURITY: never log apiKey, userApiKey, or raw body
+    const {
+      prompt,
+      schema,
+      ddl,
+      sampleRows,
+      dialect = 'SQLite',
+      userApiKey,
+      mode,
+      tableName,
+      failedSql,
+      error: previousError,
+    } = body;
 
     const isSchemaMode = mode === 'schema' || Boolean(tableName);
-    const targetPrompt = prompt || tableName || '';
+    const isRepairMode = mode === 'repair' && Boolean(failedSql);
+    const targetPrompt = prompt || tableName || failedSql || '';
 
     if (!targetPrompt || typeof targetPrompt !== 'string') {
       return NextResponse.json({ ok: false, error: 'Prompt is required' }, { status: 400 });
@@ -30,7 +58,7 @@ export async function POST(req: NextRequest) {
 
     // 1. Conversational Greeting & Capability Interceptor
     const isGreeting = /^(hello|hi|hey|greetings|help|who are you|what can you do|good morning|good evening|good afternoon)\b/i.test(trimmed);
-    if (isGreeting && !isSchemaMode) {
+    if (isGreeting && !isSchemaMode && !isRepairMode) {
       return NextResponse.json({
         ok: true,
         text: `Hello! 👋 I'm your ExNihilo SQL Copilot. I can write ${dialect} queries for you or synthesize realistic relational tables.\n\nTry asking:\n• "Show top 10 customers by revenue"\n• "Find patients with high heart rate"\n• "@ai table for cyber security events"`,
@@ -39,16 +67,17 @@ export async function POST(req: NextRequest) {
     }
 
     // Helper for instant on-device synthesis fallback if Gemini is unconfigured or unavailable
-    const createFallbackResponse = () => {
+    const createFallbackResponse = (rateLimited: boolean = false) => {
       if (isSchemaMode) {
         const cleanTable = (tableName || targetPrompt).replace(/^create table\s*/i, '').trim().replace(/[^a-zA-Z0-9_]/g, '') || 'entity';
         const cols = resolveOmniDomainSchema(cleanTable);
         const colDefs = cols.map(c => `  "${c.name}" ${c.logicalType === 'INTEGER' ? 'INTEGER' : c.logicalType === 'NUMERIC' ? 'NUMERIC' : c.logicalType === 'TIMESTAMP' ? 'TIMESTAMP' : c.logicalType === 'BOOLEAN' ? 'BOOLEAN' : 'VARCHAR(255)'}${c.isPrimaryKey ? ' PRIMARY KEY' : ''}`).join(',\n');
-        const ddl = `CREATE TABLE IF NOT EXISTS "${cleanTable}" (\n${colDefs}\n);`;
+        const createdDdl = `CREATE TABLE IF NOT EXISTS "${cleanTable}" (\n${colDefs}\n);`;
         return NextResponse.json({
           ok: true,
           mode: 'schema',
           tableName: cleanTable,
+          rateLimited,
           schema: {
             tableName: cleanTable,
             columns: cols.map(c => ({
@@ -57,9 +86,9 @@ export async function POST(req: NextRequest) {
               description: `${c.name} column`,
               sampleValue: typeof c.fakerGenerator === 'function' ? c.fakerGenerator() : 1,
             })),
-            createSql: ddl,
+            createSql: createdDdl,
           },
-          sql: ddl,
+          sql: createdDdl,
         });
       }
 
@@ -67,11 +96,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         ok: true,
         sql: semantic.sql,
-        text: `Generated query for "${targetPrompt}":`,
+        rateLimited,
+        text: rateLimited
+          ? 'Used local fallback — shared Gemini API limit reached. Add your own free key for uninterrupted AI.'
+          : `Generated query for "${targetPrompt}":`,
       });
     };
 
-    const apiKey = userApiKey || process.env.GEMINI_API_KEY;
+    const apiKey = (typeof userApiKey === 'string' && userApiKey.trim()) || process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return NextResponse.json(
         {
@@ -85,10 +117,14 @@ export async function POST(req: NextRequest) {
 
     const systemPrompt = isSchemaMode
       ? buildSchemaSystemPrompt(tableName || targetPrompt.replace(/^create table\s*/i, '').trim(), dialect)
-      : buildSystemPrompt(dialect, schema);
+      : isRepairMode
+      ? buildRepairSystemPrompt(dialect, ddl, sampleRows)
+      : buildGroundedSystemPrompt(dialect, schema, ddl, sampleRows);
 
-    // Active Gemini models: prioritize gemini-2.5-flash as the verified active production model.
-    // Exclude deprecated 2.0-flash and 1.5-flash (404 on current v1beta endpoint).
+    const userContent = isRepairMode
+      ? `FAILED SQL:\n${failedSql}\n\nSQLITE DRY-RUN ERROR:\n${previousError || 'Syntax or schema error'}\n\nORIGINAL REQUEST:\n${prompt || 'Fix the query'}\n\nReturn corrected ${dialect} SQL JSON.`
+      : targetPrompt.trim();
+
     const envModel = process.env.GEMINI_MODEL;
     const cleanEnvModel = (envModel && !envModel.includes('2.0') && !envModel.includes('3.8') && !envModel.includes('1.5')) ? envModel : null;
 
@@ -96,8 +132,16 @@ export async function POST(req: NextRequest) {
       cleanEnvModel,
       'gemini-2.5-flash',
       'gemini-flash-latest',
-      'gemini-1.5-flash',
     ].filter(Boolean))) as string[];
+
+    // Drop deprecated temperature/topK/topP parameters for thinking models
+    const generationConfig: Record<string, any> = {
+      maxOutputTokens: 2048,
+      responseMimeType: 'application/json',
+    };
+    if (!isSchemaMode) {
+      generationConfig.responseSchema = SQL_COPILOT_SCHEMA;
+    }
 
     const requestBody = JSON.stringify({
       systemInstruction: {
@@ -106,33 +150,36 @@ export async function POST(req: NextRequest) {
       contents: [
         {
           role: 'user',
-          parts: [{ text: targetPrompt.trim() }],
+          parts: [{ text: userContent }],
         },
       ],
-      generationConfig: {
-        temperature: isSchemaMode ? 0.2 : 0.1,
-        topK: 40,
-        topP: 0.95,
-        maxOutputTokens: 2048,
-        responseMimeType: isSchemaMode ? 'application/json' : undefined,
-      },
+      generationConfig,
     });
 
     let response: Response | null = null;
+    let hitRateLimit = false;
 
     for (const model of candidateModels) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      // SEC-1: Never pass API key in URL query string
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
       try {
         const res = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
           body: requestBody,
-          signal: AbortSignal.timeout(4500), // Enforce 4.5s max per Google API call
+          signal: AbortSignal.timeout(4500),
         });
 
         if (res.ok) {
           response = res;
           break;
+        }
+
+        if (res.status === 429) {
+          hitRateLimit = true;
         }
 
         // If key is invalid (401/403), stop immediately — no model will succeed
@@ -145,8 +192,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!response || !response.ok) {
-      // If external Gemini API fails or times out, immediately fall back to on-device synthesis
-      return createFallbackResponse();
+      return createFallbackResponse(hitRateLimit);
     }
 
     const data = await response.json();
@@ -160,6 +206,20 @@ export async function POST(req: NextRequest) {
         tableName: parsedSchema?.tableName || targetPrompt,
         schema: parsedSchema,
         sql: parsedSchema?.createSql || `CREATE TABLE ${parsedSchema?.tableName || targetPrompt} (id INT PRIMARY KEY);`,
+      });
+    }
+
+    // Parse structured JSON response cleanly, with backward-compatible fallback to raw/fenced SQL
+    const structured = parseSchemaResponse(rawOutput);
+    if (structured && typeof structured.sql === 'string' && structured.sql.trim()) {
+      return NextResponse.json({
+        ok: true,
+        sql: cleanCopilotResponse(structured.sql),
+        intent: structured.intent,
+        explanation: structured.explanation,
+        assumptions: Array.isArray(structured.assumptions) ? structured.assumptions : undefined,
+        tips: Array.isArray(structured.tips) ? structured.tips : undefined,
+        text: structured.explanation,
       });
     }
 

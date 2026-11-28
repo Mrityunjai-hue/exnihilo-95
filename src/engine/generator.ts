@@ -20,6 +20,7 @@ import { ForeignKeyRelationship, TableGenerationPlan } from './relationships';
 import { resolveDomainSchema, inferFakerFromColumnName } from './domain_dictionary';
 import { inferColumnIntelligence } from './column_intelligence';
 import { correlateRow } from './row_correlator';
+import type { ColumnPredicateConstraint, PredicateExtractionResult } from './predicate_extractor';
 
 // ── Configuration Options ─────────────────────────────────────────────────────
 
@@ -30,6 +31,8 @@ export interface GeneratorOptions {
   tableCap?:     number;
   /** Global seed offset for session reproducibility (default: 42) */
   seedOffset?:   number;
+  /** Extracted WHERE / HAVING / JOIN predicate constraints */
+  predicates?:   PredicateExtractionResult;
 }
 
 export interface GeneratedTableData {
@@ -228,14 +231,9 @@ function generateScalarValue(
     return rawVal.replace(/^['"]+|['"]+$/g, '').trim();
   }
 
-  // Step 0.5: WHERE / HAVING Predicate Literal Seeding (guarantees rows matching WHERE col = 'literal' exist)
+  // Step 0.5: WHERE / HAVING Predicate Literal Seeding (preserve exact literal casing for case-sensitive SQLite filters)
   if (col.predicateLiterals && col.predicateLiterals.length > 0 && (rowIndex % 2 === 0 || rowIndex < 5)) {
-    const rawLit = col.predicateLiterals[rowIndex % col.predicateLiterals.length];
-    if (typeof rawLit === 'string') {
-      // Capitalize first letter if string
-      return rawLit.charAt(0).toUpperCase() + rawLit.slice(1);
-    }
-    return rawLit;
+    return col.predicateLiterals[rowIndex % col.predicateLiterals.length];
   }
 
   // Step 1: Check if table matches a domain schema in DOMAIN_CATALOG
@@ -312,6 +310,80 @@ export function generateInsertSql(
     });
     return `INSERT INTO ${safeTable} (${safeCols}) VALUES (${vals.join(', ')});`;
   });
+}
+
+function generateLikeConformingString(pattern: string, rowIndex: number): string {
+  const token = `item${rowIndex + 1}`;
+  if (pattern.startsWith('%') && pattern.endsWith('%')) {
+    return `Sample ${pattern.slice(1, -1)} ${token}`;
+  }
+  if (pattern.startsWith('%')) {
+    return `${token}${pattern.slice(1).replace(/%/g, '')}`;
+  }
+  if (pattern.endsWith('%')) {
+    return `${pattern.slice(0, -1).replace(/%/g, '')}${token}`;
+  }
+  return pattern.replace(/%/g, token).replace(/_/g, 'a');
+}
+
+function enforcePredicateConstraintsOnRow(
+  row: Record<string, any>,
+  tableName: string,
+  schema: TableSchema,
+  predicates: PredicateExtractionResult | undefined,
+  rowIndex: number,
+  rowsPerTable: number
+): void {
+  if (!predicates?.constraints) return;
+  const targetMatchCount = Math.ceil(rowsPerTable * 0.55);
+  if (rowIndex >= targetMatchCount && rowIndex % 2 !== 0) return;
+
+  const tblLower = tableName.toLowerCase();
+  for (const col of schema.columns) {
+    const colLower = col.name.toLowerCase();
+    if (colLower === 'id' || colLower.endsWith('_pk')) continue;
+
+    const c: ColumnPredicateConstraint | undefined =
+      predicates.constraints[`${tblLower}.${colLower}`] || predicates.constraints[colLower];
+    if (!c) continue;
+
+    if (c.inValues.length > 0) {
+      row[col.name] = c.inValues[rowIndex % c.inValues.length];
+      continue;
+    }
+    if (c.equals.length > 0) {
+      const v = c.equals[rowIndex % c.equals.length];
+      row[col.name] = typeof v === 'boolean' ? (v ? 1 : 0) : v;
+      continue;
+    }
+    if (c.likePatterns.length > 0) {
+      row[col.name] = generateLikeConformingString(c.likePatterns[rowIndex % c.likePatterns.length], rowIndex);
+      continue;
+    }
+    if (c.min || c.max) {
+      const minVal = c.min?.value;
+      const maxVal = c.max?.value;
+      // Numeric bounds
+      if (typeof minVal === 'number' || typeof maxVal === 'number') {
+        const lo = typeof minVal === 'number' ? minVal + (c.min?.inclusive ? 0 : 1) : (typeof maxVal === 'number' ? maxVal - 100 : 1);
+        const hi = typeof maxVal === 'number' ? maxVal - (c.max?.inclusive ? 0 : 1) : lo + 500;
+        const span = Math.max(1, hi - lo);
+        const val = lo + ((rowIndex * 37) % Math.max(1, Math.floor(span))) + (col.logicalType === 'NUMERIC' ? 0.5 : 0);
+        row[col.name] = col.logicalType === 'INTEGER' ? Math.round(Math.min(hi, Math.max(lo, val))) : Number(Math.min(hi, Math.max(lo, val)).toFixed(2));
+      } else if (typeof minVal === 'string' || typeof maxVal === 'string') {
+        // ISO Date bounds (e.g. order_date >= '2026-01-01')
+        const loMs = typeof minVal === 'string' ? Date.parse(minVal) : Date.now() - 180 * 86400000;
+        const hiMs = typeof maxVal === 'string' ? Date.parse(maxVal) : loMs + 90 * 86400000;
+        if (Number.isFinite(loMs) && Number.isFinite(hiMs)) {
+          const safeLo = c.min?.inclusive === false ? loMs + 86400000 : loMs;
+          const safeHi = Math.max(safeLo, c.max?.inclusive === false ? hiMs - 86400000 : hiMs);
+          const pickMs = safeLo + ((rowIndex * 86400000) % Math.max(86400000, safeHi - safeLo + 86400000));
+          const iso = new Date(Math.min(safeHi, Math.max(safeLo, pickMs))).toISOString();
+          row[col.name] = col.logicalType === 'TIMESTAMP' ? iso.replace('T', ' ').substring(0, 19) : iso.split('T')[0];
+        }
+      }
+    }
+  }
 }
 
 // ── Master Dataset Generator ──────────────────────────────────────────────────
@@ -407,6 +479,9 @@ export function generateSyntheticDataset(
 
       // 4. Apply Intra-Row Statistical & Logical Correlation (Layer 4)
       correlateRow(row, tableName);
+
+      // 5. Enforce WHERE / HAVING / JOIN predicate constraints (>= 55% matching guarantee)
+      enforcePredicateConstraintsOnRow(row, tableName, schema, options.predicates, rIdx, rowsPerTable);
 
       rows.push(row);
     }

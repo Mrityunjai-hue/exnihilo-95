@@ -19,6 +19,8 @@ import { sqlWorkerClient } from '../../engine/worker/SQLWorkerClient';
 import { useDraggable } from '../../hooks/useDraggable';
 import { WindowControls } from '../Win95/WindowControls';
 import { useTheme } from '../../hooks/useTheme';
+import { useCatalog } from '../../hooks/useCatalog';
+import { ReadOnlyCatalogAdapter } from '../../engine/worker/catalogAdapter';
 
 export interface ERDViewerProps {
   catalog: any;
@@ -49,9 +51,16 @@ export const ERDViewer: React.FC<ERDViewerProps> = ({
 }) => {
   const { activeTheme } = useTheme();
   const isMac = activeTheme === 'macos-glass';
+  const { snapshot: liveWorkerCatalog, version: liveCatalogVersion } = useCatalog();
+  const effectiveCatalog = useMemo(() => {
+    if (liveWorkerCatalog?.tables?.length > 0) {
+      return new ReadOnlyCatalogAdapter(liveWorkerCatalog);
+    }
+    return catalog;
+  }, [liveWorkerCatalog, liveCatalogVersion, catalog]);
 
   // Core ERD State
-  const [erdData, setErdData] = useState<ERDGraphData>(() => extractERDData(catalog));
+  const [erdData, setErdData] = useState<ERDGraphData>(() => extractERDData(effectiveCatalog));
   const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [zoom, setZoom] = useState(1.0);
@@ -117,7 +126,7 @@ export const ERDViewer: React.FC<ERDViewerProps> = ({
 
   // ── Refresh & Sync ERD Data from Catalog ──────────────────────────────────
   const refreshDiagram = useCallback(() => {
-    const data = extractERDData(catalog);
+    const data = extractERDData(effectiveCatalog);
     setErdData(data);
     setPositions((prev) => {
       const updated = { ...prev };
@@ -132,13 +141,13 @@ export const ERDViewer: React.FC<ERDViewerProps> = ({
       }
       return updated;
     });
-  }, [catalog, calculateAutoLayout]);
+  }, [effectiveCatalog, calculateAutoLayout]);
 
   useEffect(() => {
     if (isOpen) {
       refreshDiagram();
     }
-  }, [isOpen, refreshDiagram]);
+  }, [isOpen, liveCatalogVersion, refreshDiagram]);
 
   // If a table is selected, auto-fetch 5 sample records
   useEffect(() => {

@@ -7,6 +7,8 @@
  * or Faker into the main browser thread.
  */
 
+export type TableSource = 'inferred' | 'ai-synthesized' | 'imported' | 'user';
+
 export interface ColumnDTO {
   name: string;
   logicalType: string;
@@ -22,8 +24,11 @@ export interface TableEntryDTO {
   dbName: string;
   rowCount: number;
   isUserCreated: boolean;
+  source?: TableSource;
+  ddl?: string;
+  recentlyTouched?: boolean;
   columns: ColumnDTO[];
-  sampleRows?: unknown[][]; // First 5 rows for ERD live preview
+  sampleRows?: unknown[][]; // First 3 rows for preview & Copilot grounding
 }
 
 export interface CatalogSnapshotDTO {
@@ -37,6 +42,9 @@ export interface ReadOnlyCatalogEntry {
   dbName: string;
   rowCount: number;
   isUserDefined: boolean;
+  source?: TableSource;
+  ddl?: string;
+  recentlyTouched?: boolean;
   schema: {
     columns: ColumnDTO[];
   };
@@ -71,18 +79,25 @@ export class ReadOnlyCatalogAdapter {
     return this.getDatabases();
   }
 
-  getAll(): ReadOnlyCatalogEntry[] {
-    return (this.snapshot.tables || []).map((t) => ({
+  private toReadOnlyEntry(t: TableEntryDTO): ReadOnlyCatalogEntry {
+    return {
       tableName: t.tableName,
       dbName: t.dbName || 'default',
       rowCount: t.rowCount,
       isUserDefined: t.isUserCreated,
+      source: t.source,
+      ddl: t.ddl,
+      recentlyTouched: t.recentlyTouched,
       schema: {
         columns: t.columns || [],
       },
       columns: t.columns || [],
       sampleRows: t.sampleRows,
-    }));
+    };
+  }
+
+  getAll(): ReadOnlyCatalogEntry[] {
+    return (this.snapshot.tables || []).map((t) => this.toReadOnlyEntry(t));
   }
 
   getTable(name: string, dbName: string = 'default'): TableEntryDTO | undefined {
@@ -92,18 +107,7 @@ export class ReadOnlyCatalogAdapter {
 
   get(name: string, dbName: string = 'default'): ReadOnlyCatalogEntry | undefined {
     const t = this.getTable(name, dbName);
-    if (!t) return undefined;
-    return {
-      tableName: t.tableName,
-      dbName: t.dbName || 'default',
-      rowCount: t.rowCount,
-      isUserDefined: t.isUserCreated,
-      schema: {
-        columns: t.columns || [],
-      },
-      columns: t.columns || [],
-      sampleRows: t.sampleRows,
-    };
+    return t ? this.toReadOnlyEntry(t) : undefined;
   }
 
   has(name: string, dbName: string = 'default'): boolean {
@@ -115,14 +119,7 @@ export class ReadOnlyCatalogAdapter {
     const tables = new Map<string, ReadOnlyCatalogEntry>();
     for (const t of this.snapshot.tables || []) {
       if ((t.dbName || 'default').toLowerCase() === targetDb) {
-        tables.set(t.tableName.toLowerCase(), {
-          tableName: t.tableName,
-          dbName: t.dbName || 'default',
-          rowCount: t.rowCount,
-          isUserDefined: t.isUserCreated,
-          schema: { columns: t.columns || [] },
-          sampleRows: t.sampleRows,
-        });
+        tables.set(t.tableName.toLowerCase(), this.toReadOnlyEntry(t));
       }
     }
     return {
@@ -141,4 +138,73 @@ export class ReadOnlyCatalogAdapter {
     }
     return map;
   }
+}
+
+/**
+ * Resolves table provenance from catalog entry metadata without importing heavy engine modules.
+ */
+export function resolveTableSource(entry: { isUserDefined?: boolean; schema?: { columns?: Array<{ source?: string }> } }): TableSource {
+  const cols = entry.schema?.columns || [];
+  if (cols.some((c) => c?.source === 'csv_import')) return 'imported';
+  if (cols.some((c) => c?.source === 'ai_synthesized' || c?.source === 'ai-synthesized')) return 'ai-synthesized';
+  if (entry.isUserDefined) return 'user';
+  return 'inferred';
+}
+
+/**
+ * Extracts a JSON-serializable CatalogSnapshotDTO from any SQLExecutor-compatible instance.
+ */
+export function buildCatalogSnapshotFromExecutor(
+  exec: {
+    getCatalog: () => { getDatabaseNames?: () => string[]; getAll?: () => any[] };
+    getTableForeignKeys?: (tableName: string) => Array<{ from: string; toTable: string; toCol: string }>;
+    getTableSampleRows?: (tableName: string, limit?: number) => unknown[][];
+    getTableDdl?: (tableName: string) => string;
+  },
+  touchedTables?: Set<string>
+): CatalogSnapshotDTO {
+  const cat = exec.getCatalog();
+  const dbNames = cat.getDatabaseNames ? cat.getDatabaseNames() : ['default'];
+  const entries = cat.getAll ? cat.getAll() : [];
+
+  const tables: TableEntryDTO[] = entries.map((entry: any) => {
+    const fks = exec.getTableForeignKeys ? exec.getTableForeignKeys(entry.tableName) : [];
+    const fkMap = new Map<string, { table: string; column: string }>();
+    fks.forEach((f) => fkMap.set(f.from.toLowerCase(), { table: f.toTable, column: f.toCol }));
+
+    const sampleRows = exec.getTableSampleRows ? exec.getTableSampleRows(entry.tableName, 3) : [];
+    const ddl = exec.getTableDdl ? exec.getTableDdl(entry.tableName) : '';
+    const source = resolveTableSource(entry);
+
+    return {
+      tableName: entry.tableName,
+      dbName: entry.dbName || 'default',
+      rowCount: entry.rowCount,
+      isUserCreated: Boolean(entry.isUserDefined),
+      source,
+      ddl,
+      recentlyTouched: touchedTables ? touchedTables.has(String(entry.tableName).toLowerCase()) : false,
+      columns: (entry.schema?.columns || []).map((col: any) => {
+        const colName = col?.name || String(col);
+        const colLower = colName.toLowerCase();
+        const fk = fkMap.get(colLower) || col?.references;
+        return {
+          name: colName,
+          logicalType: col?.logicalType || 'VARCHAR',
+          sqliteType: col?.sqliteType || 'TEXT',
+          isPrimaryKey: Boolean(col?.isPrimaryKey || colLower === 'id' || colLower === `${String(entry.tableName).toLowerCase()}_id`),
+          isForeignKey: Boolean(fk),
+          referencesTable: fk?.table,
+          referencesColumn: fk?.column || 'id',
+        };
+      }),
+      sampleRows,
+    };
+  });
+
+  return {
+    databases: dbNames.length > 0 ? dbNames : ['default'],
+    tables,
+    version: Date.now(),
+  };
 }

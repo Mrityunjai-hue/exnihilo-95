@@ -119,3 +119,94 @@ export function parseSchemaResponse(rawText: string): any {
     return null;
   }
 }
+
+export interface GroundedCopilotContext {
+  schemaText: string;
+  ddl: string[];
+  sampleRows: Record<string, unknown[][]>;
+}
+
+export function buildGroundedContextFromCatalog(tables: Array<{
+  tableName: string;
+  ddl?: string;
+  columns?: Array<{ name: string; logicalType?: string; sqliteType?: string }>;
+  sampleRows?: unknown[][];
+}>): GroundedCopilotContext {
+  const ddl: string[] = [];
+  const sampleRows: Record<string, unknown[][]> = {};
+  const lines: string[] = [];
+
+  for (const t of tables || []) {
+    if (!t?.tableName) continue;
+    const cols = t.columns || [];
+    const tableDdl =
+      t.ddl && t.ddl.trim()
+        ? t.ddl.trim()
+        : `CREATE TABLE "${t.tableName}" (${cols.map((c) => `"${c.name}" ${c.sqliteType || c.logicalType || 'TEXT'}`).join(', ')});`;
+    ddl.push(tableDdl);
+    const rows = Array.isArray(t.sampleRows) ? t.sampleRows.slice(0, 3) : [];
+    if (rows.length > 0) sampleRows[t.tableName] = rows;
+
+    lines.push(`${tableDdl}`);
+    if (rows.length > 0) {
+      lines.push(`-- Sample rows (${t.tableName}): ${JSON.stringify(rows)}`);
+    }
+  }
+
+  return {
+    schemaText: lines.join('\n'),
+    ddl,
+    sampleRows,
+  };
+}
+
+export function buildGroundedSystemPrompt(
+  dialect: string,
+  schema?: string,
+  ddl?: string[],
+  sampleRows?: Record<string, unknown[][]>
+): string {
+  const parts: string[] = [];
+  if (Array.isArray(ddl) && ddl.length > 0) {
+    parts.push('LIVE CREATE TABLE DDL:\n' + ddl.join('\n\n'));
+  }
+  if (sampleRows && Object.keys(sampleRows).length > 0) {
+    parts.push('REAL SAMPLE ROWS (use exact casing & formats):\n' + JSON.stringify(sampleRows));
+  }
+  if (schema && parts.length === 0) {
+    parts.push(schema);
+  }
+  const combinedSchema = parts.join('\n\n');
+  const base = buildSystemPrompt(dialect, combinedSchema);
+  return `${base}
+
+GROUNDING RULES:
+- Use ONLY exact table and column names present in the provided CREATE TABLE DDL when referencing existing tables.
+- Respect exact string casing and format patterns shown in REAL SAMPLE ROWS.
+- When returning JSON, include valid executable SQL in "sql" with zero markdown fences.`;
+}
+
+export function buildRepairSystemPrompt(
+  dialect: string,
+  ddl?: string[],
+  sampleRows?: Record<string, unknown[][]>
+): string {
+  return `${buildGroundedSystemPrompt(dialect, undefined, ddl, sampleRows)}
+
+REPAIR MODE:
+You are repairing a SQL query that failed dry-run EXPLAIN QUERY PLAN validation against the live SQLite schema.
+Analyze the exact error message and fix column names, table names, joins, or syntax for ${dialect}.`;
+}
+
+export interface CopilotStructuredPayload {
+  intent?: string;
+  sql: string;
+  explanation?: string;
+  assumptions?: string[];
+  tips?: string[];
+  text?: string;
+  verified?: boolean;
+  repaired?: boolean;
+  verificationError?: string;
+  rateLimited?: boolean;
+}

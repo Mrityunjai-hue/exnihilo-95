@@ -15,7 +15,9 @@ interface ToolbarProps {
   rowsPerTable?:        number;
   onRowsPerTableChange?: (count: number) => void;
   onRun:                () => void;
+  onRunSelection?:      () => void;
   onCancelQuery?:       () => void;
+  onOpenCommandPalette?: () => void;
   onReset:              () => void;
   onFormatSql?:         () => void;
   onTranslateDialect?:  () => void;
@@ -35,6 +37,7 @@ interface ToolbarProps {
   onToggleCrt?:         () => void;
   isLoading:            boolean;
   hasSelection?:        boolean;
+  selectedLineCount?:   number;
   historyCount?:        number;
 }
 
@@ -44,7 +47,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   rowsPerTable = 20,
   onRowsPerTableChange,
   onRun,
+  onRunSelection,
   onCancelQuery,
+  onOpenCommandPalette,
   onReset,
   onFormatSql,
   onTranslateDialect,
@@ -64,6 +69,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onToggleCrt,
   isLoading,
   hasSelection = false,
+  selectedLineCount = 0,
   historyCount = 0,
 }) => {
   const { activeTheme } = useTheme();
@@ -180,27 +186,56 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             </span>
           </button>
         ) : (
-          <button
-            id="btn-run"
-            className="win95-button"
-            style={{
-              fontWeight: 'bold',
-              color: hasSelection
-                ? (isDark ? '#c084fc' : '#800080')
-                : (isDark ? '#4ade80' : '#006600'),
-              padding: isMac ? '3px 12px' : '2px 10px',
-              fontSize: '11px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              cursor: 'pointer',
-            }}
-            onClick={onRun}
-            title={hasSelection ? 'Execute Selected Query (F5 or Ctrl+Enter)' : 'Execute All Queries (F5 or Ctrl+Enter)'}
-          >
-            <span>▶</span>
-            <span>{hasSelection ? 'Run Selection (F5)' : 'Run (F5)'}</span>
-          </button>
+          <>
+            <button
+              id="btn-run"
+              className="win95-button"
+              style={{
+                fontWeight: 'bold',
+                color: hasSelection
+                  ? (isDark ? '#c084fc' : '#6b21a8')
+                  : (isDark ? '#4ade80' : '#006600'),
+                padding: isMac ? '3px 12px' : '2px 10px',
+                fontSize: '11px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                cursor: 'pointer',
+              }}
+              onClick={onRun}
+              title={hasSelection ? 'Execute Selected SQL (⌘↵)' : 'Execute All Queries (F5)'}
+            >
+              <span>▶</span>
+              <span>
+                {hasSelection
+                  ? `Run Selection (⌘↵${selectedLineCount > 0 ? ` · ${selectedLineCount} ln` : ''})`
+                  : 'Run (F5)'}
+              </span>
+            </button>
+
+            {/* Dedicated Always-Visible Run Selection Toolbar Button */}
+            <button
+              id="btn-run-selection"
+              className="win95-button"
+              onClick={onRunSelection || onRun}
+              disabled={!hasSelection}
+              title={hasSelection ? 'Run highlighted SQL selection only' : 'Highlight SQL to run only selected text'}
+              style={{
+                padding: '2px 8px',
+                fontSize: '11px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                opacity: hasSelection ? 1 : 0.5,
+                color: hasSelection ? (isDark ? '#e9d5ff' : '#6b21a8') : undefined,
+                fontWeight: hasSelection ? 'bold' : 'normal',
+                cursor: hasSelection ? 'pointer' : 'default',
+              }}
+            >
+              <span>⚡</span>
+              <span>Run Selection</span>
+            </button>
+          </>
         )}
 
         {/* Format SQL Button */}
@@ -359,6 +394,19 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
       {/* Secondary Clean Tools & More Menu Group */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+        {/* Command Palette Shortcut Button */}
+        {onOpenCommandPalette && (
+          <button
+            id="btn-command-palette"
+            className="win95-button"
+            onClick={onOpenCommandPalette}
+            title="Open Command Palette (Ctrl/Cmd + K)"
+            style={{ padding: '2px 7px', fontSize: '10.5px', fontWeight: 'bold' }}
+          >
+            ⌘K
+          </button>
+        )}
+
         {/* Templates Dropdown */}
         <div ref={templateMenuRef} style={{ position: 'relative' }}>
           <button

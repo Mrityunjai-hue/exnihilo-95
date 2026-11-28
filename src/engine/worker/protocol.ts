@@ -34,6 +34,7 @@ export type WorkerRequest =
   | { id: string; type: 'IMPORT_SQLITE_BINARY'; binary: Uint8Array }
   | { id: string; type: 'EXPORT_SNAPSHOT' }
   | { id: string; type: 'GET_CATALOG' }
+  | { id: string; type: 'DRY_RUN_EXPLAIN'; sql: string }
   | { id: string; type: 'EVALUATE_CHALLENGE'; challenge: SQLChallenge; userSql: string; dialect?: Dialect }
   | { id: string; type: 'RESET' };
 
