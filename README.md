@@ -17,9 +17,10 @@
 
 <p align="center">
   <a href="https://exnihilo-95.vercel.app"><img src="https://img.shields.io/badge/Live%20Demo-Vercel-008080?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest"><img src="https://img.shields.io/badge/Windows%20.EXE-Tauri%20v2-1d4ed8?style=for-the-badge&logo=windows&logoColor=white" alt="Windows Desktop App .exe" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Build-Passing-2ea44f?style=for-the-badge&logo=githubactions&logoColor=white" alt="Build Status" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Vitest-43%20Suites%20Passed-success?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest Suites" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Unit%20Tests-328%20Passed-brightgreen?style=for-the-badge" alt="Unit Tests" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Vitest-54%20Suites%20Passed-success?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest Suites" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Unit%20Tests-371%20Passed-brightgreen?style=for-the-badge" alt="Unit Tests" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/TypeScript-0%20Errors-3178c6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 0 Errors" /></a>
   <a href="https://sql.js.org/"><img src="https://img.shields.io/badge/WebAssembly-SQLite-8A2BE2?style=for-the-badge&logo=webassembly&logoColor=white" alt="WebAssembly" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Code%20License-MIT-blue?style=for-the-badge" alt="License: MIT" /></a>
@@ -49,6 +50,10 @@
   - [8. 🏆 SQL Challenge Arena (130 Real Interview Questions)](#8--sql-challenge-arena-130-real-interview-questions)
   - [9. 🎨 6 Nostalgic Desktop Themes & CRT Filter](#9--6-nostalgic-desktop-themes--crt-filter)
   - [10. 👤 Offline Security Keyring & User Profiles](#10--offline-security-keyring--user-profiles)
+  - [11. 🪟 Native Windows Desktop App (.exe) & 20px Glass Slab](#11--native-windows-desktop-app-exe--20px-glass-slab)
+  - [12. 🎯 Mock Interview Mode & Zero-Server Friends PvP Arena](#12--mock-interview-mode--zero-server-friends-pvp-arena)
+  - [13. 🤖 Strict BYOK AI Copilot & Context-Aware Schema Memory](#13--strict-byok-ai-copilot--context-aware-schema-memory)
+- [🪟 Complete Desktop App (.exe) Installation, Preview & Uninstaller Guide](#-complete-desktop-app-exe-installation-preview--uninstaller-guide)
 - [🧠 Engine Architecture & Systems Flowchart](#-engine-architecture--systems-flowchart)
 - [⛏️ Tech Stack, APIs & Core Specifications](#%EF%B8%8F-tech-stack-apis--core-specifications)
 - [🧑‍💻 Getting Started: Setup and Running Instructions](#-getting-started-setup-and-running-instructions)
@@ -76,46 +81,55 @@
 
 ## 💾 Software Distribution Depot: Downloads & Installation
 
-ExNihilo 95 is distributed across multiple channels: as an offline-capable Progressive Web Application (PWA), a 1-line terminal CLI (`npx`), a multi-stage Docker container on GitHub Packages, and a headless TypeScript synthesis engine.
+ExNihilo 95 is distributed across multiple channels: as a **Native Windows Desktop Application (`.exe` Setup with Uninstaller + Portable)** powered by Tauri v2 with a 20px Refractive Glass Slab shell, an offline-capable Progressive Web Application (PWA), a 1-line terminal CLI (`npx`), a multi-stage Docker container on GitHub Packages, a Python SDK on PyPI, and a headless TypeScript synthesis engine.
 
 <p align="center">
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest/download/ExNihilo-95-Setup-x64.exe"><img src="https://img.shields.io/badge/Windows%20Setup-.EXE%20Installer-1d4ed8?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows Setup EXE" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest/download/ExNihilo-95-Portable.exe"><img src="https://img.shields.io/badge/Windows%20Portable-.EXE%20No%20Install-0f766e?style=for-the-badge&logo=windows&logoColor=white" alt="Download Portable EXE" /></a>
   <a href="https://exnihilo-95.vercel.app/download"><img src="https://img.shields.io/badge/Desktop%20PWA-Install%20App-008080?style=for-the-badge&logo=windows&logoColor=white" alt="Install Desktop PWA" /></a>
   <a href="https://exnihilo-95.vercel.app/"><img src="https://img.shields.io/badge/Mobile%20PWA-Add%20to%20Home-141416?style=for-the-badge&logo=apple&logoColor=white" alt="Mobile Web App" /></a>
-  <a href="#option-3-instant-terminal-runner-npx-exnihilo-95"><img src="https://img.shields.io/badge/CLI-npx%20exnihilo--95-CB3837?style=for-the-badge&logo=npm&logoColor=white" alt="npx exnihilo-95" /></a>
+  <a href="#option-4-instant-terminal-runner-npx-exnihilo-95"><img src="https://img.shields.io/badge/CLI-npx%20exnihilo--95-CB3837?style=for-the-badge&logo=npm&logoColor=white" alt="npx exnihilo-95" /></a>
   <a href="https://pypi.org/project/exnihilo-95/"><img src="https://img.shields.io/badge/PyPI-v2.1.0-3775A9?style=for-the-badge&logo=pypi&logoColor=white" alt="PyPI Package" /></a>
-  <a href="#option-4-docker-container-github-packages-ghcrio"><img src="https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Container" /></a>
+  <a href="#option-5-docker-container-github-packages-ghcrio"><img src="https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Container" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95/raw/main/public/demo/exnihilo_starter_pack.sql"><img src="https://img.shields.io/badge/SQL%20Kit-Starter%20Pack%20.sql-000080?style=for-the-badge&logo=sqlite&logoColor=white" alt="Download Starter SQL" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases"><img src="https://img.shields.io/badge/Releases-v1.0.0--Win95-blue?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases"><img src="https://img.shields.io/badge/Releases-desktop--v2.1.0-blue?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" /></a>
 </p>
 
 ### 📦 Downloadable Assets & Direct Packages
 
 | Package / Resource | Format | Direct Download / Access Link | Description |
 | :--- | :---: | :--- | :--- |
-| **💽 ExNihilo 95 Offline PWA** | Web / PWA | [**Launch Interactive Installer**](https://exnihilo-95.vercel.app/download) | Install standalone app on Windows, macOS, or Linux. Full offline WebAssembly SQLite support. |
+| **🪟 Windows Desktop Setup** | `.exe` (NSIS) | [**Download `ExNihilo-95-Setup-x64.exe`**](https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest/download/ExNihilo-95-Setup-x64.exe) | 20px Refractive Glass Slab desktop app with Start Menu & Windows Settings **Uninstaller**, file associations (`.sql`, `.csv`, `.sqlite`), and `exnihilo://` deep links. |
+| **🎒 Windows Portable App** | `.exe` (Single) | [**Download `ExNihilo-95-Portable.exe`**](https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest/download/ExNihilo-95-Portable.exe) | Standalone zero-install executable for USB drives or restricted machines. |
+| **🔐 Checksums & Releases** | `.txt` | [**View Releases & `SHA256SUMS.txt`**](https://github.com/Mrityunjai-hue/exnihilo-95/releases) | Official GitHub Release bundles and SHA-256 verification hashes. |
+| **💽 ExNihilo 95 Offline PWA** | Web / PWA | [**Launch Interactive Installer**](https://exnihilo-95.vercel.app/download) | Install standalone web app on Windows, macOS, or Linux. Full offline WebAssembly SQLite support. |
 | **🐍 Python Client SDK** | PyPI / `pip` | [**pypi.org/project/exnihilo-95**](https://pypi.org/project/exnihilo-95/) | Official Python SDK (`pip install exnihilo-95`) with pandas DataFrame support. |
 | **💻 Terminal CLI Runner** | `npx` / npm | `npx exnihilo-95` | Instant terminal query synthesis and 1-line desktop IDE browser launcher. |
 | **🐳 Docker Container** | OCI Container | `ghcr.io/mrityunjai-hue/exnihilo-95` | Automated multi-stage production container published directly to GitHub Packages. |
 | **📄 SQL Starter Analytics Pack** | `.sql` (827 B) | [**Download `exnihilo_starter_pack.sql`**](https://github.com/Mrityunjai-hue/exnihilo-95/raw/main/public/demo/exnihilo_starter_pack.sql) | Instant multi-table joins, salary window functions, and cross-dialect T-SQL queries ready to run. |
 | **📊 Retro Hardware Inventory** | `.csv` (496 B) | [**Download `retro_hardware_inventory.csv`**](https://github.com/Mrityunjai-hue/exnihilo-95/raw/main/public/demo/retro_hardware_inventory.csv) | Vintage computing inventory dataset (486-DX2, SoundBlaster 16, Floppy Drives) for query practice. |
-| **🏷️ GitHub Release Archive** | `.zip` / `.tar.gz` | [**View GitHub Releases**](https://github.com/Mrityunjai-hue/exnihilo-95/releases) | Tagged releases, source code archives, and standalone distribution bundles. |
 
 ---
 
-### 🚀 6 Ways to Run, Install & Integrate ExNihilo 95
+### 🚀 7 Ways to Run, Install & Integrate ExNihilo 95
 
-#### Option 1: 1-Click Desktop PWA App (Zero Setup, No Node.js Required)
+#### Option 1: Native Windows Desktop App (`.exe` — Recommended on Windows)
+1. Download **`ExNihilo-95-Setup-x64.exe`** (full installer + uninstaller) or **`ExNihilo-95-Portable.exe`** from [GitHub Releases](https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest) or the [Download Depot](https://exnihilo-95.vercel.app/download).
+2. Double-click the `.exe` *(if Windows SmartScreen prompts on first launch, click **More info** $\to$ **Run anyway**)*.
+3. Launches in a frameless **20px Curved Refractive Glass Slab** window powered by Rust (Tauri v2) + WebView2 with zero backend servers required. See the full [Desktop App & Uninstaller Guide](#-complete-desktop-app-exe-installation-preview--uninstaller-guide) below for checksums, file associations, and removal steps.
+
+#### Option 2: 1-Click Desktop PWA App (Zero Setup, Windows/macOS/Linux)
 1. Open the [ExNihilo 95 Download Depot](https://exnihilo-95.vercel.app/download) in Google Chrome, Microsoft Edge, or Brave.
 2. Click the retro **"Install ExNihilo 95 Desktop App"** button (or click the install icon in your browser's address bar).
 3. Confirm the installation prompt.
 4. ExNihilo 95 will now launch as a dedicated desktop window with its own icon on your Windows Taskbar, macOS Dock, or Linux desktop, running completely offline!
 
-#### Option 2: Mobile Add to Home Screen (iOS & Android)
+#### Option 3: Mobile Add to Home Screen (iOS & Android)
 - **iPhone / iPad (Safari):** Open [exnihilo-95.vercel.app](https://exnihilo-95.vercel.app) $\to$ Tap the **Share** button $\to$ Select **"Add to Home Screen"**.
 - **Android (Chrome / Edge):** Open [exnihilo-95.vercel.app](https://exnihilo-95.vercel.app) $\to$ Tap the **Three Dots (⋮)** menu $\to$ Select **"Install App"** or **"Add to Home screen"**.
 - Launches directly into full-screen **Pocket SQL Chat** with keyboard virtualization and zero URL bar clutter.
 
-#### Option 3: Instant Terminal Runner (`npx exnihilo-95`)
+#### Option 4: Instant Terminal Runner (`npx exnihilo-95`)
 Execute queries or launch the IDE instantly from anywhere in your terminal without manual cloning:
 ```bash
 # 1. Open the desktop web workstation in your browser
@@ -128,14 +142,14 @@ npx exnihilo-95 "SELECT * FROM celestial_objects ORDER BY distance_light_years D
 npx exnihilo-95 --download
 ```
 
-#### Option 4: Docker Container (GitHub Packages / `ghcr.io`)
+#### Option 5: Docker Container (GitHub Packages / `ghcr.io`)
 Deploy ExNihilo 95 on any local server, homelab, or cloud VM with Docker:
 ```bash
 docker run -d -p 3000:3000 --name exnihilo-95 ghcr.io/mrityunjai-hue/exnihilo-95:latest
 ```
 Open [http://localhost:3000](http://localhost:3000) to access your self-hosted instance.
 
-#### Option 5: Headless Programmatic TypeScript Engine
+#### Option 6: Headless Programmatic TypeScript Engine
 Import our synthesis and transpilation engine directly inside your own automated test suites, backend services, or mock DB harnesses:
 ```bash
 npm install exnihilo-95
@@ -151,7 +165,7 @@ if (result.success) {
 }
 ```
 
-#### Option 6: Python Client SDK (`pip install exnihilo-95`)
+#### Option 7: Python Client SDK (`pip install exnihilo-95`)
 Execute queries *ex nihilo* from Python scripts, Jupyter Notebooks, or Pandas data processing pipelines:
 ```bash
 pip install exnihilo-95
@@ -344,8 +358,54 @@ Switch themes dynamically via Desktop Right-Click $\rightarrow$ **Properties**:
 
 ### 10. 👤 Offline Security Keyring & User Profiles
 - **Zero-Cloud Privacy:** Password hashing executed locally in-browser using **PBKDF2 with 600,000 rounds** via native Web Crypto APIs.
-- **Retro 8-Bit Avatars:** Personalize your workstation (`💻`, `🧙‍♂️`, `💾`, `🕹️`, `⚡`, `⚙️`, `🛡️`).
+- **Retro Avatars & Custom Artwork:** Personalize your workstation and PvP match profile with crisp vector icons (`ExIcons`) and custom avatars.
 - **Session Keychain:** Credentials and query histories stay encrypted on your device.
+
+---
+
+### 11. 🪟 Native Windows Desktop App (`.exe`) & 20px Glass Slab
+Built with **Tauri v2 (Rust)** wrapping the complete static WebAssembly SQLite frontend with **zero backend servers**:
+- **20px Curved Refractive Glass Slab Frame:** Frameless transparent native window featuring chromatic-dispersion light-refraction edges, cursor light sheen, Mac-style traffic-light controls, edge/corner resize handles, **Refractive / Lite** toggle, and optional Windows 11 Acrylic vibrancy (`DesktopShellFrame.tsx`).
+- **Complete Web Parity & Isolation:** Normal web browsers stay 100% pass-through (`?desktopPreview=1` lets anyone preview the 20px glass slab in a browser too).
+- **Direct OS Integration:** Double-click `.sql`, `.csv`, `.tsv`, `.json`, `.sqlite`, or `.db` files in Windows Explorer to open directly inside ExNihilo 95 (guarded with a 25 MB safety limit), plus `exnihilo://` deep-link handling for instant PvP room joins.
+
+---
+
+### 12. 🎯 Mock Interview Mode & Zero-Server Friends PvP Arena
+*(Designed for PC & Desktop workspaces to keep screens clean and uncluttered — intentionally hidden on phones)*:
+- **Timed SQL Mock Interview Mode:** Draws a balanced set of SQL interview questions across difficulty tiers and categories with a live countdown timer, final scorecard, category accuracy radar analytics, and local session persistence.
+- **Live Friends PvP Arena (No Server Required):** Race friends head-to-head on custom or random SQL challenges with custom player display names, selectable avatars, shared live top HUD (names, avatars, live score, prompt, required columns), and dual zero-server sync (peer-to-peer WebRTC + relay room codes + `exnihilo://` invites) verified by the shared WebAssembly SQLite referee harness.
+
+---
+
+### 13. 🤖 Strict BYOK AI Copilot & Context-Aware Schema Memory
+- **Real Live Key Validation (`/api/validate-key`):** Passing an arbitrary or invalid API key fails immediately with an explicit error—never silently bypassing validation onto the server key.
+- **Fair Rate Guarded Free Tier + Unlimited BYOK:** The built-in server tier is guarded at 5 requests/hour per client; supplying your own valid Gemini API key unlocks unlimited requests routed securely via `/api/copilot` (or direct client-side Gemini fetch inside the offline `.exe` via `copilotClientTransport.ts`).
+- **Full Workspace Schema Context:** Copilot automatically receives your active tables, column names, inferred types, and sample values so generated SQL matches the exact tables in your session.
+
+---
+
+## 🪟 Complete Desktop App (`.exe`) Installation, Preview & Uninstaller Guide
+
+### Installing on Windows
+1. Download **`ExNihilo-95-Setup-x64.exe`** (Setup Installer) or **`ExNihilo-95-Portable.exe`** from the [Latest GitHub Release](https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest) (or via `/download`).
+2. *(Optional Security Check)* Download `SHA256SUMS.txt` from the same release and verify the checksum in PowerShell:
+   ```powershell
+   Get-FileHash .\ExNihilo-95-Setup-x64.exe -Algorithm SHA256
+   ```
+3. Run the installer (`perUser` install under `%LOCALAPPDATA%\ExNihilo 95`, no admin prompt needed).
+   - **SmartScreen Note:** Because this is an unsigned open-source release, Windows Defender SmartScreen may prompt once on first launch—click **More info** $\to$ **Run anyway**.
+
+### Opening Files & Joining PvP Rooms from Windows
+- **File Associations:** Open or double-click `.sql`, `.csv`, `.tsv`, `.json`, `.sqlite`, and `.db` files directly with ExNihilo 95.
+- **Deep Links:** Launch links using `exnihilo://...` (handled cleanly by single-instance IPC forwarding).
+- **Web Preview Mode:** Test the 20px Glass Slab shell anytime in Chrome/Edge at **`https://exnihilo-95.vercel.app/?desktopPreview=1`**.
+
+### Uninstalling ExNihilo 95 Cleanly (Full NSIS Uninstaller)
+ExNihilo 95 Setup ships with a full Windows uninstaller configured via `src-tauri/nsis/hooks.nsh`:
+1. **Via Start Menu:** Open **Start** $\to$ **ExNihilo 95** $\to$ **Uninstall ExNihilo 95**.
+2. **Via Windows Settings:** Open **Settings** $\to$ **Apps** $\to$ **Installed apps** $\to$ **ExNihilo 95** $\to$ **Uninstall**.
+3. **Automatic Cleanup:** Pre-uninstall hooks close any running `exnihilo-95.exe` / `ExNihilo 95.exe` process safely so no files remain locked, remove Start Menu & uninstaller shortcuts, clean up the `HKCU\Software\Classes\exnihilo` protocol entry, and prompt whether to erase local WebView2 application data. *(Portable builds leave no installed registry entries and can be deleted directly.)*
 
 ---
 
@@ -400,12 +460,14 @@ flowchart TB
 
 ## ⛏️ Tech Stack, APIs & Core Specifications
 
-- **Frontend Architecture:** Next.js 16.3.2 (App Router & Turbopack), React 19, TypeScript 5.9.
-- **Core Database Engine:** WebAssembly SQLite (`sql.js 3.49.1`), Web Workers.
+- **Frontend Architecture:** Next.js 16.3.2 (App Router, Webpack & PWA via Serwist), React 19, TypeScript 5.9.
+- **Native Desktop Runtime:** Tauri v2 (Rust shell + `window-vibrancy` Acrylic blur + NSIS installer/uninstaller + `exnihilo://` deep links).
+- **Core Database Engine:** WebAssembly SQLite (`sql.js 3.49.1`), Web Workers, Engine 2.0 inference & Damerau typo correction.
 - **SQL Editor:** CodeMirror 6 with custom syntax highlighting, SQL Linter, and Autocomplete.
-- **Data Generation:** Faker.js + Omni-Domain Semantic Ontology (OSI 500+).
-- **Styling:** Tailwind CSS + Custom 3D Retro Bevel Matrix + CSS Backdrop Filters.
-- **Quality Assurance:** Vitest 4.1.11, Testing Library, TypeScript Strict Mode.
+- **Data Generation:** Faker.js + Omni-Domain Semantic Ontology (OSI 500+, verified across 100+ out-of-context domains).
+- **Multiplayer & AI:** Zero-server WebRTC + relay signaling for Friends PvP; strict live BYOK + rate-guarded Gemini Copilot with active schema memory.
+- **Styling:** Tailwind CSS + Custom 3D Retro Bevel Matrix + 20px Refractive Glass Slab CSS Containment & `ExIcons` custom SVG artifacts.
+- **Quality Assurance:** Vitest (54 suites, 371 unit/stress tests), Playwright E2E, ESLint, TypeScript Strict Mode.
 
 ---
 
@@ -434,11 +496,25 @@ GEMINI_API_KEY=your_gemini_api_key_here
 ```
 *(Note: If omitted, ExNihilo runs seamlessly using its offline semantic parser engine).*
 
-### 4. Start Development Server
+### 4. Start Development Server (Web IDE)
 ```bash
 npm run dev
 ```
-Open **[http://localhost:3000](http://localhost:3000)** in your browser to experience ExNihilo 95.
+Open **[http://localhost:3000](http://localhost:3000)** in your browser to experience ExNihilo 95 *(append `?desktopPreview=1` to preview the 20px Glass Slab shell in Chrome/Edge)*.
+
+### 5. Develop or Package the Native Windows Desktop App (Optional)
+Requires the Rust toolchain (`rustup` / `cargo`) and Windows WebView2 runtime:
+```bash
+# Stage icons + static offline bundle into src-tauri/frontend-dist/
+npm run desktop:prepare
+
+# Launch Tauri v2 Desktop App in dev mode
+npm run desktop:dev
+
+# Compile ExNihilo-95-Setup-x64.exe (with NSIS uninstaller) & Portable binary
+npm run desktop:build
+```
+*(In CI, pushing any `desktop-v*` or `v*` tag automatically runs `.github/workflows/release-desktop.yml` on `windows-latest` and publishes the signed-checksum Release assets.)*
 
 ---
 
@@ -447,29 +523,38 @@ Open **[http://localhost:3000](http://localhost:3000)** in your browser to exper
 ExNihilo 95 enforces continuous automated test suites to guarantee database engine fidelity and UI integrity:
 
 ```bash
-# Run complete Vitest suite (328 tests across 43 suites)
+# Run complete Vitest suite (371 tests across 54 suites)
 npm test
 
 # Run TypeScript compilation verification (0 errors)
 npm run typecheck
 
-# Build production bundle
+# Run ESLint check (0 errors)
+npm run lint
+
+# Build production Next.js bundle
 npm run build
+
+# Run Playwright End-to-End tests
+npm run test:e2e
 ```
 
 | Suite Category | File Location | Tests | Status |
 | :--- | :--- | :---: | :---: |
+| **Brutal Chaos Stress & 1M-Call Security Check** | `src/tests/engine/brutal_chaos_stress.test.ts` | 6 | **100% Passed** |
+| **100 Out-of-Context Tables Engine 2.0 Audit** | `src/tests/engine/out_of_context_100_tables.test.ts` | 2 | **100% Passed** |
+| **Desktop Tauri Runtime & Deep-Link Bridge** | `src/tests/utils/desktop_runtime.test.ts` | 3 | **100% Passed** |
+| **SQL Mock Interview Engine** | `src/tests/engine/interview_engine.test.ts` | 7 | **100% Passed** |
+| **Zero-Server Friends PvP Arena Engine** | `src/tests/engine/pvp_arena.test.ts` | 4 | **100% Passed** |
+| **Universal Synthesis Accuracy Suite** | `src/tests/engine/universal_synthesis_accuracy.test.ts` | 27 | **100% Passed** |
+| **SQL Formatter & Multi-Dialect Translator** | `src/tests/engine/sql_formatter_and_translator.test.ts` | 32 | **100% Passed** |
 | **Multi-Dialect Transpiler & Dynamic Tables** | `src/tests/engine/executor_dialects.test.ts` | 7 | **100% Passed** |
-| **Grid Virtualization & Interactive Sorting** | `src/tests/components/grid.test.ts` | 9 | **100% Passed** |
-| **Themes Engine & 6 Retro Styles** | `src/tests/components/themes.test.ts` | 4 | **100% Passed** |
+| **Database Session State Manager** | `src/tests/engine/db_manager.test.ts` | 22 | **100% Passed** |
+| **Window Functions & Partitioning** | `src/tests/engine/window.test.ts` | 9 | **100% Passed** |
 | **Detective Forensic Evaluator** | `src/tests/engine/detective_evaluator.test.ts` | 6 | **100% Passed** |
 | **Challenge Arena WASM Evaluator** | `src/tests/engine/challenge_evaluator.test.ts` | 5 | **100% Passed** |
-| **Relational Joins (INNER, LEFT, RIGHT)** | `src/tests/engine/joins.test.ts` | 4 | **100% Passed** |
-| **Window Functions & Partitioning** | `src/tests/engine/window.test.ts` | 9 | **100% Passed** |
-| **Database Session State Manager** | `src/tests/engine/db_manager.test.ts` | 22 | **100% Passed** |
-| **Omni-Domain Synthesis (OSI 500+)** | `src/tests/engine/omni_domain_500_synthesis.test.ts` | 6 | **100% Passed** |
-| **Remaining Core Engines & Components** | `src/tests/...` (34 additional files) | 256 | **100% Passed** |
-| **TOTAL VERIFIED TEST SUITE** | **43 Test Suites** | **328** | **🟢 100% PASSED** |
+| **Remaining Core Engines, UI & Utilities** | `src/tests/...` (42 additional files) | 241 | **100% Passed** |
+| **TOTAL VERIFIED TEST SUITE** | **54 Test Suites** | **371** | **🟢 100% PASSED** |
 
 ---
 
