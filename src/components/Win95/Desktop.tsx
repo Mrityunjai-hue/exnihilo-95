@@ -81,7 +81,10 @@ import {
   ChallengeIcon,
   DetectiveIcon,
   CopilotIcon,
+  MockInterviewIcon,
+  PvpDuelIcon,
 } from './Win95Icons';
+import { TimerClockIcon, SwordsDuelIcon, TrophyCupIcon } from '../Brand/ExIcons';
 
 import { useTheme } from '../../hooks/useTheme';
 import { MacMenuBar } from '../Mac/MacMenuBar';
@@ -141,6 +144,14 @@ export const Desktop: React.FC = () => {
   const [pvpInviteParam, setPvpInviteParam] = useState<string | null>(null);
   const [ghostInviteParam, setGhostInviteParam] = useState<string | null>(null);
   const [dismissedMobilePvpNotice, setDismissedMobilePvpNotice] = useState(false);
+  const [challengeTabTarget, setChallengeTabTarget] = useState<'practice' | 'interview' | 'pvp' | 'stats' | undefined>(undefined);
+  const [challengeTabSignal, setChallengeTabSignal] = useState(0);
+
+  const openArenaTab = (tab: 'practice' | 'interview' | 'pvp' | 'stats') => {
+    setChallengeTabTarget(tab);
+    setChallengeTabSignal((prev) => prev + 1);
+    focusWindow('challenges');
+  };
   const [openWindows, setOpenWindows] = useState<Record<string, boolean>>(() => {
     const defaults = {
       ide: true,
@@ -412,6 +423,15 @@ export const Desktop: React.FC = () => {
 
   // Window Management
   const focusWindow = (id: string) => {
+    if (id === 'challenges-interview') {
+      setChallengeTabTarget('interview');
+      setChallengeTabSignal((prev) => prev + 1);
+      id = 'challenges';
+    } else if (id === 'challenges-pvp') {
+      setChallengeTabTarget('pvp');
+      setChallengeTabSignal((prev) => prev + 1);
+      id = 'challenges';
+    }
     setOpenWindows((prev) => ({ ...prev, [id]: true }));
     setMinimizedWindows((prev) => ({ ...prev, [id]: false }));
     setWindowOrder((prev) => [...prev.filter((w) => w !== id), id]);
@@ -774,10 +794,26 @@ export const Desktop: React.FC = () => {
             <button
               type="button"
               className="mac-pill-btn"
-              onClick={() => focusWindow('challenges')}
+              onClick={() => openArenaTab('practice')}
             >
-              <span>🏆</span>
+              <TrophyCupIcon size={13} />
               <span>Challenge Arena</span>
+            </button>
+            <button
+              type="button"
+              className="mac-pill-btn"
+              onClick={() => openArenaTab('interview')}
+            >
+              <TimerClockIcon size={13} />
+              <span>Mock Interview</span>
+            </button>
+            <button
+              type="button"
+              className="mac-pill-btn"
+              onClick={() => openArenaTab('pvp')}
+            >
+              <SwordsDuelIcon size={13} />
+              <span>PvP Friends</span>
             </button>
             <button
               type="button"
@@ -903,10 +939,27 @@ export const Desktop: React.FC = () => {
               </button>
               <button
                 className="win95-button"
-                style={{ fontSize: '11px', padding: '2px 8px' }}
-                onClick={() => focusWindow('challenges')}
+                style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                onClick={() => openArenaTab('practice')}
               >
-                🏆 Challenge Arena
+                <TrophyCupIcon size={12} />
+                <span>Challenge Arena</span>
+              </button>
+              <button
+                className="win95-button"
+                style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                onClick={() => openArenaTab('interview')}
+              >
+                <TimerClockIcon size={12} />
+                <span>Mock Interview</span>
+              </button>
+              <button
+                className="win95-button"
+                style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                onClick={() => openArenaTab('pvp')}
+              >
+                <SwordsDuelIcon size={12} />
+                <span>PvP Friends</span>
               </button>
               <button
                 className="win95-button"
@@ -992,12 +1045,34 @@ export const Desktop: React.FC = () => {
 
           <div
             className="win95-desktop-icon"
-            onDoubleClick={() => focusWindow('challenges')}
-            onClick={() => focusWindow('challenges')}
+            onDoubleClick={() => openArenaTab('practice')}
+            onClick={() => openArenaTab('practice')}
             title="SQL Challenge Arena (130+ LeetCode Puzzles)"
           >
             <ChallengeIcon size={36} />
             <span>SQL Challenges</span>
+          </div>
+
+          <div
+            className="win95-desktop-icon"
+            data-testid="desktop-icon-interview"
+            onDoubleClick={() => openArenaTab('interview')}
+            onClick={() => openArenaTab('interview')}
+            title="Timed SQL Mock Interview Mode"
+          >
+            <MockInterviewIcon size={36} />
+            <span>Mock Interview</span>
+          </div>
+
+          <div
+            className="win95-desktop-icon"
+            data-testid="desktop-icon-pvp"
+            onDoubleClick={() => openArenaTab('pvp')}
+            onClick={() => openArenaTab('pvp')}
+            title="PvP Duel With Friends (Custom Avatars & Live Race)"
+          >
+            <PvpDuelIcon size={36} />
+            <span>PvP Friends</span>
           </div>
 
           <div
@@ -1395,7 +1470,8 @@ export const Desktop: React.FC = () => {
           onClose={() => closeWindow('challenges')}
           onMinimize={() => toggleMinimize('challenges')}
           onFocus={() => focusWindow('challenges')}
-          initialTab={pvpInviteParam || ghostInviteParam ? 'pvp' : undefined}
+          initialTab={pvpInviteParam || ghostInviteParam ? 'pvp' : challengeTabTarget}
+          initialTabSignal={challengeTabSignal}
           initialPvpParam={pvpInviteParam}
           initialGhostParam={ghostInviteParam}
           onTryInStudio={(sql, ddl, seed) => {

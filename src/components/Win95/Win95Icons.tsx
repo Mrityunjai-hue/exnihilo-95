@@ -240,3 +240,26 @@ export const CopilotIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
     <rect x="5" y="13.5" width="6" height="1.5" fill="#475569" stroke="#000000" strokeWidth="0.5" />
   </svg>
 );
+
+// 16. Mock Interview Stopwatch Icon (Windows 95 Cobalt & Silver Chronometer)
+export const MockInterviewIcon: React.FC<{ size?: number }> = ({ size = 36 }) => (
+  <svg width={size} height={size} viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="14" y="3" width="8" height="3" fill="#c0c0c0" stroke="#000000" strokeWidth="1" />
+    <rect x="16.5" y="6" width="3" height="2" fill="#808080" />
+    <circle cx="18" cy="20" r="12" fill="#000080" stroke="#000000" strokeWidth="1.5" />
+    <circle cx="18" cy="20" r="9.5" fill="#e2e8f0" stroke="#ffffff" strokeWidth="1" />
+    <line x1="18" y1="20" x2="18" y2="13" stroke="#0f172a" strokeWidth="2" strokeLinecap="round" />
+    <line x1="18" y1="20" x2="23" y2="23" stroke="#dc2626" strokeWidth="1.8" strokeLinecap="round" />
+    <circle cx="18" cy="20" r="1.8" fill="#000080" />
+  </svg>
+);
+
+// 17. PvP Friends Crossed Swords Shield Icon (Windows 95 Crimson/Gold vs Cobalt)
+export const PvpDuelIcon: React.FC<{ size?: number }> = ({ size = 36 }) => (
+  <svg width={size} height={size} viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M18 4L30 9V18C30 25 24.5 29.8 18 32C11.5 29.8 6 25 6 18V9L18 4Z" fill="#1e293b" stroke="#000000" strokeWidth="1.5" />
+    <path d="M18 6L27.5 10V18C27.5 23.5 23 27.6 18 29.5V6Z" fill="#7c3aed" fillOpacity="0.45" />
+    <path d="M10 26L25 11M25 11H20.5M25 11V15.5" stroke="#fde047" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M26 26L11 11M11 11H15.5M11 11V15.5" stroke="#38bdf8" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);

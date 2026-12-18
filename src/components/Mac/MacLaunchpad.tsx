@@ -84,6 +84,22 @@ export const MacLaunchpad: React.FC<MacLaunchpadProps> = ({
       action: () => { onOpenApp('challenges'); onClose(); },
     },
     {
+      id: 'challenges-interview',
+      name: 'Mock Interview',
+      category: 'Career Prep',
+      icon: '⏱️',
+      bg: 'linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 100%)',
+      action: () => { onOpenApp('challenges-interview'); onClose(); },
+    },
+    {
+      id: 'challenges-pvp',
+      name: 'PvP Friends',
+      category: 'Multiplayer Duel',
+      icon: '⚔️',
+      bg: 'linear-gradient(135deg, #7c3aed 0%, #4c1d95 100%)',
+      action: () => { onOpenApp('challenges-pvp'); onClose(); },
+    },
+    {
       id: 'detective',
       name: 'SQL Noir (Case Files)',
       category: 'Investigation & Puzzles',

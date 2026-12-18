@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { StoredUser } from '../../hooks/useAuth';
+import { TimerClockIcon, SwordsDuelIcon } from '../Brand/ExIcons';
 import { useTheme } from '../../hooks/useTheme';
 import { ExNihiloLogo } from '../Brand/ExNihiloLogo';
 
@@ -453,6 +454,28 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               <div>
                 <strong>SQL Challenge Arena</strong>
                 <div style={{ fontSize: '10px', color: '#555' }}>130+ LeetCode SQL Puzzles</div>
+              </div>
+            </div>
+
+            <div
+              className="win95-start-item"
+              onClick={() => { onOpenWindow('challenges-interview'); setStartMenuOpen(false); }}
+            >
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><TimerClockIcon size={15} color="#000080" /></span>
+              <div>
+                <strong>Mock Interview Mode</strong>
+                <div style={{ fontSize: '10px', color: '#555' }}>Timed Screening & Hiring Debrief</div>
+              </div>
+            </div>
+
+            <div
+              className="win95-start-item"
+              onClick={() => { onOpenWindow('challenges-pvp'); setStartMenuOpen(false); }}
+            >
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><SwordsDuelIcon size={15} color="#7c3aed" /></span>
+              <div>
+                <strong>PvP With Friends</strong>
+                <div style={{ fontSize: '10px', color: '#555' }}>Live Custom SQL Duels & Avatars</div>
               </div>
             </div>
 

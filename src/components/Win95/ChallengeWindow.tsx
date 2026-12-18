@@ -37,6 +37,7 @@ interface ChallengeWindowProps {
   onFocus:       () => void;
   onTryInStudio?: (sql: string, ddl: string, seed: string) => void;
   initialTab?:   ArenaModeTab;
+  initialTabSignal?: number;
   initialPvpParam?: string | null;
   initialGhostParam?: string | null;
 }
@@ -54,6 +55,7 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
   onFocus,
   onTryInStudio,
   initialTab,
+  initialTabSignal,
   initialPvpParam,
   initialGhostParam,
 }) => {
@@ -70,7 +72,7 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
 
   useEffect(() => {
     if (initialTab) setArenaMode(initialTab);
-  }, [initialTab]);
+  }, [initialTab, initialTabSignal]);
   useEffect(() => {
     if (initialPvpParam || initialGhostParam) setArenaMode('pvp');
   }, [initialPvpParam, initialGhostParam]);
