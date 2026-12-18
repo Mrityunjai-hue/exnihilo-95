@@ -1,7 +1,7 @@
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
-use tauri::{AppHandle, Manager, ResizeDirection, WebviewWindow};
+use tauri::{window::ResizeDirection, AppHandle, Manager, WebviewWindow, Window};
 use tauri_plugin_opener::OpenerExt;
 
 const MAX_DESKTOP_FILE_BYTES: u64 = 25 * 1024 * 1024;
@@ -44,7 +44,7 @@ fn desktop_start_drag(window: WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn desktop_start_resize(window: WebviewWindow, direction: String) -> Result<(), String> {
+fn desktop_start_resize(window: Window, direction: String) -> Result<(), String> {
     let dir = match direction.as_str() {
         "North" => ResizeDirection::North,
         "South" => ResizeDirection::South,
