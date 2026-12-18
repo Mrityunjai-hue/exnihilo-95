@@ -7,6 +7,7 @@
 import { SQLChallenge } from '../data/challenges/types';
 import initSqlJs, { Database as SqlJsDatabase } from 'sql.js';
 import { registerCustomSqliteFunctions } from '../engine/sqliteFunctions';
+import { transpileDialectForSqlite } from '../engine/executor';
 import type { Dialect } from '../engine/parser';
 
 export interface EvaluationResult {
@@ -35,12 +36,20 @@ let sqlJsInstance: any = null;
 
 async function getSqlJs() {
   if (!sqlJsInstance) {
-    const isBrowser = typeof window !== 'undefined';
+    const isNode = typeof process !== 'undefined' && Boolean(process.versions?.node);
+    const isBrowser = typeof window !== 'undefined' && !isNode;
     sqlJsInstance = await initSqlJs(
       isBrowser ? { locateFile: () => '/sql-wasm.wasm' } : undefined
     );
   }
   return sqlJsInstance;
+}
+
+/**
+ * Preloads WASM binary during PvP 3-2-1 countdown so first query runs instantaneously.
+ */
+export async function warmupChallengeSqlJs(): Promise<void> {
+  await getSqlJs();
 }
 
 /**
@@ -82,7 +91,7 @@ function rowsMatch(rowA: any[], rowB: any[]): boolean {
 export async function evaluateChallengeSubmission(
   challenge: SQLChallenge,
   userSql: string,
-  _dialect?: Dialect
+  dialect?: Dialect
 ): Promise<EvaluationResult> {
   const startTime = performance.now();
   let db: SqlJsDatabase | null = null;
@@ -101,8 +110,24 @@ export async function evaluateChallengeSubmission(
     db.run(challenge.inputSchemaSql);
     db.run(challenge.seedDataSql);
 
-    // 2. Execute User SQL Query
-    const results = db.exec(userSql);
+    // 2. Transpile dialect sugar (e.g., TOP n, ILIKE, ::type) cleanly before executing in SQLite
+    const execSql =
+      dialect && dialect !== 'SQLite' ? transpileDialectForSqlite(userSql) : userSql;
+    const isDmlMutation = /^\s*(UPDATE|DELETE|INSERT)\b/i.test(userSql);
+
+    let results = db.exec(execSql);
+
+    // Support DML challenges (e.g. #196 Delete Duplicate Emails, #627 Swap Salary) where students write DELETE/UPDATE
+    if ((!results || results.length === 0) && isDmlMutation && challenge.inputTables?.length > 0) {
+      const targetTable = challenge.inputTables[0].tableName;
+      const expectedCols = challenge.expectedOutput?.columns || [];
+      const colProjection =
+        expectedCols.length > 0
+          ? expectedCols.map((c) => `"${c.replace(/"/g, '')}"`).join(', ')
+          : '*';
+      results = db.exec(`SELECT ${colProjection} FROM "${targetTable.replace(/"/g, '')}";`);
+    }
+
     const runtimeMs = performance.now() - startTime;
 
     if (!results || results.length === 0) {
@@ -244,7 +269,16 @@ export async function evaluateChallengeSubmission(
           tcDb.run(challenge.inputSchemaSql);
           tcDb.run(tc.seedDataSql);
 
-          const tcRes = tcDb.exec(userSql);
+          let tcRes = tcDb.exec(execSql);
+          if ((!tcRes || tcRes.length === 0) && isDmlMutation && challenge.inputTables?.length > 0) {
+            const targetTable = challenge.inputTables[0].tableName;
+            const expectedCols = tc.expectedOutput?.columns || [];
+            const colProjection =
+              expectedCols.length > 0
+                ? expectedCols.map((c) => `"${c.replace(/"/g, '')}"`).join(', ')
+                : '*';
+            tcRes = tcDb.exec(`SELECT ${colProjection} FROM "${targetTable.replace(/"/g, '')}";`);
+          }
           const tcUserRows = tcRes[0]?.values || [];
 
           if (tcUserRows.length !== tc.expectedOutput.rows.length) {

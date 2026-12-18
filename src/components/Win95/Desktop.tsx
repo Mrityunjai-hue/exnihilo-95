@@ -138,6 +138,9 @@ export const Desktop: React.FC = () => {
   // Window State with LocalStorage Persistence
   const [windowOrder, setWindowOrder] = useState<string[]>(['ide']);
   const [copilotSignal, setCopilotSignal] = useState(0);
+  const [pvpInviteParam, setPvpInviteParam] = useState<string | null>(null);
+  const [ghostInviteParam, setGhostInviteParam] = useState<string | null>(null);
+  const [dismissedMobilePvpNotice, setDismissedMobilePvpNotice] = useState(false);
   const [openWindows, setOpenWindows] = useState<Record<string, boolean>>(() => {
     const defaults = {
       ide: true,
@@ -375,7 +378,7 @@ export const Desktop: React.FC = () => {
       });
   }, []);
 
-  // Share URL Link Hydration Engine
+  // Share & PvP Invite URL Link Hydration Engine
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const hashOrSearch = window.location.hash || window.location.search;
@@ -389,6 +392,20 @@ export const Desktop: React.FC = () => {
           setShowBootAnimation(false);
           focusWindow('ide');
         }
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const pvp = params.get('pvp') || hashParams.get('pvp');
+      const ghost = params.get('ghost') || hashParams.get('ghost');
+      if (pvp) {
+        setPvpInviteParam(pvp);
+        setShowBootAnimation(false);
+        focusWindow('challenges');
+      } else if (ghost) {
+        setGhostInviteParam(ghost);
+        setShowBootAnimation(false);
+        focusWindow('challenges');
       }
     }
   }, []);
@@ -562,6 +579,51 @@ export const Desktop: React.FC = () => {
           crtEnabled={crtEnabled}
           onToggleCrt={handleToggleCrt}
         />
+        {(pvpInviteParam || ghostInviteParam) && !dismissedMobilePvpNotice && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 99999,
+              background: 'rgba(15, 23, 42, 0.72)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '20px',
+            }}
+          >
+            <div
+              className="win95-window"
+              style={{
+                maxWidth: '360px',
+                width: '100%',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+              }}
+            >
+              <div style={{ fontWeight: 800, fontSize: '14px' }}>Desktop PC Required for PvP &amp; Interview Mode</div>
+              <div style={{ fontSize: '12px', lineHeight: 1.45 }}>
+                Friend PvP duels and timed Mock Interviews are designed for wide desktop monitors (&ge; 1024px) so SQL editing stays uncluttered. Open this link on a PC or switch to Desktop View.
+              </div>
+              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                <button className="win95-button" onClick={() => setDismissedMobilePvpNotice(true)} style={{ padding: '6px 10px' }}>
+                  Stay on Mobile SQL
+                </button>
+                <button
+                  className="win95-button"
+                  onClick={() => setForceDesktop(true)}
+                  style={{ padding: '6px 12px', fontWeight: 800, background: '#1d4ed8', color: '#fff' }}
+                >
+                  Switch to Desktop View
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         {crtEnabled && <div className="win95-crt-overlay" aria-hidden="true" />}
       </>
     );
@@ -1333,6 +1395,9 @@ export const Desktop: React.FC = () => {
           onClose={() => closeWindow('challenges')}
           onMinimize={() => toggleMinimize('challenges')}
           onFocus={() => focusWindow('challenges')}
+          initialTab={pvpInviteParam || ghostInviteParam ? 'pvp' : undefined}
+          initialPvpParam={pvpInviteParam}
+          initialGhostParam={ghostInviteParam}
           onTryInStudio={(sql, ddl, seed) => {
             sqlWorkerClient.execute(ddl + '\n' + seed, dialect).catch(console.error);
             setQueryText(sql);

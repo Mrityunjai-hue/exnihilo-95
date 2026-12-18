@@ -334,3 +334,52 @@ export const WifiStatusIcon: React.FC<ExIconProps> = ({ size = 13, color = 'curr
     <circle cx="8" cy="11.6" r="1.2" fill={color} />
   </svg>
 );
+
+export const TimerClockIcon: React.FC<ExIconProps> = ({ size = 14, color = 'currentColor' }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <circle cx="8" cy="8.8" r="5.2" stroke={color} strokeWidth="1.4" />
+    <path d="M6.2 2H9.8" stroke={color} strokeWidth="1.4" strokeLinecap="round" />
+    <path d="M8 5.6V9L10.3 10.2" stroke={color} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const SwordsDuelIcon: React.FC<ExIconProps> = ({ size = 14, color = 'currentColor' }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M3 13L12.5 3.5M12.5 3.5H9.8M12.5 3.5V6.2" stroke={color} strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M13 13L3.5 3.5M3.5 3.5H6.2M3.5 3.5V6.2" stroke={color} strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M2.2 10.8L5.2 13.8M13.8 10.8L10.8 13.8" stroke={color} strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+);
+
+export const TrophyCupIcon: React.FC<ExIconProps> = ({ size = 14, color = 'currentColor' }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M4.8 3H11.2V6.8C11.2 8.7 9.8 10.2 8 10.2C6.2 10.2 4.8 8.7 4.8 6.8V3Z" stroke={color} strokeWidth="1.4" strokeLinejoin="round" />
+    <path d="M4.8 4.2H3.2C2.6 4.2 2.2 4.6 2.2 5.2V6C2.2 7 3.1 7.8 4.8 7.8" stroke={color} strokeWidth="1.3" strokeLinecap="round" />
+    <path d="M11.2 4.2H12.8C13.4 4.2 13.8 4.6 13.8 5.2V6C13.8 7 12.9 7.8 11.2 7.8" stroke={color} strokeWidth="1.3" strokeLinecap="round" />
+    <path d="M8 10.2V12.8M5.4 13H10.6" stroke={color} strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+);
+
+export const FlagPinIcon: React.FC<ExIconProps> = ({ size = 13, color = 'currentColor' }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M4 2.5V14" stroke={color} strokeWidth="1.45" strokeLinecap="round" />
+    <path d="M4 3H12.2L10.4 5.8L12.2 8.5H4" stroke={color} strokeWidth="1.35" strokeLinejoin="round" fill={color} fillOpacity="0.2" />
+  </svg>
+);
+
+export const BotCircuitIcon: React.FC<ExIconProps> = ({ size = 14, color = 'currentColor' }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <rect x="3" y="4.5" width="10" height="8.5" rx="2" stroke={color} strokeWidth="1.35" />
+    <path d="M8 2V4.5" stroke={color} strokeWidth="1.35" strokeLinecap="round" />
+    <circle cx="6" cy="8.2" r="1" fill={color} />
+    <circle cx="10" cy="8.2" r="1" fill={color} />
+    <path d="M5.8 10.8H10.2" stroke={color} strokeWidth="1.3" strokeLinecap="round" />
+  </svg>
+);
+
+export const DownloadPngIcon: React.FC<ExIconProps> = ({ size = 13, color = 'currentColor' }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M8 2.5V10M8 10L5.2 7.2M8 10L10.8 7.2" stroke={color} strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M3 12.8H13" stroke={color} strokeWidth="1.45" strokeLinecap="round" />
+  </svg>
+);

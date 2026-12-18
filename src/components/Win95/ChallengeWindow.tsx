@@ -13,11 +13,18 @@ import {
   ChallengeDomain,
 } from '../../data/challenges';
 import { evaluateChallengeSubmission, EvaluationResult } from '../../utils/challengeEvaluator';
+import { recordChallengeAttempt } from '../../utils/challengeStatsStore';
 import { WindowControls } from './WindowControls';
 import { QueryEditor } from '../IDE/QueryEditor';
 import { Dialect } from '../../engine/parser';
 import { useTheme } from '../../hooks/useTheme';
 import { ExNihiloLogo } from '../Brand/ExNihiloLogo';
+import { loadActiveInterviewSession } from '../../utils/interviewEngine';
+import { InterviewArenaPanel, ArenaStatsPanel } from './InterviewArenaPanel';
+import { PvpArenaPanel } from './PvpArenaPanel';
+import { TrophyCupIcon, TimerClockIcon, SwordsDuelIcon, TablesArtifactIcon } from '../Brand/ExIcons';
+
+export type ArenaModeTab = 'practice' | 'interview' | 'pvp' | 'stats';
 
 interface ChallengeWindowProps {
   isOpen:        boolean;
@@ -29,6 +36,9 @@ interface ChallengeWindowProps {
   onMinimize?:   () => void;
   onFocus:       () => void;
   onTryInStudio?: (sql: string, ddl: string, seed: string) => void;
+  initialTab?:   ArenaModeTab;
+  initialPvpParam?: string | null;
+  initialGhostParam?: string | null;
 }
 
 const STORAGE_KEY = 'exnihilo_challenge_progress';
@@ -43,9 +53,27 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
   onMinimize,
   onFocus,
   onTryInStudio,
+  initialTab,
+  initialPvpParam,
+  initialGhostParam,
 }) => {
   const { activeTheme } = useTheme();
   const isMac = activeTheme === 'macos-glass';
+  const [arenaMode, setArenaMode] = useState<ArenaModeTab>(() => {
+    if (initialTab) return initialTab;
+    if (initialPvpParam || initialGhostParam) return 'pvp';
+    const activeInterview = loadActiveInterviewSession();
+    if (activeInterview && !activeInterview.isCompleted) return 'interview';
+    return 'practice';
+  });
+  const [isPvpRacing, setIsPvpRacing] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (initialTab) setArenaMode(initialTab);
+  }, [initialTab]);
+  useEffect(() => {
+    if (initialPvpParam || initialGhostParam) setArenaMode('pvp');
+  }, [initialPvpParam, initialGhostParam]);
   const [internalMaximized, setInternalMaximized] = useState(false);
   const isMaximized = propIsMaximized !== undefined ? propIsMaximized : internalMaximized;
   const toggleMaximize = () => {
@@ -129,6 +157,14 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
       const res = await evaluateChallengeSubmission(selectedChallenge, userSql);
       setEvaluation(res);
 
+      recordChallengeAttempt({
+        challengeId: selectedChallenge.id,
+        domain: selectedChallenge.domain,
+        difficulty: selectedChallenge.difficulty,
+        solved: res.isCorrect,
+        runtimeMs: res.isCorrect ? Math.round(res.runtimeMs) : undefined,
+      });
+
       if (res.isCorrect) {
         if (!solvedIds.includes(selectedChallenge.id)) {
           const nextSolved = [...solvedIds, selectedChallenge.id];
@@ -137,8 +173,6 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
             localStorage.setItem(STORAGE_KEY, JSON.stringify(nextSolved));
           }
         }
-      } else {
-        // Not solved
       }
     } catch (err: any) {
       setEvaluation({
@@ -206,7 +240,15 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
       >
         <div className="win95-titlebar-text">
           <ExNihiloLogo size={16} showText={false} />
-          <span>ExNihilo SQL Challenge Arena — {selectedChallenge ? `#${selectedChallenge.id}. ${selectedChallenge.title}` : `Loading #${selectedId}...`}</span>
+          <span>
+            {arenaMode === 'interview'
+              ? 'ExNihilo SQL Arena — Timed Mock Interview'
+              : arenaMode === 'pvp'
+              ? 'ExNihilo SQL Arena — Friend PvP Duel'
+              : arenaMode === 'stats'
+              ? 'ExNihilo SQL Arena — Mastery & Radar Stats'
+              : `ExNihilo SQL Challenge Arena — ${selectedChallenge ? `#${selectedChallenge.id}. ${selectedChallenge.title}` : `Loading #${selectedId}...`}`}
+          </span>
         </div>
         <WindowControls
           onMinimize={onMinimize}
@@ -216,6 +258,79 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
         />
       </div>
 
+      {/* Arena Top Mode Navigation Strip */}
+      {!isPvpRacing && (
+        <div
+          style={{
+            background: 'var(--w95-gray, #c0c0c0)',
+            borderBottom: '1px solid var(--w95-dark-gray, #808080)',
+            padding: '4px 8px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            flexShrink: 0,
+          }}
+        >
+          {([
+            { id: 'practice', label: 'Practice Library', Icon: TrophyCupIcon },
+            { id: 'interview', label: 'Mock Interview', Icon: TimerClockIcon },
+            { id: 'pvp', label: 'PvP With Friends', Icon: SwordsDuelIcon },
+            { id: 'stats', label: 'Radar & History', Icon: TablesArtifactIcon },
+          ] as const).map(({ id, label, Icon }) => {
+            const active = arenaMode === id;
+            return (
+              <button
+                key={id}
+                data-testid={`arena-tab-${id}`}
+                className="win95-button"
+                onClick={() => setArenaMode(id)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '4px 12px',
+                  fontSize: '11.5px',
+                  fontWeight: active ? 800 : 600,
+                  borderBottom: active ? '2px solid #2563eb' : undefined,
+                  background: active ? 'var(--w95-light-gray, #e5e7eb)' : undefined,
+                }}
+              >
+                <Icon size={13} color={active ? '#2563eb' : 'currentColor'} />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {arenaMode === 'interview' && (
+        <InterviewArenaPanel
+          onPracticeDomain={(dom) => {
+            setDomainFilter(dom);
+            setArenaMode('practice');
+          }}
+        />
+      )}
+
+      {arenaMode === 'pvp' && (
+        <PvpArenaPanel
+          initialPvpParam={initialPvpParam}
+          initialGhostParam={initialGhostParam}
+          onActiveRaceChange={setIsPvpRacing}
+        />
+      )}
+
+      {arenaMode === 'stats' && (
+        <ArenaStatsPanel
+          onPracticeDomain={(dom) => {
+            setDomainFilter(dom);
+            setArenaMode('practice');
+          }}
+        />
+      )}
+
+      {arenaMode === 'practice' && (
+      <>
       {/* Control Strip & Multi-Filters */}
       <div
         style={{
@@ -756,6 +871,8 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 };
