@@ -14,6 +14,7 @@ import {
   buildGroundedContextFromCatalog,
 } from '../../utils/copilotHelper';
 import { verifyAndRepairCopilotSql } from '../../utils/copilotClientVerify';
+import { callCopilotWithTransport } from '../../utils/copilotClientTransport';
 import {
   API_KEY_PRIVACY_DISCLOSURE,
   getMaskedApiKey,
@@ -132,10 +133,8 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
             : undefined,
       };
 
-      const res = await fetch('/api/copilot', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const { status, data } = await callCopilotWithTransport(
+        {
           prompt: prompt.trim(),
           dialect,
           schema: grounded.schemaText || schemaContext,
@@ -143,12 +142,10 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
           sampleRows: grounded.sampleRows,
           activeContext,
           userApiKey: effectiveKey || undefined,
-        }),
-        signal: controller.signal,
-      });
-
-      const data = await res.json();
-      if (res.status === 401 && data?.invalidUserKey) {
+        },
+        { signal: controller.signal }
+      );
+      if (status === 401 && data?.invalidUserKey) {
         removeUserApiKey();
         setSavedMaskedKey('');
         setRemainingCalls(remainingSharedCalls());

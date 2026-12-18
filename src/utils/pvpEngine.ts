@@ -126,13 +126,17 @@ export function createPvpMatch(
   config: PvpRoundConfig,
   extraExcludeIds: number[] = []
 ): PvpMatchState {
-  const count = config.format === 'sudden-death' ? 1 : config.bestOf;
+  const safeConfig: PvpRoundConfig = {
+    ...config,
+    timePerRoundSec: Math.min(1800, Math.max(30, Math.floor(Number.isFinite(config.timePerRoundSec) ? config.timePerRoundSec : 240))),
+  };
+  const count = safeConfig.format === 'sudden-death' ? 1 : safeConfig.bestOf;
   const stats = loadChallengeStats();
   const seed = generateCryptoSeed();
   const picks = pickNonRepeatingChallenges({
     count,
-    difficulties: config.difficultyMix,
-    domains: config.topicDomain && config.topicDomain !== 'All' ? [config.topicDomain] : undefined,
+    difficulties: safeConfig.difficultyMix,
+    domains: safeConfig.topicDomain && safeConfig.topicDomain !== 'All' ? [safeConfig.topicDomain] : undefined,
     recentIds: stats.recentQuestionIds,
     excludeIds: extraExcludeIds,
     seed,
@@ -145,7 +149,7 @@ export function createPvpMatch(
     matchId: `pvp-${now}-${seed.toString(36).slice(0, 5)}`,
     roomCode: generateRoomCode(),
     hostPlayerId: hostIdentity.playerId,
-    config,
+    config: safeConfig,
     seed,
     questionIds,
     excludeHistoryIds: [...extraExcludeIds],
@@ -404,9 +408,9 @@ export function applyHostRefereeSubmission(
     accentColor: player.accentColor,
     roundIdx: params.roundIdx,
     challengeId: params.challengeId,
-    sql: params.sql,
+    sql: String(params.sql || '').slice(0, 16384),
     status: params.evalResult.status,
-    runtimeMs: Math.round(params.evalResult.runtimeMs),
+    runtimeMs: Math.max(0, Math.min(60000, Math.round(Number(params.evalResult.runtimeMs) || 0))),
     solveElapsedMs,
     scoreAwarded,
     gotFirstBlood,

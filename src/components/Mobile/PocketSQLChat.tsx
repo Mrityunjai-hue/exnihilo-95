@@ -53,6 +53,7 @@ import {
   VerifiedSealIcon,
 } from '../Brand/ExIcons';
 import { tokenizeSql } from '../../utils/sqlTokenizer';
+import { callCopilotWithTransport } from '../../utils/copilotClientTransport';
 import { sqlWorkerClient } from '../../engine/worker/SQLWorkerClient';
 import { useMessageAudio } from '../../hooks/useMessageAudio';
 import { useCatalog } from '../../hooks/useCatalog';
@@ -500,10 +501,8 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
     try {
       const grounded = buildGroundedContextFromCatalog(liveTablesSnapshot);
 
-      const res = await fetch('/api/copilot', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const { status, data } = await callCopilotWithTransport(
+        {
           prompt: promptText,
           dialect,
           schema: grounded.schemaText,
@@ -514,14 +513,12 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           userApiKey: userKey || undefined,
           mode: isTableRequest ? 'schema' : undefined,
           tableName: isTableRequest ? cleanPromptName : undefined,
-        }),
-        signal: controller.signal,
-      });
-
-      const data = await res.json().catch(() => ({}));
+        },
+        { signal: controller.signal }
+      );
 
       // Hard auth / quota rejection — never fall back to local dummy parser when key is rejected or shared quota exhausted
-      if (res.status === 401 || data?.invalidUserKey) {
+      if (status === 401 || data?.invalidUserKey) {
         removeUserApiKey();
         setQuotaTick((t) => t + 1);
         setMessages((prev) => [
@@ -536,7 +533,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
         return;
       }
 
-      if (res.status === 429 || data?.error === 'SHARED_QUOTA_EXCEEDED') {
+      if (status === 429 || data?.error === 'SHARED_QUOTA_EXCEEDED') {
         setMessages((prev) => [
           ...prev,
           {

@@ -464,7 +464,8 @@ export function generateSyntheticDataset(
   plan:    TableGenerationPlan,
   options: GeneratorOptions = {},
 ): GeneratedDataset {
-  const rowsPerTable = options.rowsPerTable ?? 20;
+  const rawRows = options.rowsPerTable ?? 20;
+  const rowsPerTable = Math.min(1000, Math.max(1, Math.floor(Number.isFinite(rawRows) ? rawRows : 20)));
   const seedOffset   = options.seedOffset ?? 42;
   const groupByCols = options.predicates?.groupByCols || [];
   const havingMin = Math.max(3, options.predicates?.havingMinCount || 3);
@@ -571,8 +572,8 @@ export function generateSyntheticDataset(
         if (rIdx === 0) {
           row[childCol] = null;
         } else {
-          // Other employees reference an earlier employee in the hierarchy
-          const parentIndex = Math.floor(Math.random() * rIdx);
+          // Other employees reference an earlier employee deterministically via seeded PRNG
+          const parentIndex = faker.number.int({ min: 0, max: rIdx - 1 });
           row[childCol] = rows[parentIndex]?.[parentCol] ?? 1;
         }
       }

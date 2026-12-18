@@ -25,18 +25,26 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
 ];
 
-const nextConfig: NextConfig = {
-  output: process.env.DOCKER_BUILD === "1" ? "standalone" : undefined,
-  serverExternalPackages: ["sql.js"],
-  outputFileTracingIncludes: {
-    "/api/execute": [
-      "./node_modules/sql.js/dist/sql-wasm.wasm",
-      "./public/sql-wasm.wasm",
-    ],
-  },
-  async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }];
-  },
-};
+const isDesktopStatic = process.env.DESKTOP_STATIC_EXPORT === "1";
 
-export default withSerwist(nextConfig);
+const nextConfig: NextConfig = isDesktopStatic
+  ? {
+      output: "export",
+      images: { unoptimized: true },
+      serverExternalPackages: ["sql.js"],
+    }
+  : {
+      output: process.env.DOCKER_BUILD === "1" ? "standalone" : undefined,
+      serverExternalPackages: ["sql.js"],
+      outputFileTracingIncludes: {
+        "/api/execute": [
+          "./node_modules/sql.js/dist/sql-wasm.wasm",
+          "./public/sql-wasm.wasm",
+        ],
+      },
+      async headers() {
+        return [{ source: "/(.*)", headers: securityHeaders }];
+      },
+    };
+
+export default isDesktopStatic ? nextConfig : withSerwist(nextConfig);

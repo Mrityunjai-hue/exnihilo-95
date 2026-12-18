@@ -7,6 +7,7 @@
  */
 
 import { cleanCopilotResponse } from './copilotHelper';
+import { callCopilotWithTransport } from './copilotClientTransport';
 import { sqlWorkerClient } from '../engine/worker/SQLWorkerClient';
 
 export async function verifyAndRepairCopilotSql(params: {
@@ -31,11 +32,8 @@ export async function verifyAndRepairCopilotSql(params: {
   }
 
   try {
-    const doFetch = params.fetchFn || fetch;
-    const res = await doFetch('/api/copilot', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const { status, data: repairData } = await callCopilotWithTransport(
+      {
         mode: 'repair',
         prompt: `Fix this ${params.dialect} SQL query`,
         failedSql: cleanSql,
@@ -44,12 +42,11 @@ export async function verifyAndRepairCopilotSql(params: {
         ddl: params.ddl,
         sampleRows: params.sampleRows,
         userApiKey: params.userApiKey || undefined,
-      }),
-      signal: AbortSignal.timeout(5500),
-    });
+      },
+      { fetchFn: params.fetchFn, signal: AbortSignal.timeout(5500) }
+    );
 
-    if (res.ok) {
-      const repairData = await res.json();
+    if (status >= 200 && status < 300) {
       const repairedSql = cleanCopilotResponse(repairData?.sql || '');
       if (repairedSql && repairedSql !== cleanSql) {
         const secondCheck = await dryRun(repairedSql);

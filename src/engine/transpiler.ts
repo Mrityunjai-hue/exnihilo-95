@@ -9,8 +9,16 @@
  * zero allocation overhead if no dialect sugar is detected.
  */
 
+function stripLiteralsAndComments(sql: string): string {
+  return sql.replace(
+    /(\/\*[\s\S]*?\*\/|--[^\r\n]*|'(?:[^'\\]|\\.|'')*'|"(?:[^"\\]|\\.|"")*")/g,
+    ' '
+  );
+}
+
 export function hasDialectSugar(sql: string): boolean {
-  return /\b(QUALIFY|ROWNUM|PIVOT|UNPIVOT)\b/i.test(sql);
+  if (!sql || sql.length > 100_000) return false;
+  return /\b(QUALIFY|ROWNUM|PIVOT|UNPIVOT)\b/i.test(stripLiteralsAndComments(sql));
 }
 
 /**
@@ -118,15 +126,16 @@ export function transpilePivot(sql: string): string {
 export function transpileDialectSugar(sql: string): string {
   if (!hasDialectSugar(sql)) return sql;
 
+  const bare = stripLiteralsAndComments(sql);
   let result = sql;
   try {
-    if (/\bROWNUM\b/i.test(result)) {
+    if (/\bROWNUM\b/i.test(bare)) {
       result = transpileRownum(result);
     }
-    if (/\bQUALIFY\b/i.test(result)) {
+    if (/\bQUALIFY\b/i.test(bare)) {
       result = transpileQualify(result);
     }
-    if (/\bPIVOT\b/i.test(result)) {
+    if (/\bPIVOT\b/i.test(bare)) {
       result = transpilePivot(result);
     }
     return result;

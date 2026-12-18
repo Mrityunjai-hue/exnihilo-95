@@ -7,6 +7,7 @@
  */
 
 import { SQLExecutor, ExecutionResult, transpileDialectForSqlite, getOrInitSqlJs } from './executor';
+import { SessionCatalog } from './catalog';
 import { Dialect } from './parser';
 import { inferSchema, InferredSchemaMap, TableSchema, ColumnDef } from './inference';
 import { generateSyntheticDataset, GeneratorOptions, generateCreateTableSql, generateInsertSql } from './generator';
@@ -29,11 +30,21 @@ export async function executeSQL(
   sql: string,
   options?: { dialect?: Dialect; rowsPerTable?: number }
 ): Promise<ExecutionResult> {
-  const executor = new SQLExecutor();
-  await executor.init();
-  return executor.execute(sql, options?.dialect ?? 'MySQL', {
-    rowsPerTable: options?.rowsPerTable ?? 20,
-  });
+  // Isolate every stateless call with its own SessionCatalog & release WASM memory cleanly
+  const executor = new SQLExecutor(new SessionCatalog());
+  try {
+    await executor.init();
+    const rawRows = options?.rowsPerTable;
+    const safeRows =
+      typeof rawRows === 'number' && Number.isFinite(rawRows)
+        ? Math.min(1000, Math.max(1, Math.floor(rawRows)))
+        : 20;
+    return await executor.execute(sql, options?.dialect ?? 'MySQL', {
+      rowsPerTable: safeRows,
+    });
+  } finally {
+    executor.dispose();
+  }
 }
 
 /**

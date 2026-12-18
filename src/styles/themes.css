@@ -2269,6 +2269,221 @@ select option {
   background: rgba(255, 69, 58, 0.06) !important;
 }
 
+/* ─────────────────────────────────────────────────────────────────────────────
+ * 9. RUST TAURI DESKTOP APP — 20px CURVED REFRACTIVE GLASS SLAB SHELL
+ * Strictly scoped to html[data-desktop-app="1"] so Web browsers stay 100% untouched.
+ * ───────────────────────────────────────────────────────────────────────────── */
+html[data-desktop-app="1"],
+html[data-desktop-app="1"] body {
+  background: transparent !important;
+  overflow: hidden !important;
+}
+
+.desktop-glass-slab-viewport {
+  position: fixed;
+  inset: 0;
+  padding: 14px;
+  display: flex;
+  background: transparent;
+  box-sizing: border-box;
+  z-index: 1;
+}
+
+.desktop-glass-slab-viewport.is-maximized {
+  padding: 0;
+}
+
+.desktop-glass-slab-shell {
+  --glass-glint-x: 24%;
+  --glass-glint-y: 12%;
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  overflow: hidden;
+  background: rgba(12, 16, 28, 0.84);
+  -webkit-backdrop-filter: blur(34px) saturate(190%) contrast(104%);
+  backdrop-filter: blur(34px) saturate(190%) contrast(104%);
+  box-shadow:
+    0 24px 56px -10px rgba(0, 0, 0, 0.62),
+    0 8px 20px rgba(0, 0, 0, 0.34),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -1px 0 rgba(167, 139, 250, 0.22);
+  isolation: isolate;
+}
+
+.desktop-glass-slab-shell.is-maximized {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Multi-stop chromatic dispersion light rim around the 20px curve */
+.desktop-glass-slab-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.76) 0%,
+    rgba(125, 211, 252, 0.56) 28%,
+    rgba(192, 132, 252, 0.48) 56%,
+    rgba(45, 212, 191, 0.52) 84%,
+    rgba(255, 255, 255, 0.36) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1000005;
+}
+
+/* Dynamic cursor-reactive specular rim sheen */
+.desktop-glass-slab-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: radial-gradient(
+    280px circle at var(--glass-glint-x) var(--glass-glint-y),
+    rgba(255, 255, 255, 0.48),
+    rgba(56, 189, 248, 0.24) 40%,
+    transparent 70%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1000006;
+}
+
+.desktop-glass-slab-shell[data-glass-perf="lite"] {
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+}
+
+.desktop-glass-slab-shell[data-glass-perf="lite"]::after {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop-glass-slab-shell::after {
+    display: none;
+  }
+}
+
+.desktop-slab-topbar {
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.03) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  user-select: none;
+  -webkit-app-region: drag;
+  position: relative;
+  z-index: 1000002;
+}
+
+.desktop-traffic-lights {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  -webkit-app-region: no-drag;
+}
+
+.desktop-traffic-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 0.5px solid rgba(0, 0, 0, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.desktop-traffic-dot:hover {
+  transform: scale(1.08);
+  filter: brightness(1.08);
+}
+
+.desktop-traffic-dot.dot-close { background: #ff5f57; }
+.desktop-traffic-dot.dot-minimize { background: #febc2e; }
+.desktop-traffic-dot.dot-maximize { background: #28c840; }
+
+.desktop-slab-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(248, 250, 252, 0.9);
+  letter-spacing: -0.01em;
+  pointer-events: none;
+}
+
+.desktop-slab-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  -webkit-app-region: no-drag;
+}
+
+.desktop-slab-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(241, 245, 249, 0.88);
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+}
+
+.desktop-slab-pill:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* Containing block traps fixed children (MacMenuBar, Dock, Maximized IDE/ChallengeWindow) inside the 20px curve */
+.desktop-slab-content {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  overflow: hidden;
+  contain: layout;
+  transform: translateZ(0);
+}
+
+html[data-desktop-app="1"] .win95-desktop,
+html[data-desktop-app="1"][data-theme="macos-glass"] .win95-desktop.macos-desktop-layout {
+  width: 100% !important;
+  height: calc(100% - 28px) !important;
+  margin-top: 28px !important;
+}
+
+html[data-desktop-app="1"]:not([data-theme="macos-glass"]) .win95-desktop {
+  height: 100% !important;
+  margin-top: 0 !important;
+}
+
+html[data-desktop-app="1"] #challenges-window,
+html[data-desktop-app="1"] .win95-window {
+  max-width: 100% !important;
+  max-height: 100% !important;
+}
+
 
 
 

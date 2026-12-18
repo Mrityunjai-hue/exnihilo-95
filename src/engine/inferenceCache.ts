@@ -9,6 +9,22 @@ import { Dialect } from './parser';
 import { inferSchema, InferredSchemaMap } from './inference';
 
 const MAX_CACHE_SIZE = 100;
+const MAX_CACHEABLE_QUERY_LENGTH = 16384;
+
+export function cloneSchemaMap(map: InferredSchemaMap): InferredSchemaMap {
+  const cloned: InferredSchemaMap = new Map();
+  for (const [k, schema] of map.entries()) {
+    cloned.set(k, {
+      ...schema,
+      columns: schema.columns.map((c) => ({
+        ...c,
+        ...(c.predicateLiterals ? { predicateLiterals: [...c.predicateLiterals] } : {}),
+        ...(c.enumValues ? { enumValues: [...c.enumValues] } : {}),
+      })),
+    });
+  }
+  return cloned;
+}
 
 interface CacheEntry {
   key: string;
@@ -23,6 +39,7 @@ class InferenceCache {
   }
 
   get(queryText: string, dialect: Dialect): InferredSchemaMap | null {
+    if (queryText.length > MAX_CACHEABLE_QUERY_LENGTH) return null;
     const key = this.computeKey(queryText, dialect);
     const entry = this.cache.get(key);
     if (!entry) return null;
@@ -34,6 +51,7 @@ class InferenceCache {
   }
 
   set(queryText: string, dialect: Dialect, result: InferredSchemaMap): void {
+    if (queryText.length > MAX_CACHEABLE_QUERY_LENGTH) return;
     const key = this.computeKey(queryText, dialect);
     if (this.cache.has(key)) {
       this.cache.delete(key);

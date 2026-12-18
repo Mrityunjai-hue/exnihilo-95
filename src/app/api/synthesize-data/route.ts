@@ -12,7 +12,16 @@ import { parseSchemaResponse } from '../../../utils/copilotHelper';
  */
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const rawTextBody = await req.text();
+    if (rawTextBody.length > 65536) {
+      return NextResponse.json({ ok: false, error: 'Payload exceeds 64 KB limit' }, { status: 413 });
+    }
+    let body: any;
+    try {
+      body = rawTextBody ? JSON.parse(rawTextBody) : {};
+    } catch {
+      return NextResponse.json({ ok: false, error: 'Malformed JSON body' }, { status: 400 });
+    }
     // SECURITY: never log userApiKey
     const {
       tableName,
@@ -26,12 +35,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'tableName is required' }, { status: 400 });
     }
 
+    const safeTableName = tableName.trim().slice(0, 64).replace(/[^a-zA-Z0-9_]/g, '_') || 'entity';
     const safeCount = Math.min(Math.max(1, Number(rowCount) || 15), 25);
-    const colList: Array<{ name: string; logicalType?: LogicalType }> = Array.isArray(columns) ? columns : [];
+    const colList: Array<{ name: string; logicalType?: LogicalType }> = Array.isArray(columns)
+      ? columns
+          .filter((c: any) => c && typeof c === 'object' && typeof c.name === 'string' && c.name.trim().length > 0)
+          .slice(0, 32)
+          .map((c: any) => ({ name: c.name.trim().slice(0, 64), logicalType: c.logicalType }))
+      : [];
 
     const fallbackLocal = () => {
       const schema: TableSchema = {
-        tableName: tableName.toLowerCase(),
+        tableName: safeTableName.toLowerCase(),
         isDefault: false,
         columns: colList.map((c) => {
           const lt: LogicalType = c.logicalType || 'VARCHAR';

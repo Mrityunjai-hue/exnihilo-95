@@ -40,7 +40,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "desktop:prepare": "node scripts/generate-desktop-icons.mjs && node scripts/build-desktop-static.mjs",
+    "desktop:dev": "npx --yes @tauri-apps/cli@2 dev",
+    "desktop:build": "npx --yes @tauri-apps/cli@2 build"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",

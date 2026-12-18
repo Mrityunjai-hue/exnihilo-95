@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeSQL } from '../../../engine';
-import type { Dialect } from '../../../engine/parser';
+import { SUPPORTED_DIALECTS, type Dialect } from '../../../engine/parser';
 
 /**
  * route.ts — ExNihilo 95 Programmatic Query Execution API
@@ -20,8 +20,25 @@ export async function OPTIONS() {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { sql, dialect = 'MySQL', rowsPerTable = 20 } = body;
+    const rawBody = await req.text();
+    if (rawBody.length > 131072) {
+      return NextResponse.json(
+        { success: false, error: 'Payload exceeds 128 KB limit' },
+        { status: 413, headers: CORS_HEADERS }
+      );
+    }
+
+    let body: any;
+    try {
+      body = rawBody ? JSON.parse(rawBody) : {};
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Malformed JSON body' },
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const { sql, dialect = 'MySQL', rowsPerTable = 20 } = body || {};
 
     if (!sql || typeof sql !== 'string') {
       return NextResponse.json(
@@ -30,9 +47,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const safeDialect: Dialect = SUPPORTED_DIALECTS.includes(dialect as Dialect)
+      ? (dialect as Dialect)
+      : 'MySQL';
+    const parsedRows = Number(rowsPerTable);
+    const safeRows = Number.isFinite(parsedRows) ? Math.min(1000, Math.max(1, Math.floor(parsedRows))) : 20;
+
     const result = await executeSQL(sql, {
-      dialect: dialect as Dialect,
-      rowsPerTable: Number(rowsPerTable) || 20,
+      dialect: safeDialect,
+      rowsPerTable: safeRows,
     });
 
     return NextResponse.json(result, { headers: CORS_HEADERS });

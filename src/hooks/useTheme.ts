@@ -9,6 +9,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
+import { isDesktopApp } from '../utils/desktopRuntime';
 
 export type ThemeId = 'macos-glass' | 'win95-classic' | 'win7-aero' | 'win95-noir' | 'winxp-luna' | 'win2000';
 export type TypographyMode = 'hybrid' | 'pure95' | 'modern';
@@ -87,16 +88,19 @@ export function useTheme() {
   const [activeTheme, setActiveThemeState] = useState<ThemeId>(() => {
     if (typeof window === 'undefined') return 'win95-classic';
     try {
-      if (typeof document !== 'undefined') {
-        const domTheme = document.documentElement.getAttribute('data-theme') as ThemeId;
-        if (domTheme && THEME_PRESETS.some((t) => t.id === domTheme)) {
-          return domTheme;
-        }
-      }
       if (window.localStorage) {
         const stored = localStorage.getItem(THEME_STORAGE_KEY) as ThemeId;
         if (stored && THEME_PRESETS.some((t) => t.id === stored)) {
           return stored;
+        }
+      }
+      if (isDesktopApp()) {
+        return 'macos-glass';
+      }
+      if (typeof document !== 'undefined') {
+        const domTheme = document.documentElement.getAttribute('data-theme') as ThemeId;
+        if (domTheme && THEME_PRESETS.some((t) => t.id === domTheme)) {
+          return domTheme;
         }
       }
     } catch {
@@ -175,6 +179,16 @@ export function useTheme() {
   );
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && isDesktopApp()) {
+      try {
+        const stored = window.localStorage?.getItem(THEME_STORAGE_KEY) as ThemeId | null;
+        if (!stored) {
+          setActiveThemeState('macos-glass');
+          applyThemeToDOM('macos-glass');
+          return;
+        }
+      } catch {}
+    }
     applyThemeToDOM(activeTheme);
   }, [activeTheme, applyThemeToDOM]);
 

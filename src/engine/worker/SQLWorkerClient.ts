@@ -65,7 +65,7 @@ export class SQLWorkerClient {
         const stored = localStorage.getItem('exnihilo_query_timeout_ms');
         if (stored) {
           const val = parseInt(stored, 10);
-          if (!isNaN(val) && val >= 1000) return val;
+          if (!isNaN(val) && Number.isFinite(val)) return Math.min(60000, Math.max(1000, val));
         }
       } catch {}
     }
@@ -80,6 +80,17 @@ export class SQLWorkerClient {
       this.worker.onmessage = this.handleWorkerMessage.bind(this);
       this.worker.onerror = (e) => {
         console.error('SQL Web Worker uncaught error:', e);
+        for (const [, p] of this.pendingRequests.entries()) {
+          if (p.timerId) clearTimeout(p.timerId);
+          p.reject(new Error('SQL Web Worker crashed and is restarting.'));
+        }
+        this.pendingRequests.clear();
+        this.activeExecutionId = null;
+        try {
+          this.worker?.terminate();
+        } catch {}
+        this.worker = null;
+        this.spawnWorker();
       };
     } catch (err) {
       console.warn('Could not spawn dedicated Web Worker; falling back to direct executor:', err);
@@ -253,7 +264,8 @@ export class SQLWorkerClient {
       let timerId: ReturnType<typeof setTimeout> | undefined;
       if (timeoutMs > 0) {
         timerId = setTimeout(() => {
-          if (type === 'EXECUTE') {
+          if (type === 'EXECUTE' || type === 'EVALUATE_CHALLENGE') {
+            this.activeExecutionId = id;
             this.cancelActiveQuery('TIMEOUT');
           } else {
             this.pendingRequests.delete(id);

@@ -109,7 +109,9 @@ export const PvpArenaPanel: React.FC<PvpArenaPanelProps> = ({
 
   const transportRef = useRef<PvpRoomTransport | null>(null);
   const matchRef = useRef<PvpMatchState | null>(null);
+  const challengesByIdRef = useRef<Record<number, SQLChallenge>>({});
   matchRef.current = match;
+  challengesByIdRef.current = challengesById;
 
   // Notify parent when race starts/ends so library distractions stay hidden
   useEffect(() => {
@@ -235,7 +237,7 @@ export const PvpArenaPanel: React.FC<PvpArenaPanelProps> = ({
               setMatch(updated);
               transportRef.current?.broadcast({ type: 'state-sync', match: updated, sentAtMs: Date.now() });
             } else if (msg.type === 'submit-round') {
-              const ch = challengesById[msg.challengeId];
+              const ch = challengesByIdRef.current[msg.challengeId];
               const judged = applyHostRefereeSubmission(cur, {
                 playerId: msg.playerId,
                 roundIdx: msg.roundIdx,

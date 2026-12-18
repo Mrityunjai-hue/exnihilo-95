@@ -8,6 +8,16 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+const PVP_CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: PVP_CORS_HEADERS });
+}
+
 export interface SignalRoomRecord {
   roomCode: string;
   hostPeerId: string;
@@ -111,6 +121,10 @@ async function setRoom(roomCode: string, record: SignalRoomRecord): Promise<void
   localRoomStore.set(roomCode, record);
 }
 
+function isForbiddenObjectKey(key: string): boolean {
+  return key === '__proto__' || key === 'constructor' || key === 'prototype';
+}
+
 function normalizeCode(raw: string): string {
   return String(raw || '')
     .toUpperCase()
@@ -120,37 +134,44 @@ function normalizeCode(raw: string): string {
 
 export async function GET(req: NextRequest) {
   const roomCode = normalizeCode(req.nextUrl.searchParams.get('roomCode') || '');
-  if (!roomCode) {
-    return NextResponse.json({ error: 'Missing roomCode' }, { status: 400 });
+  if (!roomCode || roomCode.length < 4 || isForbiddenObjectKey(roomCode)) {
+    return NextResponse.json({ error: 'Invalid or missing roomCode' }, { status: 400, headers: PVP_CORS_HEADERS });
   }
   const room = await getRoom(roomCode);
   if (!room) {
-    return NextResponse.json({ found: false }, { status: 404 });
+    return NextResponse.json({ found: false }, { status: 404, headers: PVP_CORS_HEADERS });
   }
-  return NextResponse.json({ found: true, room });
+  return NextResponse.json({ found: true, room }, { headers: PVP_CORS_HEADERS });
 }
 
 export async function POST(req: NextRequest) {
   try {
     const text = await req.text();
     if (text.length > MAX_PAYLOAD_BYTES) {
-      return NextResponse.json({ error: 'Signal payload too large' }, { status: 413 });
+      return NextResponse.json({ error: 'Signal payload too large' }, { status: 413, headers: PVP_CORS_HEADERS });
     }
     const body = JSON.parse(text);
     const roomCode = normalizeCode(body?.roomCode);
     const action = String(body?.action || '');
 
-    if (!roomCode) {
-      return NextResponse.json({ error: 'Invalid roomCode' }, { status: 400 });
+    if (!roomCode || roomCode.length < 4 || isForbiddenObjectKey(roomCode)) {
+      return NextResponse.json({ error: 'Invalid roomCode' }, { status: 400, headers: PVP_CORS_HEADERS });
     }
 
     const now = Date.now();
-    let room = await getRoom(roomCode);
+    const room = await getRoom(roomCode);
 
     if (action === 'host-announce') {
+      const incomingPeerId = String(body.peerId || 'host').slice(0, 32);
+      if (isForbiddenObjectKey(incomingPeerId)) {
+        return NextResponse.json({ error: 'Invalid peerId' }, { status: 400, headers: PVP_CORS_HEADERS });
+      }
+      if (room && room.hostPeerId !== incomingPeerId) {
+        return NextResponse.json({ error: 'Room already hosted by another peer' }, { status: 403, headers: PVP_CORS_HEADERS });
+      }
       const next: SignalRoomRecord = room || {
         roomCode,
-        hostPeerId: String(body.peerId || 'host'),
+        hostPeerId: incomingPeerId,
         hostName: String(body.displayName || 'Host').slice(0, 24),
         hostAvatarId: String(body.avatarId || 'cipher-fox'),
         hostAccentColor: String(body.accentColor || '#2563eb'),
@@ -161,21 +182,21 @@ export async function POST(req: NextRequest) {
       };
       next.expiresAt = now + ROOM_TTL_MS;
       await setRoom(roomCode, next);
-      return NextResponse.json({ ok: true, room: next });
+      return NextResponse.json({ ok: true, room: next }, { headers: PVP_CORS_HEADERS });
     }
 
     if (!room) {
-      return NextResponse.json({ error: 'Room expired or not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Room expired or not found' }, { status: 404, headers: PVP_CORS_HEADERS });
     }
 
     if (action === 'guest-offer') {
       const guestId = String(body.peerId || '').slice(0, 32);
       const sdp = String(body.sdp || '');
-      if (!guestId || !sdp) {
-        return NextResponse.json({ error: 'Missing guestId or sdp' }, { status: 400 });
+      if (!guestId || isForbiddenObjectKey(guestId) || !sdp) {
+        return NextResponse.json({ error: 'Invalid guestId or missing sdp' }, { status: 400, headers: PVP_CORS_HEADERS });
       }
-      if (!room.offersByGuestId[guestId] && Object.keys(room.offersByGuestId).length >= MAX_GUESTS_PER_ROOM) {
-        return NextResponse.json({ error: 'Room is full (max 6 players)' }, { status: 409 });
+      if (!Object.prototype.hasOwnProperty.call(room.offersByGuestId, guestId) && Object.keys(room.offersByGuestId).length >= MAX_GUESTS_PER_ROOM) {
+        return NextResponse.json({ error: 'Room is full (max 6 players)' }, { status: 409, headers: PVP_CORS_HEADERS });
       }
       room.offersByGuestId[guestId] = {
         guestId,
@@ -186,22 +207,25 @@ export async function POST(req: NextRequest) {
         updatedAt: now,
       };
       await setRoom(roomCode, room);
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true }, { headers: PVP_CORS_HEADERS });
     }
 
     if (action === 'host-answer') {
       const guestId = String(body.targetGuestId || '').slice(0, 32);
       const sdp = String(body.sdp || '');
-      if (!guestId || !sdp) {
-        return NextResponse.json({ error: 'Missing targetGuestId or sdp' }, { status: 400 });
+      if (!guestId || isForbiddenObjectKey(guestId) || !sdp) {
+        return NextResponse.json({ error: 'Invalid targetGuestId or missing sdp' }, { status: 400, headers: PVP_CORS_HEADERS });
+      }
+      if (body.hostPeerId && String(body.hostPeerId) !== room.hostPeerId) {
+        return NextResponse.json({ error: 'Only the room host can post SDP answers' }, { status: 403, headers: PVP_CORS_HEADERS });
       }
       room.answersByGuestId[guestId] = { sdp, updatedAt: now };
       await setRoom(roomCode, room);
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true }, { headers: PVP_CORS_HEADERS });
     }
 
-    return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+    return NextResponse.json({ error: 'Unknown action' }, { status: 400, headers: PVP_CORS_HEADERS });
   } catch {
-    return NextResponse.json({ error: 'Malformed signaling request' }, { status: 400 });
+    return NextResponse.json({ error: 'Malformed signaling request' }, { status: 400, headers: PVP_CORS_HEADERS });
   }
 }

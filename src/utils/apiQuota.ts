@@ -7,6 +7,8 @@
  * - Users without their own key get 5 courtesy shared AI calls per local calendar day.
  */
 
+import { validateGeminiKeyWithTransport } from './copilotClientTransport';
+
 const SHARED_CALLS_KEY = 'exnihilo_shared_calls';
 const QUOTA_DATE_KEY = 'exnihilo_quota_date';
 export const USER_API_KEY_STORAGE = 'exnihilo_gemini_api_key';
@@ -73,13 +75,8 @@ export async function verifyAndSaveUserApiKey(
     };
   }
   try {
-    const res = await fetchFn('/api/validate-key', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userApiKey: trimmed }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data?.valid) {
+    const data = await validateGeminiKeyWithTransport(trimmed, fetchFn);
+    if (!data?.ok || !data?.valid) {
       return {
         ok: false,
         error: data?.message || 'Google AI Studio rejected this key. Please verify and try again.',

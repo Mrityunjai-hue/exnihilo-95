@@ -23,6 +23,9 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { DialectName } from '../../data/dialectCommands';
 import { clearWorkspaceStorage } from '../../hooks/useWorkspaceStorage';
 import { decodeSharePayload } from '../../utils/shareEncoder';
+import { isDesktopApp, openExternalSafe, type OpenedDesktopFile } from '../../utils/desktopRuntime';
+import { parseTabularFile } from '../../utils/tabularImporter';
+import { DesktopShellFrame } from '../Desktop/DesktopShellFrame';
 import type { SessionStats } from './AdminDashboard';
 import type { TabId as LegalTabId } from './LegalWindow';
 
@@ -213,10 +216,11 @@ export const Desktop: React.FC = () => {
     return false;
   });
 
-  // Boot Animation State (bypassed in safe mode)
+  // Boot Animation State (bypassed in safe mode and inside installed Desktop App)
   const [showBootAnimation, setShowBootAnimation] = useState(() => {
     if (typeof window !== 'undefined') {
       if (new URLSearchParams(window.location.search).get('mode') === 'safe') return false;
+      if (isDesktopApp()) return false;
     }
     return true;
   });
@@ -668,7 +672,47 @@ export const Desktop: React.FC = () => {
   const activeWindowId = windowOrder[windowOrder.length - 1] || null;
   const isMacTheme = activeTheme === 'macos-glass';
 
+  const handleOpenDesktopFile = async (file: OpenedDesktopFile) => {
+    const ext = file.fileName.split('.').pop()?.toLowerCase() || '';
+    if ((ext === 'sqlite' || ext === 'db') && file.isBinary && Array.isArray(file.bytes)) {
+      await sqlWorkerClient.importSqliteBinary(new Uint8Array(file.bytes));
+      focusWindow('ide');
+      return;
+    }
+    if (ext === 'sql' && typeof file.textContent === 'string') {
+      setQueryText(file.textContent);
+      focusWindow('ide');
+      return;
+    }
+    if ((ext === 'csv' || ext === 'tsv' || ext === 'json') && typeof file.textContent === 'string') {
+      const parsed = parseTabularFile(file.fileName, file.textContent);
+      await sqlWorkerClient.importTabular(parsed.tableName, parsed.columns, parsed.rows);
+      setQueryText(`SELECT * FROM "${parsed.tableName}" LIMIT 50;`);
+      focusWindow('ide');
+    }
+  };
+
+  const handleOpenDesktopDeepLink = (rawUrl: string) => {
+    try {
+      const parsed = new URL(rawUrl);
+      const pvp = parsed.searchParams.get('pvp');
+      const ghost = parsed.searchParams.get('ghost');
+      if (pvp) {
+        setPvpInviteParam(pvp);
+        focusWindow('challenges');
+      } else if (ghost) {
+        setGhostInviteParam(ghost);
+        focusWindow('challenges');
+      }
+    } catch {}
+  };
+
   return (
+    <DesktopShellFrame
+      activeTitle={activeWindowId === 'challenges' ? 'ExNihilo SQL Challenge Arena' : 'ExNihilo 95 SQL Studio'}
+      onOpenDesktopFile={handleOpenDesktopFile}
+      onOpenDeepLink={handleOpenDesktopDeepLink}
+    >
     <div className={`win95-desktop ${isMacTheme ? 'macos-desktop-layout' : ''}`}>
       {/* Safe Mode Watermarks and Top Recovery Banner */}
       {isSafeMode && (
@@ -866,7 +910,7 @@ export const Desktop: React.FC = () => {
               className="mac-attribution-link"
               onClick={(e) => {
                 e.stopPropagation();
-                window.open('https://github.com/Mrityunjai-hue', '_blank');
+                openExternalSafe('https://github.com/Mrityunjai-hue');
               }}
             >
               Mrityunjai
@@ -879,7 +923,7 @@ export const Desktop: React.FC = () => {
               className="mac-attribution-link"
               onClick={(e) => {
                 e.stopPropagation();
-                window.open('https://n8n-ds-community.netlify.app/', '_blank');
+                openExternalSafe('https://n8n-ds-community.netlify.app/');
               }}
             >
               N8N Data Science Community
@@ -908,7 +952,7 @@ export const Desktop: React.FC = () => {
                 className="win95-3d-badge-link"
                 onClick={(e) => {
                   e.stopPropagation();
-                  window.open('https://github.com/Mrityunjai-hue', '_blank');
+                  openExternalSafe('https://github.com/Mrityunjai-hue');
                 }}
               >
                 Mrityunjai
@@ -921,7 +965,7 @@ export const Desktop: React.FC = () => {
                 className="win95-3d-badge-link"
                 onClick={(e) => {
                   e.stopPropagation();
-                  window.open('https://n8n-ds-community.netlify.app/', '_blank');
+                  openExternalSafe('https://n8n-ds-community.netlify.app/');
                 }}
               >
                 N8N Data Science Community
@@ -1634,5 +1678,6 @@ export const Desktop: React.FC = () => {
         />
       )}
     </div>
+    </DesktopShellFrame>
   );
 };

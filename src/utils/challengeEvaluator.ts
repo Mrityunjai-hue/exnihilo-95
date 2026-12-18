@@ -94,6 +94,15 @@ export async function evaluateChallengeSubmission(
   dialect?: Dialect
 ): Promise<EvaluationResult> {
   const startTime = performance.now();
+  if (typeof userSql !== 'string' || userSql.length > 65536) {
+    return {
+      isCorrect: false,
+      status: 'SYNTAX_ERROR',
+      errorMessage: 'SQL submission must be a valid string under 64 KB.',
+      runtimeMs: 0,
+      expectedOutput: challenge.expectedOutput,
+    };
+  }
   let db: SqlJsDatabase | null = null;
 
   try {
@@ -279,7 +288,19 @@ export async function evaluateChallengeSubmission(
                 : '*';
             tcRes = tcDb.exec(`SELECT ${colProjection} FROM "${targetTable.replace(/"/g, '')}";`);
           }
+          const tcCols = tcRes[0]?.columns || [];
           const tcUserRows = tcRes[0]?.values || [];
+          const tcExpCols = tc.expectedOutput.columns || [];
+
+          if (tcExpCols.length > 0 && tcCols.length !== tcExpCols.length) {
+            return {
+              isCorrect: false,
+              status: 'COLUMN_MISMATCH',
+              errorMessage: `Failed on hidden edge case #${i + 1} (${tc.name}): Expected ${tcExpCols.length} columns [${tcExpCols.join(', ')}], got ${tcCols.length}.`,
+              runtimeMs,
+              expectedOutput: challenge.expectedOutput,
+            };
+          }
 
           if (tcUserRows.length !== tc.expectedOutput.rows.length) {
             return {
@@ -291,26 +312,40 @@ export async function evaluateChallengeSubmission(
             };
           }
 
-          // Check multiset matching on hidden case
-          const matchedTc = new Set<number>();
-          for (const uRow of tcUserRows) {
-            let matched = false;
-            for (let eIdx = 0; eIdx < tc.expectedOutput.rows.length; eIdx++) {
-              if (matchedTc.has(eIdx)) continue;
-              if (rowsMatch(uRow, tc.expectedOutput.rows[eIdx])) {
-                matchedTc.add(eIdx);
-                matched = true;
-                break;
+          if (requireStrictOrder) {
+            for (let r = 0; r < tc.expectedOutput.rows.length; r++) {
+              if (!rowsMatch(tcUserRows[r], tc.expectedOutput.rows[r])) {
+                return {
+                  isCorrect: false,
+                  status: 'WRONG_ANSWER',
+                  errorMessage: `Failed on hidden edge case #${i + 1} (${tc.name}): Row ${r + 1} mismatch (ORDER BY required).`,
+                  runtimeMs,
+                  expectedOutput: challenge.expectedOutput,
+                };
               }
             }
-            if (!matched) {
-              return {
-                isCorrect: false,
-                status: 'WRONG_ANSWER',
-                errorMessage: `Failed on hidden edge case #${i + 1} (${tc.name}): Produced unexpected values on edge case dataset.`,
-                runtimeMs,
-                expectedOutput: challenge.expectedOutput,
-              };
+          } else {
+            // Check multiset matching on hidden case
+            const matchedTc = new Set<number>();
+            for (const uRow of tcUserRows) {
+              let matched = false;
+              for (let eIdx = 0; eIdx < tc.expectedOutput.rows.length; eIdx++) {
+                if (matchedTc.has(eIdx)) continue;
+                if (rowsMatch(uRow, tc.expectedOutput.rows[eIdx])) {
+                  matchedTc.add(eIdx);
+                  matched = true;
+                  break;
+                }
+              }
+              if (!matched) {
+                return {
+                  isCorrect: false,
+                  status: 'WRONG_ANSWER',
+                  errorMessage: `Failed on hidden edge case #${i + 1} (${tc.name}): Produced unexpected values on edge case dataset.`,
+                  runtimeMs,
+                  expectedOutput: challenge.expectedOutput,
+                };
+              }
             }
           }
         } finally {

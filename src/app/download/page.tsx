@@ -195,11 +195,66 @@ FROM employees e;
               <div style={{ fontSize: '42px' }}>💽</div>
               <div style={{ flex: 1, fontSize: '11px', lineHeight: '1.45' }}>
                 <h2 style={{ margin: '0 0 4px 0', fontSize: '14px', color: '#000080' }}>
-                  Install ExNihilo 95 Offline PWA on Your Device
+                  Install ExNihilo 95 Offline PWA or Native Desktop App (.exe)
                 </h2>
                 <div>
-                  ExNihilo 95 runs 100% in-browser using compiled SQLite WebAssembly. No database servers, background daemons, or telemetry required. You can install it directly onto your desktop or mobile device as a Progressive Web App (PWA) with full offline caching, or download starter kits.
+                  ExNihilo 95 runs 100% locally using compiled SQLite WebAssembly — zero paid servers, zero setup, and works offline. Download the lightweight Rust + Tauri Windows <strong>.exe</strong> (opens straight into the curved Mac-style Refractive Glass Slab) or install the browser PWA.
                 </div>
+              </div>
+            </div>
+
+            {/* Native Windows Desktop App (.exe) Download Card */}
+            <div
+              className="win95-window"
+              style={{
+                padding: '12px 14px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '14px',
+                flexWrap: 'wrap',
+                border: '2px solid #1d4ed8',
+              }}
+            >
+              <div style={{ flex: '1 1 320px', fontSize: '11px', lineHeight: '1.45' }}>
+                <div style={{ fontWeight: 'bold', fontSize: '13px', color: '#000080', marginBottom: '3px' }}>
+                  Native Desktop Application — Windows (.exe, ~15 MB)
+                </div>
+                <div style={{ color: '#333' }}>
+                  Curved 20px Glass Slab window, Chrome/Edge offline engine, double-click <code>.sql</code> / <code>.sqlite</code> files, and <code>exnihilo://</code> PvP invite support. Includes full Start Menu &amp; Windows Settings uninstaller. Free &amp; open source via GitHub Releases.
+                </div>
+                <div style={{ fontSize: '10px', color: '#555', marginTop: '4px' }}>
+                  Unsigned OSS release note: if Windows SmartScreen prompts on first open, click <strong>More info</strong> &rarr; <strong>Run anyway</strong> (or verify SHA-256 checksum).
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <a
+                  href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest/download/ExNihilo-95-Setup-x64.exe"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="win95-button"
+                  style={{ padding: '6px 12px', fontWeight: 'bold', textDecoration: 'none', color: '#ffffff', background: '#1d4ed8' }}
+                >
+                  Download Setup (.exe)
+                </a>
+                <a
+                  href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest/download/ExNihilo-95-Portable.exe"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="win95-button"
+                  style={{ padding: '6px 12px', fontWeight: 'bold', textDecoration: 'none', color: '#000000' }}
+                >
+                  Portable (.exe)
+                </a>
+                <a
+                  href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="win95-button"
+                  style={{ padding: '6px 10px', textDecoration: 'none', color: '#000000' }}
+                >
+                  Releases &amp; SHA-256
+                </a>
               </div>
             </div>
 

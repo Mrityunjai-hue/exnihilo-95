@@ -20,7 +20,7 @@
  */
 
 export function formatSql(sql: string): string {
-  if (!sql || !sql.trim()) return sql;
+  if (!sql || !sql.trim() || sql.length > 100_000) return sql;
 
   // 1. Mask literals and comments
   const tokens: string[] = [];

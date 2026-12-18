@@ -55,4 +55,10 @@ python/build/
 __pycache__/
 *.pyc
 
+# desktop build artifacts
+.desktop-stage/
+src-tauri/frontend-dist/
+src-tauri/target/
+src-tauri/gen/
+
 

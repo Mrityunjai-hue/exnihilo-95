@@ -10,6 +10,8 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "src-tauri/**",
+    ".desktop-stage/**",
     "next-env.d.ts",
     ".agents/**",
     "scratch/**",

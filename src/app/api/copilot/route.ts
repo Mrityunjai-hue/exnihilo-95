@@ -30,6 +30,7 @@ const SQL_COPILOT_SCHEMA = {
 };
 
 const SHARED_DAILY_LIMIT = 5;
+const MAX_QUOTA_ENTRIES = 10_000;
 
 function getSharedQuotaStore(): Map<string, { day: string; count: number }> {
   const g = globalThis as unknown as { __exSharedQuotaMap?: Map<string, { day: string; count: number }> };
@@ -41,12 +42,24 @@ function getSharedQuotaStore(): Map<string, { day: string; count: number }> {
 
 function consumeSharedServerQuota(req: NextRequest): { allowed: boolean; remaining: number } {
   const forwarded = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'local';
-  const ip = forwarded.split(',')[0].trim() || 'local';
+  const ip = forwarded.split(',')[0].trim().slice(0, 64) || 'local';
   const day = new Date().toISOString().slice(0, 10);
   const store = getSharedQuotaStore();
   const entry = store.get(ip);
 
   if (!entry || entry.day !== day) {
+    if (!entry && store.size >= MAX_QUOTA_ENTRIES) {
+      // Evict stale-day entries first, then oldest entry to keep O(1) bounded memory under millions of users
+      for (const [k, v] of store.entries()) {
+        if (v.day !== day) store.delete(k);
+        if (store.size < MAX_QUOTA_ENTRIES) break;
+      }
+      while (store.size >= MAX_QUOTA_ENTRIES) {
+        const oldest = store.keys().next().value;
+        if (!oldest) break;
+        store.delete(oldest);
+      }
+    }
     store.set(ip, { day, count: 1 });
     return { allowed: true, remaining: SHARED_DAILY_LIMIT - 1 };
   }
@@ -61,7 +74,16 @@ function consumeSharedServerQuota(req: NextRequest): { allowed: boolean; remaini
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const rawBody = await req.text();
+    if (rawBody.length > 65536) {
+      return NextResponse.json({ ok: false, error: 'Request payload exceeds 64 KB limit' }, { status: 413 });
+    }
+    let body: any;
+    try {
+      body = rawBody ? JSON.parse(rawBody) : {};
+    } catch {
+      return NextResponse.json({ ok: false, error: 'Malformed JSON body' }, { status: 400 });
+    }
     // SECURITY: never log apiKey, userApiKey, or raw body
     const {
       prompt,
@@ -118,8 +140,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Enforce hard server-side 5/day courtesy limit when using the shared server key
-    if (!hasUserKey && !isRepairMode) {
+    // Enforce hard server-side 5/day courtesy limit across ALL modes when using the shared server key
+    if (!hasUserKey) {
       const quota = consumeSharedServerQuota(req);
       if (!quota.allowed) {
         return NextResponse.json(

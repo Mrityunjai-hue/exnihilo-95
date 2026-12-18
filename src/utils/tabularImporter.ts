@@ -185,29 +185,39 @@ export function parseTabularFile(
   rawContent: string
 ): ParsedTableDataset {
   const tableName = sanitizeTableName(fileName);
+  const safeContent = typeof rawContent === 'string' && rawContent.length > 10 * 1024 * 1024
+    ? rawContent.slice(0, 10 * 1024 * 1024)
+    : (rawContent || '');
   const ext = fileName.split('.').pop()?.toLowerCase() || '';
 
   if (ext === 'json') {
     try {
-      const parsed = JSON.parse(rawContent);
+      const parsed = JSON.parse(safeContent);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        if (typeof parsed[0] === 'object' && parsed[0] !== null && !Array.isArray(parsed[0])) {
+        const firstValidObj = parsed.find((item) => item && typeof item === 'object' && !Array.isArray(item));
+        if (firstValidObj) {
           const headerSet = new Set<string>();
           for (const item of parsed.slice(0, 50)) {
-            if (item && typeof item === 'object') {
-              Object.keys(item).forEach((k) => headerSet.add(k));
+            if (item && typeof item === 'object' && !Array.isArray(item)) {
+              for (const k of Object.keys(item)) {
+                if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') {
+                  headerSet.add(k);
+                }
+              }
             }
           }
           const headers = Array.from(headerSet);
-          const rows = parsed.map((item) =>
-            headers.map((h) => (item[h] !== undefined ? item[h] : null))
-          );
-          const columns = inferColumnTypes(headers, rows);
-          return { tableName, columns, rows, format: 'json' };
+          if (headers.length > 0) {
+            const rows = parsed
+              .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+              .map((item) => headers.map((h) => (Object.prototype.hasOwnProperty.call(item, h) && item[h] !== undefined ? item[h] : null)));
+            const columns = inferColumnTypes(headers, rows);
+            return { tableName, columns, rows, format: 'json' };
+          }
         } else if (Array.isArray(parsed[0])) {
           // Matrix: first row as headers
           const headers = parsed[0].map(String);
-          const rows = parsed.slice(1);
+          const rows = parsed.slice(1).filter((r) => Array.isArray(r));
           const columns = inferColumnTypes(headers, rows);
           return { tableName, columns, rows, format: 'json' };
         }
@@ -216,7 +226,7 @@ export function parseTabularFile(
   }
 
   const delimiter = ext === 'tsv' ? '\t' : ',';
-  const parsedRows = parseDelimitedText(rawContent, delimiter);
+  const parsedRows = parseDelimitedText(safeContent, delimiter);
 
   if (parsedRows.length === 0) {
     return {

@@ -12,6 +12,7 @@ import {
 } from './pvpEngine';
 import type { PvpPlayerIdentity } from './pvpIdentity';
 import type { EvaluationResult } from './challengeEvaluator';
+import { getPvpSignalEndpoint } from './desktopRuntime';
 
 export type NatStatus = 'checking' | 'p2p-ready' | 'relay-only' | 'unavailable';
 
@@ -215,7 +216,7 @@ export class PvpRoomTransport {
   public async startHostRelay(): Promise<void> {
     if (!this.isHost || this.destroyed) return;
     try {
-      await fetch('/api/pvp/signal', {
+      await fetch(getPvpSignalEndpoint(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -242,7 +243,7 @@ export class PvpRoomTransport {
   private async pollHostSignals(): Promise<void> {
     if (this.destroyed || !this.isHost) return;
     try {
-      const res = await fetch(`/api/pvp/signal?roomCode=${encodeURIComponent(this.roomCode)}`, {
+      const res = await fetch(`${getPvpSignalEndpoint()}?roomCode=${encodeURIComponent(this.roomCode)}`, {
         cache: 'no-store',
       });
       if (!res.ok) return;
@@ -256,7 +257,7 @@ export class PvpRoomTransport {
           this.handledOfferTimes.set(guestId, offer.updatedAt);
           const answerSdp = await this.acceptGuestOffer(guestId, offer.sdp);
           if (answerSdp) {
-            await fetch('/api/pvp/signal', {
+            await fetch(getPvpSignalEndpoint(), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -342,7 +343,7 @@ export class PvpRoomTransport {
       if (!sdp) return null;
 
       if (connectViaRelay) {
-        const res = await fetch('/api/pvp/signal', {
+        const res = await fetch(getPvpSignalEndpoint(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -380,7 +381,7 @@ export class PvpRoomTransport {
   private async pollGuestAnswer(): Promise<void> {
     if (this.destroyed || this.isHost) return;
     try {
-      const res = await fetch(`/api/pvp/signal?roomCode=${encodeURIComponent(this.roomCode)}`, {
+      const res = await fetch(`${getPvpSignalEndpoint()}?roomCode=${encodeURIComponent(this.roomCode)}`, {
         cache: 'no-store',
       });
       if (!res.ok) return;

@@ -33,7 +33,7 @@ import {
   extractRecursiveCtes,
 } from './parser';
 import { inferSchema, InferredSchemaMap, DEFAULT_COLUMNS, TableSchema, SQLITE_DDL, alignForeignKeySchemaTypes } from './inference';
-import { inferSchemaCached } from './inferenceCache';
+import { inferSchemaCached, cloneSchemaMap } from './inferenceCache';
 
 import { buildTableGenerationPlan } from './relationships';
 import { generateSyntheticDataset, GeneratorOptions, generateCreateTableSql, generateInsertSql } from './generator';
@@ -915,7 +915,11 @@ export class SQLExecutor {
         this.isRehydrated = true;
         await this.rehydrateUserCatalog();
       }
-    })();
+    })().catch((err) => {
+      // Allow clean retry on subsequent calls if initialization failed transiently
+      this.initPromise = null;
+      throw err;
+    });
 
     return this.initPromise;
   }
@@ -984,6 +988,19 @@ export class SQLExecutor {
       }
     }
     this.catalog.reset();
+  }
+
+  /**
+   * Releases SQLite WASM heap memory completely for short-lived/stateless executors.
+   */
+  dispose(): void {
+    if (this.db) {
+      try {
+        this.db.close();
+      } catch {}
+      this.db = null;
+    }
+    this.initPromise = null;
   }
 
   private hasTableInSqlite(tableName: string): boolean {
@@ -1119,7 +1136,14 @@ export class SQLExecutor {
           for (const row of rows) {
             const rowValues = columns.map((_, i) => {
               const v = row[i];
-              return (typeof v === 'number' || typeof v === 'string') ? v : v == null ? null : String(v);
+              if (typeof v === 'number' || typeof v === 'string') return v;
+              if (typeof v === 'boolean') return v ? 1 : 0;
+              if (v == null) return null;
+              try {
+                return JSON.stringify(v);
+              } catch {
+                return String(v);
+              }
             });
             stmt.run(rowValues);
           }
@@ -1231,6 +1255,35 @@ export class SQLExecutor {
     options:   ExecutorOptions = {},
   ): Promise<ExecutionResult> {
     const startTime = performance.now();
+    if (typeof queryText !== 'string') {
+      return {
+        ok: false,
+        errorType: 'SYNTAX_ERROR',
+        message: 'Query text must be a string.',
+        executionTimeMs: performance.now() - startTime,
+      };
+    }
+    if (queryText.length > 131072) {
+      return {
+        ok: false,
+        errorType: 'SYNTAX_ERROR',
+        message: 'Query exceeds maximum supported length (128 KB).',
+        executionTimeMs: performance.now() - startTime,
+      };
+    }
+
+    const boundedOptions: ExecutorOptions = {
+      ...options,
+      rowsPerTable:
+        options.rowsPerTable !== undefined && Number.isFinite(options.rowsPerTable)
+          ? Math.min(1000, Math.max(1, Math.floor(options.rowsPerTable)))
+          : options.rowsPerTable,
+      tableCap:
+        options.tableCap !== undefined && Number.isFinite(options.tableCap)
+          ? Math.min(50, Math.max(1, Math.floor(options.tableCap)))
+          : options.tableCap,
+    };
+
     await this.init();
 
     if (!this.db) {
@@ -1455,18 +1508,18 @@ export class SQLExecutor {
     // ── 3. Infer & Materialize Missing Tables ─────────────────────────────────
     if (missingTables.length > 0) {
       try {
-        const inferredSchemas = inferSchemaCached(trimmedQuery, dialect);
+        const inferredSchemas = cloneSchemaMap(inferSchemaCached(trimmedQuery, dialect));
         const plan = buildTableGenerationPlan(trimmedQuery, dialect, missingTables);
         alignForeignKeySchemaTypes(inferredSchemas, plan.relationships);
 
         const neededRows = (extractedPredicates.requestedLimit || 0) + (extractedPredicates.requestedOffset || 0);
         const autoScaledRows =
-          options?.rowsPerTable === undefined && neededRows > 20
+          boundedOptions?.rowsPerTable === undefined && neededRows > 20
             ? Math.min(100, neededRows)
-            : options?.rowsPerTable;
+            : boundedOptions?.rowsPerTable;
 
         const dataset = generateSyntheticDataset(inferredSchemas, plan, {
-          ...options,
+          ...boundedOptions,
           ...(autoScaledRows !== undefined ? { rowsPerTable: autoScaledRows } : {}),
           predicates: extractedPredicates,
         });
@@ -1524,7 +1577,8 @@ export class SQLExecutor {
       // Sync row counts for all catalog entries from SQLite WASM database
       for (const entry of this.catalog.getAll()) {
         try {
-          const cntRes = this.db.exec(`SELECT COUNT(*) FROM "${entry.tableName}";`);
+          const safeTbl = entry.tableName.replace(/"/g, '""');
+          const cntRes = this.db.exec(`SELECT COUNT(*) FROM "${safeTbl}";`);
           if (cntRes.length > 0 && cntRes[0].values.length > 0) {
             entry.rowCount = Number(cntRes[0].values[0][0]);
           }
@@ -1551,7 +1605,8 @@ export class SQLExecutor {
 
           if (selectCols.length === 0 && allReferencedTables.length > 0) {
             try {
-              const pragmaRes = this.db.exec(`PRAGMA table_info("${allReferencedTables[0]}");`);
+              const safeRef = allReferencedTables[0].replace(/"/g, '""');
+              const pragmaRes = this.db.exec(`PRAGMA table_info("${safeRef}");`);
               if (pragmaRes.length > 0 && Array.isArray(pragmaRes[0].values)) {
                 selectCols = pragmaRes[0].values.map((v: any) => String(v[1]));
               }
@@ -1641,7 +1696,7 @@ export class SQLExecutor {
             const fallbackDataset = generateSyntheticDataset(
               new Map([[fallbackTable, fallbackSchema]]),
               fallbackPlan,
-              options
+              boundedOptions
             );
 
             const fallbackData = fallbackDataset.get(fallbackTable);
@@ -1735,7 +1790,7 @@ export class SQLExecutor {
     const db = this.catalog.getDatabase(trimmed);
     if (db) {
       for (const tableName of Array.from(db.tables.keys())) {
-        try { this.db.run(`DROP TABLE IF EXISTS ${tableName};`); } catch { /* ignore */ }
+        try { this.db.run(`DROP TABLE IF EXISTS "${tableName.replace(/"/g, '""')}";`); } catch { /* ignore */ }
       }
     }
     this.catalog.dropDatabase(trimmed);
@@ -1851,7 +1906,7 @@ export class SQLExecutor {
     if (!this.db) return false;
 
     try {
-      this.db.run(`DROP TABLE IF EXISTS ${safeTable};`);
+      this.db.run(`DROP TABLE IF EXISTS "${safeTable.replace(/"/g, '""')}";`);
     } catch { /* ignore */ }
 
     this.catalog.delete(safeTable, dbName);

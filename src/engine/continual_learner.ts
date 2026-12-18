@@ -25,6 +25,7 @@ export interface LearnedTableMemory {
 }
 
 const STORAGE_KEY = 'exnihilo_ml_experience';
+const MAX_LEARNED_TABLES = 200;
 
 class ContinualLearner {
   private memory: Map<string, LearnedTableMemory> = new Map();
@@ -40,13 +41,17 @@ class ContinualLearner {
       if (typeof window !== 'undefined' && window.localStorage) {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
-          const parsed: LearnedTableMemory[] = JSON.parse(raw);
-          parsed.forEach((item) => {
-            this.memory.set(item.tableName.toLowerCase(), item);
-          });
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            parsed.slice(0, MAX_LEARNED_TABLES).forEach((item) => {
+              if (item && typeof item.tableName === 'string' && Array.isArray(item.columns)) {
+                this.memory.set(item.tableName.toLowerCase(), item);
+              }
+            });
+          }
         }
       }
-    } catch (e) {
+    } catch {
       // In SSR or restricted storage environments, memory store gracefully handles learning
     }
     this.isLoaded = true;
@@ -94,6 +99,11 @@ class ContinualLearner {
         });
       }
     });
+
+    if (!this.memory.has(key) && this.memory.size >= MAX_LEARNED_TABLES) {
+      const oldest = this.memory.keys().next().value;
+      if (oldest) this.memory.delete(oldest);
+    }
 
     this.memory.set(key, {
       tableName: rawTableName,
