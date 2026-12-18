@@ -50,15 +50,18 @@ export const ContributorsWindow: React.FC<ContributorsWindowProps> = ({
   onMinimize,
   onFocus,
 }) => {
-  const { position, handleMouseDown } = useDraggable({ x: 120, y: 55 });
+  const { position, handleMouseDown, windowRef, fitWidth, fitHeight, maxWidth, maxHeight } = useDraggable(
+    { x: 90, y: 28 },
+    { preferredWidth: 680, preferredHeight: 520, margin: 10 }
+  );
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [isMaximized, setIsMaximized] = useState(false);
 
   if (!isOpen) return null;
 
   const windowStyle: React.CSSProperties = isMaximized
-    ? { position: 'fixed', top: 0, left: 0, width: '100vw', height: 'calc(100vh - 36px)', zIndex: 1000, display: isMinimized ? 'none' : 'flex', flexDirection: 'column' }
-    : { position: 'absolute', top: position.y, left: position.x, width: '680px', height: '520px', zIndex, display: isMinimized ? 'none' : 'flex', flexDirection: 'column' };
+    ? { position: 'fixed', top: 0, left: 0, width: '100%', height: 'calc(100% - 30px)', maxWidth: '100%', maxHeight: 'calc(100% - 30px)', zIndex: 1000, display: isMinimized ? 'none' : 'flex', flexDirection: 'column', boxSizing: 'border-box', overflow: 'hidden' }
+    : { position: 'absolute', top: position.y, left: position.x, width: `${fitWidth}px`, height: `${fitHeight}px`, maxWidth: `${maxWidth}px`, maxHeight: `${maxHeight}px`, zIndex, display: isMinimized ? 'none' : 'flex', flexDirection: 'column', boxSizing: 'border-box', overflow: 'hidden' };
 
   const tabs: { id: TabId; label: string }[] = [
     { id: 'overview',    label: '🚀 Overview' },
@@ -68,7 +71,7 @@ export const ContributorsWindow: React.FC<ContributorsWindowProps> = ({
   ];
 
   return (
-    <div className="win95-window" style={windowStyle} onMouseDown={onFocus}>
+    <div ref={windowRef} className="win95-window" style={windowStyle} onMouseDown={onFocus}>
       <div
         className="win95-titlebar"
         onMouseDown={(e) => {

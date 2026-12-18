@@ -932,122 +932,22 @@ export const Desktop: React.FC = () => {
           </div>
         </div>
       ) : (
-        /* Retro Windows Wallpaper Centerpiece (Adapts dynamically to theme) */
-        <div className="win95-wallpaper-center">
-          <div className="win95-3d-logo-box" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-            <ExNihiloLogo size={56} showText={true} />
-          </div>
-
-          <div className="win95-3d-subtitle">
-            Intelligent Zero-Config SQL Development Environment
-          </div>
-
-          <div className="win95-3d-badge">
-            <div className="win95-3d-badge-text" style={{ position: 'relative', zIndex: 10 }}>
-              👨‍💻 <strong>Built by:</strong>{' '}
-              <a
-                href="https://github.com/Mrityunjai-hue"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="win95-3d-badge-link"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openExternalSafe('https://github.com/Mrityunjai-hue');
-                }}
-              >
-                Mrityunjai
-              </a>
-              &nbsp;•&nbsp; 🌐 <strong>Powered by:</strong>{' '}
-              <a
-                href="https://n8n-ds-community.netlify.app/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="win95-3d-badge-link"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openExternalSafe('https://n8n-ds-community.netlify.app/');
-                }}
-              >
-                N8N Data Science Community
-              </a>{' '}
-              using AI
-            </div>
-
-            <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', marginTop: '6px' }}>
-              <button
-                className="win95-button"
-                style={{ fontSize: '11px', padding: '2px 8px' }}
-                onClick={() => focusWindow('ide')}
-              >
-                🗄️ Open SQL Studio
-              </button>
-              <button
-                className="win95-button"
-                style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                onClick={() => openArenaTab('practice')}
-              >
-                <TrophyCupIcon size={12} />
-                <span>Challenge Arena</span>
-              </button>
-              <button
-                className="win95-button"
-                style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                onClick={() => openArenaTab('interview')}
-              >
-                <TimerClockIcon size={12} />
-                <span>Mock Interview</span>
-              </button>
-              <button
-                className="win95-button"
-                style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                onClick={() => openArenaTab('pvp')}
-              >
-                <SwordsDuelIcon size={12} />
-                <span>PvP Friends</span>
-              </button>
-              <button
-                className="win95-button"
-                style={{ fontSize: '11px', padding: '2px 8px' }}
-                onClick={() => focusWindow('detective')}
-              >
-                🕵️ Case Files
-              </button>
-              <button
-                className="win95-button"
-                style={{ fontSize: '11px', padding: '2px 8px' }}
-                onClick={() => focusWindow('erd')}
-              >
-                🌐 Relation Visualizer
-              </button>
-              <button
-                className="win95-button"
-                style={{ fontSize: '11px', padding: '2px 8px' }}
-                onClick={() => focusWindow('sqlDictionary')}
-              >
-                📖 SQL Dictionary
-              </button>
-              <button
-                className="win95-button"
-                style={{ fontSize: '11px', padding: '2px 8px' }}
-                onClick={() => focusWindow('help')}
-              >
-                ❓ Query Tutorial
-              </button>
-              <button
-                className="win95-button"
-                style={{ fontSize: '11px', padding: '2px 8px' }}
-                onClick={() => setTourOpen(true)}
-              >
-                💡 Guided Tour
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Desktop Shortcut Icons for Retro Themes */}
-      {!isMacTheme && (
-        <div className="win95-icon-grid" style={{ position: 'relative', zIndex: 2 }}>
+        /* Retro Windows Non-Overlapping Desktop Stage: Icon Columns (Left) + Centerpiece (Right Free Canvas) */
+        <div
+          className="win95-desktop-stage"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            alignItems: 'stretch',
+            justifyContent: 'flex-start',
+            overflow: 'hidden',
+            pointerEvents: 'none',
+            zIndex: 1,
+          }}
+        >
+          {/* Desktop Shortcut Icons for Retro Themes */}
+          <div className="win95-icon-grid" style={{ position: 'relative', zIndex: 2, flexShrink: 0 }}>
           {/* Admin / Account Control Icon */}
           <div
             className="win95-desktop-icon"
@@ -1244,6 +1144,119 @@ export const Desktop: React.FC = () => {
           >
             <img src="/icons/recycle_bin.png" alt="Recycle Bin" />
             <span>Recycle Bin (Reset)</span>
+          </div>
+        </div>
+
+          {/* Centerpiece placed cleanly in remaining right space with flexWrap */}
+          <div className="win95-wallpaper-center">
+            <div className="win95-3d-logo-box" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+              <ExNihiloLogo size={56} showText={true} />
+            </div>
+
+            <div className="win95-3d-subtitle">
+              Intelligent Zero-Config SQL Development Environment
+            </div>
+
+            <div className="win95-3d-badge" style={{ maxWidth: '640px', width: '100%', boxSizing: 'border-box' }}>
+              <div className="win95-3d-badge-text" style={{ position: 'relative', zIndex: 10 }}>
+                👨‍💻 <strong>Built by:</strong>{' '}
+                <a
+                  href="https://github.com/Mrityunjai-hue"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="win95-3d-badge-link"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openExternalSafe('https://github.com/Mrityunjai-hue');
+                  }}
+                >
+                  Mrityunjai
+                </a>
+                &nbsp;•&nbsp; 🌐 <strong>Powered by:</strong>{' '}
+                <a
+                  href="https://n8n-ds-community.netlify.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="win95-3d-badge-link"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openExternalSafe('https://n8n-ds-community.netlify.app/');
+                  }}
+                >
+                  N8N Data Science Community
+                </a>{' '}
+                using AI
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center', marginTop: '8px' }}>
+                <button
+                  className="win95-button"
+                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                  onClick={() => focusWindow('ide')}
+                >
+                  🗄️ Open SQL Studio
+                </button>
+                <button
+                  className="win95-button"
+                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  onClick={() => openArenaTab('practice')}
+                >
+                  <TrophyCupIcon size={12} />
+                  <span>Challenge Arena</span>
+                </button>
+                <button
+                  className="win95-button"
+                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  onClick={() => openArenaTab('interview')}
+                >
+                  <TimerClockIcon size={12} />
+                  <span>Mock Interview</span>
+                </button>
+                <button
+                  className="win95-button"
+                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  onClick={() => openArenaTab('pvp')}
+                >
+                  <SwordsDuelIcon size={12} />
+                  <span>PvP Friends</span>
+                </button>
+                <button
+                  className="win95-button"
+                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                  onClick={() => focusWindow('detective')}
+                >
+                  🕵️ Case Files
+                </button>
+                <button
+                  className="win95-button"
+                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                  onClick={() => focusWindow('erd')}
+                >
+                  🌐 Relation Visualizer
+                </button>
+                <button
+                  className="win95-button"
+                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                  onClick={() => focusWindow('sqlDictionary')}
+                >
+                  📖 SQL Dictionary
+                </button>
+                <button
+                  className="win95-button"
+                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                  onClick={() => focusWindow('help')}
+                >
+                  ❓ Query Tutorial
+                </button>
+                <button
+                  className="win95-button"
+                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                  onClick={() => setTourOpen(true)}
+                >
+                  💡 Guided Tour
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

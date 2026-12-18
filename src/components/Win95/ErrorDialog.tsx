@@ -21,7 +21,10 @@ export const ErrorDialog: React.FC<ErrorDialogProps> = ({
   onClose,
   onFocus,
 }) => {
-  const { position, handleMouseDown } = useDraggable({ x: 260, y: 150 });
+  const { position, handleMouseDown, windowRef, fitWidth, maxWidth, maxHeight } = useDraggable(
+    { x: 200, y: 100 },
+    { preferredWidth: 460, margin: 10 }
+  );
   const [copied, setCopied] = useState(false);
 
   if (!error) return null;
@@ -48,14 +51,21 @@ export const ErrorDialog: React.FC<ErrorDialogProps> = ({
 
   return (
     <div
+      ref={windowRef}
       className="win95-window"
       style={{
         position: 'absolute',
         top: `${position.y}px`,
         left: `${position.x}px`,
-        width: '460px',
+        width: `${fitWidth}px`,
+        maxWidth: `${maxWidth}px`,
+        maxHeight: `${maxHeight}px`,
         zIndex,
         boxShadow: '4px 4px 16px rgba(0,0,0,0.6)',
+        boxSizing: 'border-box',
+        display: 'flex',
+        flexDirection: 'column',
+        overflowY: 'auto',
       }}
       onMouseDown={onFocus}
     >

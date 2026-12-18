@@ -56,7 +56,10 @@ export const SnapshotsDialog: React.FC<SnapshotsDialogProps> = ({
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  const { position, handleMouseDown } = useDraggable({ x: 120, y: 80 });
+  const { position, handleMouseDown, windowRef, fitWidth, maxWidth, maxHeight } = useDraggable(
+    { x: 100, y: 60 },
+    { preferredWidth: 560, margin: 10 }
+  );
 
   const loadSnapshots = useCallback(async () => {
     try {
@@ -177,14 +180,15 @@ export const SnapshotsDialog: React.FC<SnapshotsDialogProps> = ({
 
   const dialogContent = (
     <div
+      ref={isMobile ? undefined : windowRef}
       className="win95-window"
       style={{
         position: isMobile ? 'relative' : 'fixed',
-        left: isMobile ? 'auto' : `${Math.max(10, Math.min(position.x, (typeof window !== 'undefined' ? window.innerWidth : 800) - 580))}px`,
-        top: isMobile ? 'auto' : `${Math.max(10, Math.min(position.y, (typeof window !== 'undefined' ? window.innerHeight : 600) - 450))}px`,
-        width: isMobile ? '100%' : '560px',
-        maxWidth: isMobile ? '95vw' : '92vw',
-        maxHeight: isMobile ? '86dvh' : '90vh',
+        left: isMobile ? 'auto' : `${position.x}px`,
+        top: isMobile ? 'auto' : `${position.y}px`,
+        width: isMobile ? '100%' : `${fitWidth}px`,
+        maxWidth: isMobile ? 'calc(100% - 16px)' : `${maxWidth}px`,
+        maxHeight: isMobile ? '86dvh' : `${maxHeight}px`,
         zIndex: isMobile ? 1 : zIndex,
         boxShadow: '4px 4px 20px rgba(0,0,0,0.6)',
         display: 'flex',

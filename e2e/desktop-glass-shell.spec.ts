@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Phase 2: Desktop 20px Curved Refractive Glass Slab Shell', () => {
-  test('activates macos-glass automatically with 20px curved frame, traffic lights, and clean bounds in desktopPreview mode', async ({
+  test('keeps win95-classic default inside 20px Mac-style glass slab frame with zero window bounds overflow', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -10,13 +10,13 @@ test.describe('Phase 2: Desktop 20px Curved Refractive Glass Slab Shell', () => 
     const shell = page.getByTestId('desktop-glass-slab-shell');
     await expect(shell).toBeVisible({ timeout: 10000 });
 
-    // Must auto-apply desktop attributes and Mac-Glass theme without SSR flash
+    // Must activate 20px desktop glass shell while preserving Windows 95 Classic as default internal theme
     const attrs = await page.evaluate(() => ({
       desktopApp: document.documentElement.getAttribute('data-desktop-app'),
       theme: document.documentElement.getAttribute('data-theme'),
     }));
     expect(attrs.desktopApp).toBe('1');
-    expect(attrs.theme).toBe('macos-glass');
+    expect(attrs.theme).toBe('win95-classic');
 
     // Verify exact 20px Mac-style outer window curvature
     const radius = await shell.evaluate((el) => getComputedStyle(el).borderRadius);
@@ -35,6 +35,39 @@ test.describe('Phase 2: Desktop 20px Curved Refractive Glass Slab Shell', () => 
     await maxBtn.click();
     const restoredRadius = await shell.evaluate((el) => getComputedStyle(el).borderRadius);
     expect(restoredRadius).toBe('20px');
+
+    // Verify IDE window & taskbar stay strictly inside the desktop-slab-content bounding box at 1440x900 and 1080x700
+    for (const vp of [
+      { width: 1440, height: 900 },
+      { width: 1080, height: 700 },
+    ]) {
+      await page.setViewportSize(vp);
+      const ide = page.locator('#ide-window');
+      await expect(ide).toBeVisible({ timeout: 10000 });
+
+      const contentBox = await page.locator('.desktop-slab-content').boundingBox();
+      const ideBox = await ide.boundingBox();
+      const taskbarBox = await page.locator('.win95-taskbar').boundingBox();
+      const iconGridBox = await page.locator('.win95-icon-grid').boundingBox();
+      const badgeBox = await page.locator('.win95-3d-badge').boundingBox();
+
+      expect(contentBox).toBeTruthy();
+      expect(ideBox).toBeTruthy();
+      expect(taskbarBox).toBeTruthy();
+      expect(iconGridBox).toBeTruthy();
+      expect(badgeBox).toBeTruthy();
+
+      expect(ideBox!.x).toBeGreaterThanOrEqual(contentBox!.x - 1);
+      expect(ideBox!.y).toBeGreaterThanOrEqual(contentBox!.y - 1);
+      expect(ideBox!.x + ideBox!.width).toBeLessThanOrEqual(contentBox!.x + contentBox!.width + 1);
+      expect(ideBox!.y + ideBox!.height).toBeLessThanOrEqual(taskbarBox!.y + 1);
+      expect(taskbarBox!.x + taskbarBox!.width).toBeLessThanOrEqual(contentBox!.x + contentBox!.width + 1);
+      expect(taskbarBox!.y + taskbarBox!.height).toBeLessThanOrEqual(contentBox!.y + contentBox!.height + 1);
+
+      // Zero overlap between left desktop shortcut columns and centerpiece quick-launch card
+      expect(badgeBox!.x).toBeGreaterThanOrEqual(iconGridBox!.x + iconGridBox!.width - 1);
+      expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(contentBox!.x + contentBox!.width + 1);
+    }
 
     // Verify SQL Studio and fixed elements stay strictly inside curved slab bounding box
     const box = await shell.boundingBox();

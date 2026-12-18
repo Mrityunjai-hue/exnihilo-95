@@ -26,7 +26,10 @@ export const ShutDownDialog: React.FC<ShutDownDialogProps> = ({
   onFocus,
 }) => {
   const [selectedOption, setSelectedOption] = useState<'restart' | 'clear' | 'closeAll'>('restart');
-  const { position, handleMouseDown } = useDraggable({ x: 300, y: 180 });
+  const { position, handleMouseDown, windowRef, fitWidth, maxWidth, maxHeight } = useDraggable(
+    { x: 220, y: 120 },
+    { preferredWidth: 380, margin: 10 }
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -52,14 +55,21 @@ export const ShutDownDialog: React.FC<ShutDownDialogProps> = ({
 
   return (
     <div
+      ref={windowRef}
       className="win95-window"
       style={{
         position: 'absolute',
         top: `${position.y}px`,
         left: `${position.x}px`,
-        width: '380px',
+        width: `${fitWidth}px`,
+        maxWidth: `${maxWidth}px`,
+        maxHeight: `${maxHeight}px`,
         zIndex,
         boxShadow: '4px 4px 16px rgba(0,0,0,0.6)',
+        boxSizing: 'border-box',
+        display: 'flex',
+        flexDirection: 'column',
+        overflowY: 'auto',
       }}
       onMouseDown={onFocus}
     >

@@ -72,7 +72,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Detected Region
   const region = detectRegion();
 
-  const { position, handleMouseDown } = useDraggable({ x: 160, y: 50 });
+  const { position, handleMouseDown, windowRef, fitWidth, maxWidth, maxHeight } = useDraggable(
+    { x: 120, y: 30 },
+    { preferredWidth: 620, margin: 10 }
+  );
 
   // Format session duration
   const [elapsedText, setElapsedText] = useState('0m');
@@ -207,14 +210,21 @@ ${
   return (
     <>
       <div
+        ref={windowRef}
         id="admin-window"
         className="win95-window"
         style={{
           position: 'absolute',
           top: `${position.y}px`,
           left: `${position.x}px`,
-          width: '620px',
+          width: `${fitWidth}px`,
+          maxWidth: `${maxWidth}px`,
+          maxHeight: `${maxHeight}px`,
           zIndex,
+          boxSizing: 'border-box',
+          display: 'flex',
+          flexDirection: 'column',
+          overflowY: 'auto',
         }}
         onMouseDown={onFocus}
       >

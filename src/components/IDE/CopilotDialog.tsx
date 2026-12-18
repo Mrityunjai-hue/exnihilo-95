@@ -214,7 +214,10 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
         className="win95-window"
         style={{
           width: '520px',
-          maxWidth: '95vw',
+          maxWidth: 'calc(100% - 16px)',
+          maxHeight: 'calc(100% - 16px)',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
           boxShadow: '4px 4px 12px rgba(0,0,0,0.5)',

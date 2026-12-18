@@ -161,6 +161,9 @@ export const DesktopShellFrame: React.FC<DesktopShellFrameProps> = ({
     } else {
       setIsMaximized((prev) => !prev);
     }
+    if (typeof window !== 'undefined') {
+      requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    }
   };
 
   const togglePerf = () => {

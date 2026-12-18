@@ -104,7 +104,7 @@ html, body {
 /* Desktop Background */
 .win95-desktop {
   position: relative;
-  width: 100vw;
+  width: 100%;
   height: calc(100vh - 30px);
   background: var(--w95-desktop-bg, #008080);
   overflow: hidden;
@@ -112,10 +112,10 @@ html, body {
 
 /* 3D Desktop Centerpiece / Wallpaper */
 .win95-wallpaper-center {
-  position: absolute;
-  top: 50%;
-  left: 55%;
-  transform: translate(-50%, -50%);
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -124,8 +124,8 @@ html, body {
   z-index: 1;
   pointer-events: none;
   user-select: none;
-  max-width: 800px;
-  width: 85%;
+  padding: 16px 24px;
+  box-sizing: border-box;
 }
 
 .win95-3d-logo-box {
@@ -252,15 +252,17 @@ html, body {
 
 /* Desktop Icons */
 .win95-icon-grid {
-  display: flex;
-  flex-direction: column;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: 12px;
-  padding: 16px 16px 48px 16px;
-  height: calc(100vh - 44px);
-  max-height: calc(100vh - 44px);
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(auto-fill, minmax(74px, 1fr));
+  grid-auto-columns: 82px;
+  gap: 6px 8px;
+  padding: 12px 10px 14px 12px;
+  height: 100%;
+  max-height: 100%;
+  width: fit-content;
   box-sizing: border-box;
+  align-content: start;
   pointer-events: none;
   overflow: hidden;
 }
@@ -269,8 +271,9 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 82px;
-  padding: 6px 4px;
+  justify-content: center;
+  width: 80px;
+  padding: 4px 3px;
   cursor: pointer;
   text-align: center;
   color: #ffffff;
@@ -278,6 +281,7 @@ html, body {
   border: 1px solid transparent;
   pointer-events: auto;
   border-radius: 2px;
+  box-sizing: border-box;
 }
 
 .win95-desktop-icon:hover {
@@ -291,10 +295,10 @@ html, body {
 }
 
 .win95-desktop-icon img {
-  width: 48px;
-  height: 48px;
+  width: 38px;
+  height: 38px;
   object-fit: contain;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   filter: drop-shadow(2px 3px 4px rgba(0, 0, 0, 0.6));
@@ -485,7 +489,8 @@ html, body {
   position: fixed;
   bottom: 0;
   left: 0;
-  width: 100vw;
+  width: 100%;
+  box-sizing: border-box;
   height: 30px;
   background-color: var(--w95-gray);
   border-top: 2px solid var(--w95-white);

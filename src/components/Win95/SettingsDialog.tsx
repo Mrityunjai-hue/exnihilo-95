@@ -53,7 +53,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     }
     return '5000';
   });
-  const { position, handleMouseDown } = useDraggable({ x: 220, y: 110 });
+  const { position, handleMouseDown, windowRef, fitWidth, maxWidth, maxHeight } = useDraggable(
+    { x: 160, y: 60 },
+    { preferredWidth: 460, margin: 10 }
+  );
   const { activeTheme, setTheme, typographyMode, setTypographyMode } = useTheme();
 
   const handleTimeoutChange = (ms: string) => {
@@ -94,14 +97,21 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
   return (
     <div
+      ref={windowRef}
       id="settings-window"
       className="win95-window"
       style={{
         position: 'absolute',
         top: `${position.y}px`,
         left: `${position.x}px`,
-        width: '460px',
+        width: `${fitWidth}px`,
+        maxWidth: `${maxWidth}px`,
+        maxHeight: `${maxHeight}px`,
         zIndex,
+        boxSizing: 'border-box',
+        display: 'flex',
+        flexDirection: 'column',
+        overflowY: 'auto',
       }}
       onMouseDown={onFocus}
     >

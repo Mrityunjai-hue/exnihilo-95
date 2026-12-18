@@ -97,7 +97,15 @@ export const ERDViewer: React.FC<ERDViewerProps> = ({
 
   const [isSeeding, setIsSeeding] = useState(false);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const { position, handleMouseDown: handleHeaderDrag } = useDraggable({ x: 60, y: 30 });
+  const {
+    position,
+    handleMouseDown: handleHeaderDrag,
+    windowRef,
+    fitWidth,
+    fitHeight,
+    maxWidth,
+    maxHeight,
+  } = useDraggable({ x: 40, y: 16 }, { preferredWidth: 1140, preferredHeight: 760, margin: 12 });
 
   // ── Auto-Layout Engine (Collision-Free Grid) ──────────────────────────────
   const calculateAutoLayout = useCallback((nodes: ERDNode[]): Record<string, { x: number; y: number }> => {
@@ -437,25 +445,34 @@ export const ERDViewer: React.FC<ERDViewerProps> = ({
         position: 'fixed',
         top: isMac ? '28px' : '0px',
         left: '0px',
-        width: '100vw',
-        height: isMac ? 'calc(100vh - 28px)' : 'calc(100vh - 28px)',
+        width: '100%',
+        height: isMac ? 'calc(100% - 28px)' : 'calc(100% - 30px)',
+        maxWidth: '100%',
+        maxHeight: isMac ? 'calc(100% - 28px)' : 'calc(100% - 30px)',
         zIndex,
         display: 'flex',
         flexDirection: 'column',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
       }
     : {
         position: 'absolute',
         top: `${position.y}px`,
         left: `${position.x}px`,
-        width: 'min(1140px, 95vw)',
-        height: 'min(780px, 88vh)',
+        width: `${fitWidth}px`,
+        height: `${fitHeight}px`,
+        maxWidth: `${maxWidth}px`,
+        maxHeight: `${maxHeight}px`,
         zIndex,
         display: 'flex',
         flexDirection: 'column',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
       };
 
   return (
     <div
+      ref={windowRef}
       id="erd-window"
       className="win95-window"
       style={windowStyle}

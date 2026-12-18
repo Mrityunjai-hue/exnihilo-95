@@ -9,6 +9,7 @@ import React, { useState } from 'react';
 import { WindowControls } from '../Win95/WindowControls';
 import { DetectiveWorkstation } from './DetectiveWorkstation';
 import { useTheme } from '../../hooks/useTheme';
+import { useDraggable } from '../../hooks/useDraggable';
 import { DetectiveIcon } from '../Win95/Win95Icons';
 
 interface DetectiveWindowProps {
@@ -34,6 +35,13 @@ export const DetectiveWindow: React.FC<DetectiveWindowProps> = ({
 }) => {
   const { activeTheme } = useTheme();
   const isMac = activeTheme === 'macos-glass';
+  const {
+    position,
+    handleMouseDown: handleHeaderDrag,
+    windowRef,
+    fitWidth,
+    fitHeight,
+  } = useDraggable({ x: 20, y: 12 }, { fillWorkspace: true, preferredWidth: 1400, margin: 16 });
   const [internalMaximized, setInternalMaximized] = useState(false);
   const [showBriefing, setShowBriefing] = useState(true);
   const isMaximized = propIsMaximized !== undefined ? propIsMaximized : internalMaximized;
@@ -50,6 +58,7 @@ export const DetectiveWindow: React.FC<DetectiveWindowProps> = ({
 
   return (
     <div
+      ref={windowRef}
       id="detective-case-window"
       className="win95-window"
       style={
@@ -58,12 +67,10 @@ export const DetectiveWindow: React.FC<DetectiveWindowProps> = ({
               position: 'fixed',
               top: isMac ? '28px' : 0,
               left: 0,
-              right: 0,
-              bottom: isMac ? 0 : '30px',
-              width: '100vw',
-              height: isMac ? 'calc(100vh - 28px)' : 'calc(100vh - 30px)',
-              maxWidth: '100vw',
-              maxHeight: '100vh',
+              width: '100%',
+              height: isMac ? 'calc(100% - 28px)' : 'calc(100% - 30px)',
+              maxWidth: '100%',
+              maxHeight: isMac ? 'calc(100% - 28px)' : 'calc(100% - 30px)',
               zIndex: 1000,
               display: 'flex',
               flexDirection: 'column',
@@ -71,23 +78,24 @@ export const DetectiveWindow: React.FC<DetectiveWindowProps> = ({
               borderRadius: 0,
               padding: 0,
               overflow: 'hidden',
+              boxSizing: 'border-box',
             }
           : {
-              position: 'fixed',
-              top: isMac ? '36px' : '30px',
-              left: '30px',
-              right: '30px',
-              bottom: isMac ? '76px' : '45px',
-              width: 'calc(100vw - 60px)',
-              height: isMac ? 'calc(100vh - 112px)' : 'calc(100vh - 75px)',
-              maxWidth: '1400px',
-              maxHeight: '90vh',
+              position: 'absolute',
+              top: `${position.y}px`,
+              left: `${position.x}px`,
+              width: `min(${fitWidth}px, calc(100% - ${position.x}px - 8px))`,
+              height: `min(${fitHeight}px, calc(100% - ${position.y}px - 8px))`,
+              maxWidth: `calc(100% - ${position.x}px - 8px)`,
+              maxHeight: `calc(100% - ${position.y}px - 8px)`,
+              minWidth: 0,
               zIndex,
               display: 'flex',
               flexDirection: 'column',
               boxShadow: '3px 3px 10px rgba(0,0,0,0.5)',
               padding: 0,
               overflow: 'hidden',
+              boxSizing: 'border-box',
             }
       }
       onMouseDown={onFocus}
@@ -97,6 +105,10 @@ export const DetectiveWindow: React.FC<DetectiveWindowProps> = ({
         className="win95-titlebar"
         style={{
           cursor: isMaximized ? 'default' : 'move',
+        }}
+        onMouseDown={(e) => {
+          onFocus();
+          if (!isMaximized) handleHeaderDrag(e);
         }}
         onDoubleClick={toggleMaximize}
       >

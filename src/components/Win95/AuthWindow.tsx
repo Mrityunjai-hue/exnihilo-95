@@ -69,7 +69,10 @@ export const AuthWindow: React.FC<AuthWindowProps> = ({
   const [errorModalText, setErrorModalText] = useState<string | null>(null);
   const [capsLockOn, setCapsLockOn] = useState(false);
 
-  const { position, handleMouseDown } = useDraggable({ x: 200, y: 80 });
+  const { position, handleMouseDown, windowRef, fitWidth, maxWidth, maxHeight } = useDraggable(
+    { x: 140, y: 40 },
+    { preferredWidth: 450, margin: 10 }
+  );
 
   // Caps Lock & Escape Listener
   useEffect(() => {
@@ -179,15 +182,21 @@ export const AuthWindow: React.FC<AuthWindowProps> = ({
   return (
     <>
       <div
+        ref={windowRef}
         id="auth-window"
         className="win95-window"
         style={{
           position: 'absolute',
           top: `${position.y}px`,
           left: `${position.x}px`,
-          width: '450px',
-          maxWidth: '96vw',
+          width: `${fitWidth}px`,
+          maxWidth: `${maxWidth}px`,
+          maxHeight: `${maxHeight}px`,
           zIndex,
+          boxSizing: 'border-box',
+          display: 'flex',
+          flexDirection: 'column',
+          overflowY: 'auto',
         }}
         onMouseDown={onFocus}
       >

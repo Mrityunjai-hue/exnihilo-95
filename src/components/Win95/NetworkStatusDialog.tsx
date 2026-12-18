@@ -24,7 +24,10 @@ export const NetworkStatusDialog: React.FC<NetworkStatusDialogProps> = ({
   onRedial,
   zIndex = 99999,
 }) => {
-  const { position, handleMouseDown } = useDraggable({ x: 220, y: 140 });
+  const { position, handleMouseDown, windowRef, fitWidth, maxWidth, maxHeight } = useDraggable(
+    { x: 180, y: 100 },
+    { preferredWidth: 420, margin: 10 }
+  );
   const [showDetails, setShowDetails] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
   const [pingStatus, setPingStatus] = useState<string | null>(null);
@@ -58,15 +61,21 @@ export const NetworkStatusDialog: React.FC<NetworkStatusDialogProps> = ({
 
   return (
     <div
+      ref={windowRef}
       className="win95-window"
       style={{
-        position: 'fixed',
+        position: 'absolute',
         top: `${position.y}px`,
         left: `${position.x}px`,
-        width: '420px',
-        maxWidth: '94vw',
+        width: `${fitWidth}px`,
+        maxWidth: `${maxWidth}px`,
+        maxHeight: `${maxHeight}px`,
         zIndex,
         boxShadow: '4px 4px 18px rgba(0,0,0,0.6)',
+        boxSizing: 'border-box',
+        display: 'flex',
+        flexDirection: 'column',
+        overflowY: 'auto',
       }}
       role="dialog"
       aria-label="Dial-Up Networking Status"

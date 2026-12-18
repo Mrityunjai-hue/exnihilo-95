@@ -159,6 +159,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       className="win95-toolbar"
       style={{
         display: 'flex',
+        flexWrap: 'wrap',
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: isMac ? '4px 10px' : '3px 6px',
@@ -166,7 +167,10 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         background: 'var(--w95-gray, #c0c0c0)',
         color: 'var(--w95-text-color, #000000)',
         borderBottom: '1px solid var(--w95-dark-gray, #808080)',
-        gap: '8px',
+        gap: '6px',
+        rowGap: '4px',
+        width: '100%',
+        maxWidth: '100%',
         boxSizing: 'border-box',
         position: 'relative',
         zIndex: 50,
@@ -174,7 +178,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       }}
     >
       {/* Primary Execution & Core Settings Group */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px', minWidth: 0 }}>
         {/* Primary Run / Stop Button */}
         {isLoading ? (
           <button
@@ -408,7 +412,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       </div>
 
       {/* Secondary Clean Tools & More Menu Group */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px', minWidth: 0 }}>
         {/* Command Palette Shortcut Button */}
         {onOpenCommandPalette && (
           <button

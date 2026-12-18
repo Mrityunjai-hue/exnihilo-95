@@ -10,6 +10,7 @@ import {
   callCopilotWithTransport,
 } from '../../utils/copilotClientTransport';
 import { OPTIONS as signalOptions, GET as signalGet } from '../../app/api/pvp/signal/route';
+import { clampWindowRect } from '../../hooks/useDraggable';
 
 describe('Phase 1: Desktop Runtime Detection, Serverless BYOK Transport & CORS', () => {
   const origWindow = (globalThis as any).window;
@@ -106,5 +107,31 @@ describe('Phase 1: Desktop Runtime Detection, Serverless BYOK Transport & CORS',
 
     const getRes = await signalGet(new NextRequest('http://localhost:3000/api/pvp/signal?roomCode=X'));
     expect(getRes.headers.get('Access-Control-Allow-Origin')).toBe('*');
+  });
+
+  it('clamps floating and oversized window rects strictly inside active desktop bounds across all window sizes', () => {
+    // Tight 1080x700 window where glass slab desktop height ~590px
+    const smallRect = clampWindowRect(
+      { x: 500, y: 400 },
+      { width: 1052, height: 590 },
+      { preferredWidth: 880, preferredHeight: 590, margin: 12 }
+    );
+    expect(smallRect.width).toBe(880);
+    expect(smallRect.height).toBeLessThanOrEqual(566);
+    expect(smallRect.x + smallRect.width).toBeLessThanOrEqual(1052);
+    expect(smallRect.y + (smallRect.height ?? 0)).toBeLessThanOrEqual(590);
+
+    // Narrow 640x400 window: preferred 1140x780 ERD must shrink inside container
+    const shrinkRect = clampWindowRect(
+      { x: 120, y: 80 },
+      { width: 640, height: 400 },
+      { preferredWidth: 1140, preferredHeight: 780, margin: 10 }
+    );
+    expect(shrinkRect.width).toBeLessThanOrEqual(620);
+    expect(shrinkRect.height).toBeLessThanOrEqual(380);
+    expect(shrinkRect.x).toBeGreaterThanOrEqual(0);
+    expect(shrinkRect.y).toBeGreaterThanOrEqual(0);
+    expect(shrinkRect.x + shrinkRect.width).toBeLessThanOrEqual(640);
+    expect(shrinkRect.y + (shrinkRect.height ?? 0)).toBeLessThanOrEqual(400);
   });
 });

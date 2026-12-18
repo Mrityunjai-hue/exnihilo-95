@@ -30,7 +30,10 @@ export const WelcomeWindow: React.FC<WelcomeWindowProps> = ({
   onOpenIDE,
   onFocus,
 }) => {
-  const { position, handleMouseDown } = useDraggable({ x: 100, y: 50 });
+  const { position, handleMouseDown, windowRef, fitWidth, maxWidth, maxHeight } = useDraggable(
+    { x: 80, y: 30 },
+    { preferredWidth: 620, margin: 10 }
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -45,16 +48,22 @@ export const WelcomeWindow: React.FC<WelcomeWindowProps> = ({
 
   return (
     <div
+      ref={windowRef}
       id="welcome-window"
       className="win95-window"
       style={{
         position: 'absolute',
         top: `${position.y}px`,
         left: `${position.x}px`,
-        width: '620px',
-        maxWidth: '95vw',
+        width: `${fitWidth}px`,
+        maxWidth: `${maxWidth}px`,
+        maxHeight: `${maxHeight}px`,
         zIndex,
         boxShadow: '4px 4px 20px rgba(0,0,0,0.6)',
+        boxSizing: 'border-box',
+        display: 'flex',
+        flexDirection: 'column',
+        overflowY: 'auto',
       }}
       onMouseDown={onFocus}
     >

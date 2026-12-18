@@ -2304,7 +2304,7 @@ html[data-desktop-app="1"] body {
   flex-direction: column;
   border-radius: 20px;
   overflow: hidden;
-  background: rgba(12, 16, 28, 0.84);
+  background: rgba(14, 18, 30, 0.94);
   -webkit-backdrop-filter: blur(34px) saturate(190%) contrast(104%);
   backdrop-filter: blur(34px) saturate(190%) contrast(104%);
   box-shadow:
@@ -2386,8 +2386,8 @@ html[data-desktop-app="1"] body {
   align-items: center;
   justify-content: space-between;
   padding: 0 14px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.03) 100%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(24, 32, 52, 0.94) 0%, rgba(15, 20, 34, 0.90) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
   user-select: none;
   -webkit-app-region: drag;
   position: relative;
@@ -2474,14 +2474,28 @@ html[data-desktop-app="1"][data-theme="macos-glass"] .win95-desktop.macos-deskto
 }
 
 html[data-desktop-app="1"]:not([data-theme="macos-glass"]) .win95-desktop {
-  height: 100% !important;
+  width: 100% !important;
+  height: calc(100% - 30px) !important;
   margin-top: 0 !important;
+}
+
+html[data-desktop-app="1"] .win95-taskbar,
+html[data-desktop-app="1"] .mac-menubar {
+  width: 100% !important;
+  left: 0 !important;
+  right: 0 !important;
+}
+
+html[data-desktop-app="1"] .win95-icon-grid {
+  height: 100% !important;
+  max-height: 100% !important;
 }
 
 html[data-desktop-app="1"] #challenges-window,
 html[data-desktop-app="1"] .win95-window {
-  max-width: 100% !important;
-  max-height: 100% !important;
+  max-width: 100%;
+  max-height: 100%;
+  box-sizing: border-box !important;
 }
 
 

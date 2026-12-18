@@ -158,7 +158,17 @@ export const IDEShell: React.FC<IDEShellProps> = ({
 }) => {
   const { activeTheme } = useTheme();
   const isMac = activeTheme === 'macos-glass';
-  const { position, handleMouseDown: handleHeaderDrag } = useDraggable(propPosition || { x: 40, y: 30 });
+  const {
+    position,
+    handleMouseDown: handleHeaderDrag,
+    windowRef,
+    fitWidth,
+    fitHeight,
+  } = useDraggable(propPosition || { x: 12, y: 8 }, {
+    fillWorkspace: true,
+    preferredWidth: 1680,
+    margin: 12,
+  });
   const [activeMenu, setActiveMenu] = useState<'file' | 'edit' | 'query' | 'view' | 'tools' | 'help' | null>(null);
   const [showExplorer, setShowExplorer] = useState(true);
   const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
@@ -873,6 +883,7 @@ export const IDEShell: React.FC<IDEShellProps> = ({
 
   return (
     <div
+      ref={windowRef}
       id="ide-window"
       className="win95-window"
       style={
@@ -881,27 +892,31 @@ export const IDEShell: React.FC<IDEShellProps> = ({
               position: 'fixed',
               top: isMac ? '28px' : 0,
               left: 0,
-              width: '100vw',
-              height: isMac ? 'calc(100vh - 28px)' : 'calc(100vh - 32px)',
-              maxWidth: '100vw',
-              maxHeight: isMac ? 'calc(100vh - 28px)' : 'calc(100vh - 32px)',
+              width: '100%',
+              height: isMac ? 'calc(100% - 28px)' : 'calc(100% - 30px)',
+              maxWidth: '100%',
+              maxHeight: isMac ? 'calc(100% - 28px)' : 'calc(100% - 30px)',
               zIndex: 1000,
               display: isMinimized ? 'none' : 'flex',
               flexDirection: 'column',
               borderRadius: 0,
               boxSizing: 'border-box',
+              overflow: 'hidden',
             }
           : {
               position: 'absolute',
-              top: `${Math.min(position.y, 20)}px`,
-              left: `${Math.min(position.x, 20)}px`,
-              width: 'calc(100vw - 40px)',
-              height: 'calc(100vh - 55px)',
-              maxWidth: '1800px',
-              maxHeight: '95vh',
+              top: `${position.y}px`,
+              left: `${position.x}px`,
+              width: `min(${fitWidth}px, calc(100% - ${position.x}px - 8px))`,
+              height: `min(${fitHeight}px, calc(100% - ${position.y}px - 8px))`,
+              maxWidth: `calc(100% - ${position.x}px - 8px)`,
+              maxHeight: `calc(100% - ${position.y}px - 8px)`,
+              minWidth: 0,
               zIndex,
               display: isMinimized ? 'none' : 'flex',
               flexDirection: 'column',
+              boxSizing: 'border-box',
+              overflow: 'hidden',
             }
       }
       onMouseDown={onFocus}

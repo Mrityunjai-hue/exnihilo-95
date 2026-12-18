@@ -41,7 +41,15 @@ export const SQLDictionaryWindow: React.FC<SQLDictionaryWindowProps> = ({
 }) => {
   const { activeTheme } = useTheme();
   const isMac = activeTheme === 'macos-glass';
-  const { position, handleMouseDown } = useDraggable({ x: 70, y: 35 });
+  const {
+    position,
+    handleMouseDown,
+    windowRef,
+    fitWidth,
+    fitHeight,
+    maxWidth,
+    maxHeight,
+  } = useDraggable({ x: 50, y: 20 }, { preferredWidth: 880, preferredHeight: 590, margin: 12 });
   const [internalMaximized, setInternalMaximized] = useState(false);
   const isMaximized = propIsMaximized !== undefined ? propIsMaximized : internalMaximized;
   const toggleMaximize = () => {
@@ -136,27 +144,33 @@ export const SQLDictionaryWindow: React.FC<SQLDictionaryWindowProps> = ({
         position: 'fixed',
         top: isMac ? '28px' : 0,
         left: 0,
-        width: '100vw',
-        height: isMac ? 'calc(100vh - 28px)' : 'calc(100vh - 36px)',
+        width: '100%',
+        height: isMac ? 'calc(100% - 28px)' : 'calc(100% - 30px)',
+        maxWidth: '100%',
+        maxHeight: isMac ? 'calc(100% - 28px)' : 'calc(100% - 30px)',
         zIndex: 1000,
         display: isMinimized ? 'none' : 'flex',
         flexDirection: 'column',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
       }
     : {
         position: 'absolute',
         top: `${position.y}px`,
         left: `${position.x}px`,
-        width: '880px',
-        height: '590px',
-        maxHeight: '92vh',
-        maxWidth: '96vw',
+        width: `${fitWidth}px`,
+        height: `${fitHeight}px`,
+        maxWidth: `${maxWidth}px`,
+        maxHeight: `${maxHeight}px`,
         zIndex,
         display: isMinimized ? 'none' : 'flex',
         flexDirection: 'column',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
       };
 
   return (
-    <div id="sqlDictionary-window" className="win95-window" style={windowStyle} onMouseDown={onFocus}>
+    <div ref={windowRef} id="sqlDictionary-window" className="win95-window" style={windowStyle} onMouseDown={onFocus}>
       {/* ── Title Bar ────────────────────────────────────────────────────── */}
       <div
         className="win95-titlebar"

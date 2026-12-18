@@ -36,7 +36,10 @@ export const HelpWindow: React.FC<HelpWindowProps> = ({
   onLoadQuery,
 }) => {
   const [selectedTopicId, setSelectedTopicId] = useState<string>('intro');
-  const { position, handleMouseDown } = useDraggable({ x: 80, y: 45 });
+  const { position, handleMouseDown, windowRef, fitWidth, fitHeight, maxWidth, maxHeight } = useDraggable(
+    { x: 60, y: 24 },
+    { preferredWidth: 700, preferredHeight: 480, margin: 10 }
+  );
 
   if (!isOpen) return null;
 
@@ -474,17 +477,22 @@ export const HelpWindow: React.FC<HelpWindowProps> = ({
 
   return (
     <div
+      ref={windowRef}
       id="help-window"
       className="win95-window"
       style={{
         position: 'absolute',
         top: `${position.y}px`,
         left: `${position.x}px`,
-        width: '700px',
-        height: '480px',
+        width: `${fitWidth}px`,
+        height: `${fitHeight}px`,
+        maxWidth: `${maxWidth}px`,
+        maxHeight: `${maxHeight}px`,
         zIndex,
         display: isMinimized ? 'none' : 'flex',
         flexDirection: 'column',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
       }}
       onMouseDown={onFocus}
     >

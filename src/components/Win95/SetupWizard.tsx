@@ -27,7 +27,10 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
 }) => {
   const [step, setStep] = useState<number>(1);
   const totalSteps = 4;
-  const { position, handleMouseDown } = useDraggable({ x: 140, y: 70 });
+  const { position, handleMouseDown, windowRef, fitWidth, fitHeight, maxWidth, maxHeight } = useDraggable(
+    { x: 100, y: 40 },
+    { preferredWidth: 540, preferredHeight: 380, margin: 10 }
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -42,16 +45,21 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
 
   return (
     <div
+      ref={windowRef}
       className="win95-window"
       style={{
         position: 'absolute',
         top: `${position.y}px`,
         left: `${position.x}px`,
-        width: '540px',
-        height: '380px',
+        width: `${fitWidth}px`,
+        height: `${fitHeight}px`,
+        maxWidth: `${maxWidth}px`,
+        maxHeight: `${maxHeight}px`,
         zIndex,
         display: isMinimized ? 'none' : 'flex',
         flexDirection: 'column',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
       }}
       onMouseDown={onFocus}
     >

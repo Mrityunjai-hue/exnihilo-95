@@ -37,7 +37,10 @@ export const LegalWindow: React.FC<LegalWindowProps> = ({
   isModal = false,
   initialTab = 'terms',
 }) => {
-  const { position, handleMouseDown } = useDraggable({ x: 140, y: 60 });
+  const { position, handleMouseDown, windowRef, fitWidth, fitHeight, maxWidth, maxHeight } = useDraggable(
+    { x: 90, y: 28 },
+    { preferredWidth: 660, preferredHeight: 520, margin: 10 }
+  );
   const [activeTab, setActiveTab] = useState<TabId>(initialTab);
   const [isMaximized, setIsMaximized] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -77,21 +80,23 @@ export const LegalWindow: React.FC<LegalWindowProps> = ({
 
   const content = (
     <div
+      ref={isModal ? undefined : windowRef}
       className="win95-window"
       style={
         isModal
           ? {
-              width: '94vw',
+              width: '94%',
               maxWidth: '540px',
-              maxHeight: '88vh',
+              maxHeight: 'calc(100% - 24px)',
               display: isMinimized ? 'none' : 'flex',
               flexDirection: 'column',
               boxShadow: '4px 4px 20px rgba(0,0,0,0.8)',
               boxSizing: 'border-box',
+              overflow: 'hidden',
             }
           : isMaximized
-          ? { position: 'fixed', top: 0, left: 0, width: '100vw', height: 'calc(100vh - 36px)', zIndex: 1000, display: isMinimized ? 'none' : 'flex', flexDirection: 'column' }
-          : { position: 'absolute', top: position.y, left: position.x, width: '660px', height: '520px', zIndex, display: isMinimized ? 'none' : 'flex', flexDirection: 'column' }
+          ? { position: 'fixed', top: 0, left: 0, width: '100%', height: 'calc(100% - 30px)', maxWidth: '100%', maxHeight: 'calc(100% - 30px)', zIndex: 1000, display: isMinimized ? 'none' : 'flex', flexDirection: 'column', boxSizing: 'border-box', overflow: 'hidden' }
+          : { position: 'absolute', top: position.y, left: position.x, width: `${fitWidth}px`, height: `${fitHeight}px`, maxWidth: `${maxWidth}px`, maxHeight: `${maxHeight}px`, zIndex, display: isMinimized ? 'none' : 'flex', flexDirection: 'column', boxSizing: 'border-box', overflow: 'hidden' }
       }
       onMouseDown={onFocus}
       onClick={(e) => e.stopPropagation()}
