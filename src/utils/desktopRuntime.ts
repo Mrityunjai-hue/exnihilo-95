@@ -22,6 +22,21 @@ export interface OpenedDesktopFile {
   bytes?: number[];
 }
 
+export interface DesktopUpdateState {
+  status: 'idle' | 'checking' | 'downloading' | 'ready' | 'installing' | 'error';
+  version?: string;
+  percent?: number;
+  notes?: string;
+}
+
+export async function checkDesktopUpdate(): Promise<string | null> {
+  return await invokeDesktop<string>('desktop_check_update');
+}
+
+export async function installReadyDesktopUpdate(): Promise<void> {
+  await invokeDesktop('desktop_install_ready_update');
+}
+
 interface TauriInternalsLike {
   invoke?: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 }

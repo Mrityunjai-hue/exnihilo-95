@@ -41,9 +41,24 @@ jobs:
         run: npm run desktop:prepare
 
       - name: Build Tauri v2 Windows .exe installer
-        run: npx --yes @tauri-apps/cli@2 build
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if ($env:TAURI_SIGNING_PRIVATE_KEY) {
+            npx --yes @tauri-apps/cli@2 build
+          } else {
+            Write-Warning "TAURI_SIGNING_PRIVATE_KEY secret is not configured; building without updater artifacts."
+            '{"bundle":{"createUpdaterArtifacts":false}}' | Out-File -Encoding utf8NoBOM "src-tauri\.no-updater.json"
+            try {
+              npx --yes @tauri-apps/cli@2 build --config src-tauri/.no-updater.json
+            } finally {
+              Remove-Item "src-tauri\.no-updater.json" -Force -ErrorAction SilentlyContinue
+            }
+          }
 
-      - name: Stage Installer .exe, Portable .exe and SHA256SUMS
+      - name: Stage Installer .exe, Portable .exe, Updater Manifest and SHA256SUMS
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist-release | Out-Null
@@ -51,13 +66,31 @@ jobs:
           if ($nsisExe) {
             Copy-Item $nsisExe.FullName "dist-release\ExNihilo-95-Setup-x64.exe" -Force
           }
+          $sigFile = Get-ChildItem "src-tauri\target\release\bundle\nsis\*.sig" | Select-Object -First 1
+          if ($sigFile) {
+            Copy-Item $sigFile.FullName "dist-release\ExNihilo-95-Setup-x64.exe.sig" -Force
+            $conf = Get-Content "src-tauri\tauri.conf.json" -Raw | ConvertFrom-Json
+            $tagName = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "desktop-v$($conf.version)" }
+            $latestManifest = [ordered]@{
+              version = $conf.version
+              notes = "ExNihilo 95 v$($conf.version) — Click Restart to Update in the top bar to install automatically."
+              pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+              platforms = @{
+                "windows-x86_64" = @{
+                  signature = (Get-Content $sigFile.FullName -Raw).Trim()
+                  url = "https://github.com/Mrityunjai-hue/exnihilo-95/releases/download/$tagName/ExNihilo-95-Setup-x64.exe"
+                }
+              }
+            }
+            $latestManifest | ConvertTo-Json -Depth 5 | Out-File -Encoding utf8NoBOM "dist-release\latest.json"
+          }
           $portableExe = "src-tauri\target\release\exnihilo-95.exe"
           if (Test-Path $portableExe) {
             Copy-Item $portableExe "dist-release\ExNihilo-95-Portable.exe" -Force
           }
           Get-FileHash dist-release\*.exe -Algorithm SHA256 | ForEach-Object {
             "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)"
-          } | Out-File -Encoding utf8 "dist-release\SHA256SUMS.txt"
+          } | Out-File -Encoding utf8NoBOM "dist-release\SHA256SUMS.txt"
 
       - name: Upload GitHub Release assets
         uses: softprops/action-gh-release@v2
@@ -66,4 +99,7 @@ jobs:
             dist-release\ExNihilo-95-Setup-x64.exe
             dist-release\ExNihilo-95-Portable.exe
             dist-release\SHA256SUMS.txt
+            dist-release\ExNihilo-95-Setup-x64.exe.sig
+            dist-release\latest.json
+          fail_on_unmatched_files: false
           generate_release_notes: true

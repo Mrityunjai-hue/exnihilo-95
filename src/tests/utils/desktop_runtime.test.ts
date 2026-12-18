@@ -4,6 +4,8 @@ import {
   isDesktopApp,
   isRealTauriWindow,
   getPvpSignalEndpoint,
+  checkDesktopUpdate,
+  installReadyDesktopUpdate,
 } from '../../utils/desktopRuntime';
 import {
   validateGeminiKeyWithTransport,
@@ -133,5 +135,19 @@ describe('Phase 1: Desktop Runtime Detection, Serverless BYOK Transport & CORS',
     expect(shrinkRect.y).toBeGreaterThanOrEqual(0);
     expect(shrinkRect.x + shrinkRect.width).toBeLessThanOrEqual(640);
     expect(shrinkRect.y + (shrinkRect.height ?? 0)).toBeLessThanOrEqual(400);
+  });
+
+  it('invokes desktop updater check and restart-to-update commands safely via __TAURI_INTERNALS__', async () => {
+    const calls: string[] = [];
+    (globalThis as any).window.__TAURI_INTERNALS__ = {
+      invoke: async (cmd: string) => {
+        calls.push(cmd);
+        return cmd === 'desktop_check_update' ? 'ready' : null;
+      },
+    };
+    const status = await checkDesktopUpdate();
+    await installReadyDesktopUpdate();
+    expect(status).toBe('ready');
+    expect(calls).toEqual(['desktop_check_update', 'desktop_install_ready_update']);
   });
 });

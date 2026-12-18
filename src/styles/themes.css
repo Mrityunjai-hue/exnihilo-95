@@ -2456,6 +2456,23 @@ html[data-desktop-app="1"] body {
   background: rgba(255, 255, 255, 0.16);
 }
 
+.desktop-slab-pill-downloading {
+  color: #bae6fd;
+  background: rgba(14, 165, 233, 0.18);
+  border-color: rgba(56, 189, 248, 0.42);
+}
+
+.desktop-slab-pill-update {
+  color: #ecfdf5;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.85) 0%, rgba(14, 165, 233, 0.85) 100%);
+  border-color: rgba(110, 231, 183, 0.72);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.38);
+}
+
+.desktop-slab-pill-update:hover {
+  background: linear-gradient(135deg, rgba(5, 150, 105, 0.96) 0%, rgba(2, 132, 199, 0.96) 100%);
+}
+
 /* Containing block traps fixed children (MacMenuBar, Dock, Maximized IDE/ChallengeWindow) inside the 20px curve */
 .desktop-slab-content {
   position: relative;

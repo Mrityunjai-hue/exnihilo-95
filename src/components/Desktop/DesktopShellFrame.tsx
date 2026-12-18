@@ -22,7 +22,10 @@ import {
   startDesktopResize,
   readOpenedDesktopFile,
   setDesktopWin11Acrylic,
+  checkDesktopUpdate,
+  installReadyDesktopUpdate,
   type DesktopResizeDirection,
+  type DesktopUpdateState,
   type OpenedDesktopFile,
 } from '../../utils/desktopRuntime';
 import { ExNihiloLogo } from '../Brand/ExNihiloLogo';
@@ -56,6 +59,7 @@ export const DesktopShellFrame: React.FC<DesktopShellFrameProps> = ({
   const [glassPerf, setGlassPerf] = useState<'refractive' | 'lite'>('refractive');
   const [nativeBlur, setNativeBlur] = useState(false);
   const [hoveredTraffic, setHoveredTraffic] = useState(false);
+  const [updateState, setUpdateState] = useState<DesktopUpdateState>({ status: 'idle' });
 
   const shellRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -73,16 +77,34 @@ export const DesktopShellFrame: React.FC<DesktopShellFrameProps> = ({
 
     if (isRealTauriWindow()) {
       isDesktopWindowMaximized().then(setIsMaximized).catch(() => {});
+      checkDesktopUpdate().catch(() => {});
+    } else {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const mockVer = params.get('mockUpdate');
+        if (mockVer) {
+          setUpdateState({ status: 'ready', version: mockVer, notes: `Update v${mockVer} ready` });
+        }
+      } catch {}
     }
+
+    const onUpdateEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent<DesktopUpdateState>).detail;
+      if (detail && detail.status) {
+        setUpdateState(detail);
+      }
+    };
 
     const onResize = () => {
       if (isRealTauriWindow()) {
         isDesktopWindowMaximized().then(setIsMaximized).catch(() => {});
       }
     };
+    window.addEventListener('exnihilo-desktop-update', onUpdateEvent);
     window.addEventListener('resize', onResize);
 
     return () => {
+      window.removeEventListener('exnihilo-desktop-update', onUpdateEvent);
       window.removeEventListener('resize', onResize);
       document.documentElement.removeAttribute('data-desktop-app');
     };
@@ -279,6 +301,31 @@ export const DesktopShellFrame: React.FC<DesktopShellFrameProps> = ({
           </div>
 
           <div className="desktop-slab-actions">
+            {updateState.status === 'downloading' && (
+              <span
+                className="desktop-slab-pill desktop-slab-pill-downloading"
+                data-testid="desktop-update-downloading"
+                title={`Downloading ExNihilo 95 v${updateState.version || ''}...`}
+              >
+                &darr; Downloading v{updateState.version || ''} ({updateState.percent ?? 0}%)
+              </span>
+            )}
+            {updateState.status === 'ready' && (
+              <button
+                type="button"
+                className="desktop-slab-pill desktop-slab-pill-update"
+                data-testid="desktop-btn-restart-update"
+                onClick={() => installReadyDesktopUpdate()}
+                title={updateState.notes || `Install ExNihilo 95 v${updateState.version || ''} and restart`}
+              >
+                &#8635; v{updateState.version || ''} Ready &middot; Restart to Update
+              </button>
+            )}
+            {updateState.status === 'installing' && (
+              <span className="desktop-slab-pill desktop-slab-pill-update">
+                Restarting to update...
+              </span>
+            )}
             {isRealTauriWindow() && (
               <button
                 type="button"

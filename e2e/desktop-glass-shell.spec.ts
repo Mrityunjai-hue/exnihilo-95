@@ -88,4 +88,15 @@ test.describe('Phase 2: Desktop 20px Curved Refractive Glass Slab Shell', () => 
     expect(hasDesktopAttr).toBeNull();
     await expect(page.getByTestId('desktop-glass-slab-shell')).toHaveCount(0);
   });
+
+  test('renders Restart to Update pill cleanly in the desktop top bar when an update is ready', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/?desktopPreview=1&mockUpdate=2.1.1');
+    const restartBtn = page.getByTestId('desktop-btn-restart-update');
+    await expect(restartBtn).toBeVisible({ timeout: 10000 });
+    await expect(restartBtn).toContainText('v2.1.1 Ready');
+    await expect(restartBtn).toContainText('Restart to Update');
+  });
 });
