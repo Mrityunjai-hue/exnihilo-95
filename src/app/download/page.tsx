@@ -223,8 +223,16 @@ FROM employees e;
                 <div style={{ color: '#333' }}>
                   Curved 20px Glass Slab window, Chrome/Edge offline engine, double-click <code>.sql</code> / <code>.sqlite</code> files, and <code>exnihilo://</code> PvP invite support. Includes full Start Menu &amp; Windows Settings uninstaller. Free &amp; open source via GitHub Releases.
                 </div>
-                <div style={{ fontSize: '10px', color: '#555', marginTop: '4px' }}>
-                  Unsigned OSS release note: if Windows SmartScreen prompts on first open, click <strong>More info</strong> &rarr; <strong>Run anyway</strong> (or verify SHA-256 checksum).
+                <div style={{ fontSize: '10px', color: '#444', marginTop: '4px' }}>
+                  Free code signing provided by{' '}
+                  <a href="https://signpath.io" target="_blank" rel="noopener noreferrer" style={{ color: '#000080', fontWeight: 'bold' }}>
+                    SignPath.io
+                  </a>
+                  , using a certificate by the{' '}
+                  <a href="https://signpath.org" target="_blank" rel="noopener noreferrer" style={{ color: '#000080', fontWeight: 'bold' }}>
+                    SignPath Foundation
+                  </a>
+                  . Prior to signed release promotion, if Windows SmartScreen prompts on first open, click <strong>More info</strong> &rarr; <strong>Run anyway</strong> (or verify SHA-256 checksum).
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>

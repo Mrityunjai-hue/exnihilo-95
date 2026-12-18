@@ -102,6 +102,8 @@ ExNihilo 95 is distributed across multiple channels: as a **Native Windows Deskt
 | **🪟 Windows Desktop Setup** | `.exe` (NSIS) | [**Download `ExNihilo-95-Setup-x64.exe`**](https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest/download/ExNihilo-95-Setup-x64.exe) | 20px Refractive Glass Slab desktop app with Start Menu & Windows Settings **Uninstaller**, file associations (`.sql`, `.csv`, `.sqlite`), and `exnihilo://` deep links. |
 | **🎒 Windows Portable App** | `.exe` (Single) | [**Download `ExNihilo-95-Portable.exe`**](https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest/download/ExNihilo-95-Portable.exe) | Standalone zero-install executable for USB drives or restricted machines. |
 | **🔐 Checksums & Releases** | `.txt` | [**View Releases & `SHA256SUMS.txt`**](https://github.com/Mrityunjai-hue/exnihilo-95/releases) | Official GitHub Release bundles and SHA-256 verification hashes. |
+
+> **Code Signing Attribution:** Free code signing provided by [SignPath.io](https://signpath.io), using a certificate by the [SignPath Foundation](https://signpath.org). *(Builds released prior to certificate activation remain verifiable via `SHA256SUMS.txt`.)*
 | **💽 ExNihilo 95 Offline PWA** | Web / PWA | [**Launch Interactive Installer**](https://exnihilo-95.vercel.app/download) | Install standalone web app on Windows, macOS, or Linux. Full offline WebAssembly SQLite support. |
 | **🐍 Python Client SDK** | PyPI / `pip` | [**pypi.org/project/exnihilo-95**](https://pypi.org/project/exnihilo-95/) | Official Python SDK (`pip install exnihilo-95`) with pandas DataFrame support. |
 | **💻 Terminal CLI Runner** | `npx` / npm | `npx exnihilo-95` | Instant terminal query synthesis and 1-line desktop IDE browser launcher. |

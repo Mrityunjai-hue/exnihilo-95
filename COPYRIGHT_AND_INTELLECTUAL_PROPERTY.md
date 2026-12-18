@@ -59,3 +59,12 @@ Live App: https://exnihilo-95.vercel.app
 For permissions beyond the scope of this notice, commercial licensing, or reporting unauthorized forks/clones:
 - **GitHub Profile:** [@Mrityunjai-hue](https://github.com/Mrityunjai-hue)
 - **Community:** [N8N Data Science Community](https://n8n-ds-community.netlify.app/)
+
+---
+
+## 📜 5. Multi-Tier Licensing Breakdown
+
+- **Application Source Code:** Standard **MIT License** ([LICENSE](LICENSE)).
+- **Creative Assets & Artwork (Creative Commons CC BY 4.0):** All visual UI themes, retro 8-bit icons, sound design audio effects (`playPaperclip()`, system chimes), forensic crime narratives, and documentation are licensed under the **Creative Commons Attribution 4.0 International License (CC BY 4.0)**. You are free to share and adapt these materials with visible credit.
+- **Schemas & Benchmark Question Sets (ODC-By v1.0):** All 130 LeetCode & HackerRank challenge question definitions, reference solutions, and simulated omni-domain relational schemas are licensed under the **Open Data Commons Attribution License (ODC-By v1.0)**.
+- **Patent Grant Clause (Apache 2.0 Patent Terms):** Contributors and distributors grant users an express, perpetual, irrevocable patent license covering all self-made relational synthesis, AST schema inference, and multi-dialect transpilation algorithms embodied in the software.
