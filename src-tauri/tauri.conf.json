@@ -47,7 +47,7 @@
     ],
     "windows": {
       "nsis": {
-        "installMode": "perUser",
+        "installMode": "currentUser",
         "displayLanguageSelector": false,
         "startMenuFolder": "ExNihilo 95",
         "installerHooks": "./nsis/hooks.nsh"
