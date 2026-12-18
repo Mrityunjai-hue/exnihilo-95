@@ -1,7 +1,8 @@
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
-use tauri::{window::ResizeDirection, AppHandle, Manager, WebviewWindow, Window};
+use tauri::{AppHandle, Manager, WebviewWindow, Window};
+use tauri_runtime::ResizeDirection;
 use tauri_plugin_opener::OpenerExt;
 
 const MAX_DESKTOP_FILE_BYTES: u64 = 25 * 1024 * 1024;
