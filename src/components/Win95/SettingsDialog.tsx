@@ -7,6 +7,7 @@ import { Dialect } from '../../engine/parser';
 import { useDraggable } from '../../hooks/useDraggable';
 import { WindowControls } from './WindowControls';
 import { useTheme, ThemeId, THEME_PRESETS, TypographyMode } from '../../hooks/useTheme';
+import { AppIcon } from '../Brand/ExIcons';
 
 interface SettingsDialogProps {
   isOpen:         boolean;
@@ -125,7 +126,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         style={{ cursor: 'move' }}
       >
         <div className="win95-titlebar-text">
-          <span>⚙️</span>
+          <AppIcon id="settings" variant="inline" size={13} />
           <span>ExNihilo Settings & Options</span>
         </div>
         <WindowControls

@@ -8,6 +8,7 @@
 import React, { useState } from 'react';
 import { useDraggable } from '../../hooks/useDraggable';
 import { WindowControls } from './WindowControls';
+import { AppIcon } from '../Brand/ExIcons';
 
 interface NetworkStatusDialogProps {
   isOpen: boolean;
@@ -87,7 +88,7 @@ export const NetworkStatusDialog: React.FC<NetworkStatusDialogProps> = ({
         style={{ cursor: 'move' }}
       >
         <div className="win95-titlebar-text">
-          <span>📟</span>
+          <AppIcon id={isOnline ? 'network' : 'network_offline'} variant="inline" size={13} />
           <span>Dial-Up Networking — {isOnline ? 'Connected' : 'Autonomous Mode'}</span>
         </div>
         <WindowControls

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { StoredUser } from '../../hooks/useAuth';
-import { TimerClockIcon, SwordsDuelIcon } from '../Brand/ExIcons';
+import { AlertHexIcon, AppIcon, AppIconId, TimerClockIcon, SwordsDuelIcon } from '../Brand/ExIcons';
 import { useTheme } from '../../hooks/useTheme';
 import { ExNihiloLogo } from '../Brand/ExNihiloLogo';
 
@@ -109,17 +109,17 @@ export const Taskbar: React.FC<TaskbarProps> = ({
   const accountWindowId = isLoggedIn ? 'admin' : 'auth';
 
   // Dock items configuration for macOS
-  const macDockItems = [
-    { id: 'welcome', label: 'About ExNihilo', icon: '✨', bg: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)' },
-    { id: 'ide', label: 'ExNihilo SQL Studio', icon: '🗄️', bg: 'linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%)' },
-    { id: 'detective', label: 'Case Files (Homicide Bureau)', icon: '🕵️', bg: 'linear-gradient(135deg, #78350f 0%, #451a03 100%)' },
-    { id: 'challenges', label: 'SQL Challenges', icon: '🏆', bg: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' },
-    { id: 'erd', label: 'Relation Visualizer (ERD)', icon: '🌐', bg: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' },
-    { id: 'sqlDictionary', label: 'SQL Dictionary', icon: '📖', bg: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)' },
-    { id: 'help', label: 'Query Tutorial', icon: '❓', bg: 'linear-gradient(135deg, #10b981 0%, #047857 100%)' },
-    { id: 'wizard', label: 'Setup Wizard', icon: '🧙‍♂️', bg: 'linear-gradient(135deg, #ec4899 0%, #be185d 100%)' },
-    { id: 'settings', label: 'System Settings', icon: '⚙️', bg: 'linear-gradient(135deg, #64748b 0%, #334155 100%)' },
-    { id: accountWindowId, label: isLoggedIn ? (currentUser?.displayName || `@${currentUser?.usernameNorm}`) : 'User Account / Sign In', icon: isLoggedIn ? (currentUser?.avatar || '👤') : '🔑', bg: 'linear-gradient(135deg, #6366f1 0%, #4338ca 100%)' },
+  const macDockItems: Array<{ id: string; iconId: AppIconId; label: string; bg: string }> = [
+    { id: 'welcome', iconId: 'welcome', label: 'About ExNihilo', bg: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)' },
+    { id: 'ide', iconId: 'ide', label: 'ExNihilo SQL Studio', bg: 'linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%)' },
+    { id: 'detective', iconId: 'detective', label: 'Case Files (Homicide Bureau)', bg: 'linear-gradient(135deg, #78350f 0%, #451a03 100%)' },
+    { id: 'challenges', iconId: 'challenges', label: 'SQL Challenges', bg: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' },
+    { id: 'erd', iconId: 'erd', label: 'Relation Visualizer (ERD)', bg: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' },
+    { id: 'sqlDictionary', iconId: 'sqlDictionary', label: 'SQL Dictionary', bg: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)' },
+    { id: 'help', iconId: 'help', label: 'Query Tutorial', bg: 'linear-gradient(135deg, #10b981 0%, #047857 100%)' },
+    { id: 'wizard', iconId: 'wizard', label: 'Setup Wizard', bg: 'linear-gradient(135deg, #ec4899 0%, #be185d 100%)' },
+    { id: 'settings', iconId: 'settings', label: 'System Settings', bg: 'linear-gradient(135deg, #64748b 0%, #334155 100%)' },
+    { id: accountWindowId, iconId: isLoggedIn ? 'admin' : 'auth', label: isLoggedIn ? (currentUser?.displayName || `@${currentUser?.usernameNorm}`) : 'User Account / Sign In', bg: 'linear-gradient(135deg, #6366f1 0%, #4338ca 100%)' },
   ];
 
   if (isMac) {
@@ -200,7 +200,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               transform: isLaunchpadOpen ? 'scale(1.12) translateY(-4px)' : (hoveredDockId === 'launchpad' ? 'scale(1.18) translateY(-6px)' : 'none'),
             }}
           >
-            🚀
+            <AppIcon id="launchpad" variant="inline" size={22} color="#ffffff" />
           </button>
           <div
             style={{
@@ -278,7 +278,11 @@ export const Taskbar: React.FC<TaskbarProps> = ({
                   transform: hoveredDockId === item.id ? 'scale(1.18) translateY(-6px)' : 'none',
                 }}
               >
-                {item.icon}
+                {item.id === accountWindowId && isLoggedIn && currentUser?.avatar ? (
+                  currentUser.avatar
+                ) : (
+                  <AppIcon id={item.iconId} variant="inline" size={22} color="#ffffff" />
+                )}
               </button>
 
               {/* Running App Glowing Dot */}
@@ -328,7 +332,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               transform: hoveredDockId === 'trash' ? 'scale(1.18) translateY(-6px)' : 'none',
             }}
           >
-            🗑️
+            <AppIcon id="recycle" variant="inline" size={22} color="#ffffff" />
           </button>
           <div style={{ height: '4px' }} />
         </div>
@@ -358,7 +362,9 @@ export const Taskbar: React.FC<TaskbarProps> = ({
                 setStartMenuOpen(false);
               }}
             >
-              <span style={{ fontSize: '16px' }}>{isLoggedIn ? (currentUser?.avatar || '👤') : '🔑'}</span>
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center', fontSize: '14px' }}>
+                {isLoggedIn && currentUser?.avatar ? currentUser.avatar : <AppIcon id={isLoggedIn ? 'admin' : 'auth'} variant="inline" size={15} />}
+              </span>
               <div>
                 <strong>{isLoggedIn ? currentUser?.displayName : 'User Logon / Sign Up'}</strong>
                 <div style={{ fontSize: '10px', color: '#555' }}>
@@ -373,7 +379,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               className="win95-start-item"
               onClick={() => { onOpenWindow('welcome'); setStartMenuOpen(false); }}
             >
-              <span style={{ fontSize: '16px' }}>✨</span>
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="welcome" variant="inline" size={15} /></span>
               <div>
                 <strong>About ExNihilo 95</strong>
                 <div style={{ fontSize: '10px', color: '#555' }}>Info, Creator & Community</div>
@@ -384,7 +390,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               className="win95-start-item"
               onClick={() => { onOpenWindow('ide'); setStartMenuOpen(false); }}
             >
-              <span style={{ fontSize: '16px' }}>🗄️</span>
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="ide" variant="inline" size={15} /></span>
               <div>
                 <strong>SQL IDE Shell</strong>
                 <div style={{ fontSize: '10px', color: '#555' }}>Query Editor & Results</div>
@@ -395,7 +401,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               className="win95-start-item"
               onClick={() => { onOpenWindow('ide'); setStartMenuOpen(false); }}
             >
-              <span style={{ fontSize: '16px' }}>✨</span>
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="copilot" variant="inline" size={15} color="#0284c7" /></span>
               <div>
                 <strong>Gemini SQL Copilot</strong>
                 <div style={{ fontSize: '10px', color: '#555' }}>Natural Language Query Assistant</div>
@@ -406,7 +412,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               className="win95-start-item"
               onClick={() => { onOpenWindow('erd'); setStartMenuOpen(false); }}
             >
-              <span style={{ fontSize: '16px' }}>🌐</span>
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="erd" variant="inline" size={15} /></span>
               <div>
                 <strong>Relation Visualizer (ERD)</strong>
                 <div style={{ fontSize: '10px', color: '#555' }}>Interactive Entity-Relationship Diagrams</div>
@@ -417,7 +423,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               className="win95-start-item"
               onClick={() => { onOpenWindow('sqlDictionary'); setStartMenuOpen(false); }}
             >
-              <span style={{ fontSize: '16px' }}>📖</span>
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="sqlDictionary" variant="inline" size={15} /></span>
               <div>
                 <strong>SQL Dictionary & Dialects</strong>
                 <div style={{ fontSize: '10px', color: '#555' }}>Syntax, Functions & Dialects</div>
@@ -428,7 +434,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               className="win95-start-item"
               onClick={() => { onOpenWindow('help'); setStartMenuOpen(false); }}
             >
-              <span style={{ fontSize: '16px' }}>❓</span>
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="help" variant="inline" size={15} /></span>
               <div>
                 <strong>SQL Query Guide & Tutorial</strong>
                 <div style={{ fontSize: '10px', color: '#555' }}>How to write queries</div>
@@ -439,7 +445,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               className="win95-start-item"
               onClick={() => { onOpenWindow('wizard'); setStartMenuOpen(false); }}
             >
-              <span style={{ fontSize: '16px' }}>🧙‍♂️</span>
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="wizard" variant="inline" size={15} /></span>
               <div>
                 <strong>Setup & Features Wizard</strong>
                 <div style={{ fontSize: '10px', color: '#555' }}>Guided Walkthrough</div>
@@ -450,7 +456,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               className="win95-start-item"
               onClick={() => { onOpenWindow('challenges'); setStartMenuOpen(false); }}
             >
-              <span style={{ fontSize: '16px' }}>🏆</span>
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="challenges" variant="inline" size={15} color="#b45309" /></span>
               <div>
                 <strong>SQL Challenge Arena</strong>
                 <div style={{ fontSize: '10px', color: '#555' }}>130+ LeetCode SQL Puzzles</div>
@@ -483,7 +489,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               className="win95-start-item"
               onClick={() => { onOpenWindow('detective'); setStartMenuOpen(false); }}
             >
-              <span style={{ fontSize: '16px' }}>🕵️</span>
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="detective" variant="inline" size={15} /></span>
               <div>
                 <strong>Case Files (Homicide Bureau)</strong>
                 <div style={{ fontSize: '10px', color: '#555' }}>SQL Noir: Unsolved Mysteries (1995)</div>
@@ -496,7 +502,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               className="win95-start-item"
               onClick={() => { onOpenWindow('settings'); setStartMenuOpen(false); }}
             >
-              <span style={{ fontSize: '16px' }}>⚙️</span>
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="settings" variant="inline" size={15} /></span>
               <div>Control Panel &amp; Options</div>
             </div>
 
@@ -505,7 +511,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
                 className="win95-start-item"
                 onClick={() => { onOpenCookies(); setStartMenuOpen(false); }}
               >
-                <span style={{ fontSize: '16px' }}>🍪</span>
+                <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="cookies" variant="inline" size={15} /></span>
                 <div>
                   <strong>Cookie &amp; Storage Manager</strong>
                   <div style={{ fontSize: '10px', color: '#555' }}>Configure local storage &amp; cookies</div>
@@ -518,7 +524,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
                 className="win95-start-item"
                 onClick={() => { onOpenNetwork(); setStartMenuOpen(false); }}
               >
-                <span style={{ fontSize: '16px' }}>{isOnline ? '📟' : '📴'}</span>
+                <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id={isOnline ? 'network' : 'network_offline'} variant="inline" size={15} /></span>
                 <div>
                   <strong>Dial-Up Networking Status</strong>
                   <div style={{ fontSize: '10px', color: '#555' }}>
@@ -532,7 +538,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               className="win95-start-item"
               onClick={() => { onOpenWindow('legal'); setStartMenuOpen(false); }}
             >
-              <span style={{ fontSize: '16px' }}>⚖️</span>
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="legal" variant="inline" size={15} /></span>
               <div>
                 <strong>Terms, Privacy &amp; Legal Notice</strong>
                 <div style={{ fontSize: '10px', color: '#555' }}>Terms of Service &amp; Privacy Policy</div>
@@ -544,7 +550,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
                 className="win95-start-item"
                 onClick={() => { onToggleCrt(); setStartMenuOpen(false); }}
               >
-                <span style={{ fontSize: '16px' }}>📺</span>
+                <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="crt" variant="inline" size={15} /></span>
                 <div>
                   <strong>CRT Monitor Filter ({crtEnabled ? 'ON' : 'OFF'})</strong>
                   <div style={{ fontSize: '10px', color: 'var(--w95-dark-gray, #555)' }}>Retro Scanlines & Glow</div>
@@ -556,7 +562,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               className="win95-start-item"
               onClick={() => { onResetSession(); setStartMenuOpen(false); }}
             >
-              <span style={{ fontSize: '16px' }}>🗑️</span>
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="recycle" variant="inline" size={15} /></span>
               <div>Reset Session / Clear DB</div>
             </div>
 
@@ -571,7 +577,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
                   setStartMenuOpen(false);
                 }}
               >
-                <span style={{ fontSize: '16px' }}>🚪</span>
+                <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="auth" variant="inline" size={15} /></span>
                 <div>
                   <strong>Log Off {currentUser?.displayName}...</strong>
                   <div style={{ fontSize: '10px', color: '#555' }}>Clear local session token</div>
@@ -583,7 +589,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               className="win95-start-item"
               onClick={() => { onOpenWindow('shutdown'); setStartMenuOpen(false); }}
             >
-              <span style={{ fontSize: '16px' }}>🔌</span>
+              <span style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}><AppIcon id="shutdown" variant="inline" size={15} color="#b91c1c" /></span>
               <div>
                 <strong>Shut Down...</strong>
                 <div style={{ fontSize: '10px', color: '#555' }}>Restart or reload ExNihilo 95</div>
@@ -628,7 +634,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
                     }
                   }}
                 >
-                  <span>{w.icon}</span>
+                  <AppIcon id={(w.icon || w.id) as AppIconId} variant="inline" size={13} />
                   <span>{w.title}</span>
                 </button>
               );
@@ -640,19 +646,19 @@ export const Taskbar: React.FC<TaskbarProps> = ({
           {/* Security Context Shield */}
           <span
             title={isSecureContext ? 'WebCrypto PBKDF2 Enabled (HTTPS)' : 'Plain HTTP (Crypto Features Disabled)'}
-            style={{ fontSize: '11px', cursor: 'help', opacity: isSecureContext ? 1 : 0.4 }}
+            style={{ cursor: 'help', display: 'inline-flex', alignItems: 'center', opacity: isSecureContext ? 1 : 0.6 }}
           >
-            {isSecureContext ? '🛡️' : '⚠️'}
+            {isSecureContext ? <AppIcon id="account" variant="inline" size={12} color="#0f766e" /> : <AlertHexIcon size={12} color="#b45309" />}
           </span>
 
           {/* Cookie & Storage Tray Icon */}
           {onOpenCookies && (
             <span
               title="Cookie & Storage Preferences"
-              style={{ fontSize: '11px', cursor: 'pointer' }}
+              style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
               onClick={onOpenCookies}
             >
-              🍪
+              <AppIcon id="cookies" variant="inline" size={12} color="#92400e" />
             </span>
           )}
 
@@ -660,20 +666,20 @@ export const Taskbar: React.FC<TaskbarProps> = ({
           {onOpenNetwork && (
             <span
               title={isOnline ? 'Dial-Up: Connected (28,800 bps) - Click to view status' : 'Dial-Up: Connection Lost (Local Autonomous Mode Active)'}
-              style={{ fontSize: '11px', cursor: 'pointer' }}
+              style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
               onClick={onOpenNetwork}
             >
-              {isOnline ? '📟' : '📴'}
+              <AppIcon id={isOnline ? 'network' : 'network_offline'} variant="inline" size={12} color={isOnline ? '#047857' : '#b91c1c'} />
             </span>
           )}
 
           {/* Account Tray Icon */}
           <span
             title={isLoggedIn ? `Logged in as @${currentUser?.usernameNorm} (Full Access)` : 'Click to Log In / Register'}
-            style={{ fontSize: '12px', cursor: 'pointer' }}
+            style={{ fontSize: '12px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
             onClick={() => onOpenWindow(isLoggedIn ? 'admin' : 'auth')}
           >
-            {isLoggedIn ? (currentUser?.avatar || '👤') : '🔑'}
+            {isLoggedIn && currentUser?.avatar ? currentUser.avatar : <AppIcon id={isLoggedIn ? 'admin' : 'auth'} variant="inline" size={12} />}
           </span>
 
           <span style={{ borderLeft: '1px solid #808080', height: '12px' }} />

@@ -9,6 +9,7 @@
 import React, { useState, useEffect } from 'react';
 import { useDraggable } from '../../hooks/useDraggable';
 import { WindowControls } from './WindowControls';
+import { AppIcon } from '../Brand/ExIcons';
 
 interface LegalWindowProps {
   isOpen:       boolean;
@@ -111,7 +112,7 @@ export const LegalWindow: React.FC<LegalWindowProps> = ({
         style={{ cursor: isModal ? 'default' : 'move', flexShrink: 0 }}
       >
         <div className="win95-titlebar-text" style={{ fontSize: '11px' }}>
-          <span>⚖️</span>
+          <AppIcon id="legal" variant="inline" size={13} />
           <span>ExNihilo 95 — Copyright & Intellectual Property Protection</span>
         </div>
         <WindowControls

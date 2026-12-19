@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { WindowControls } from './WindowControls';
+import { KeyboardKeyIcon } from '../Brand/ExIcons';
 
 interface KeyboardShortcutsDialogProps {
   isOpen: boolean;
@@ -74,7 +75,7 @@ export const KeyboardShortcutsDialog: React.FC<KeyboardShortcutsDialogProps> = (
       >
         <div className="win95-titlebar">
           <div className="win95-titlebar-text">
-            <span>⌨️</span>
+            <KeyboardKeyIcon size={13} />
             <span>Keyboard Shortcuts & Accelerator Reference</span>
           </div>
           <WindowControls

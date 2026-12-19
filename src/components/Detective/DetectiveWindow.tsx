@@ -10,7 +10,7 @@ import { WindowControls } from '../Win95/WindowControls';
 import { DetectiveWorkstation } from './DetectiveWorkstation';
 import { useTheme } from '../../hooks/useTheme';
 import { useDraggable } from '../../hooks/useDraggable';
-import { DetectiveIcon } from '../Win95/Win95Icons';
+import { AppIcon } from '../Brand/ExIcons';
 
 interface DetectiveWindowProps {
   isOpen: boolean;
@@ -113,7 +113,7 @@ export const DetectiveWindow: React.FC<DetectiveWindowProps> = ({
         onDoubleClick={toggleMaximize}
       >
         <div className="win95-titlebar-text">
-          <DetectiveIcon size={16} />
+          <AppIcon id="detective" variant="inline" size={14} />
           <span>Homicide Bureau: Department of Unsolved Crimes — Windows 95 Forensic Workstation</span>
         </div>
         <WindowControls

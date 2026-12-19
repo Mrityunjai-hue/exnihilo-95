@@ -6,6 +6,7 @@ import React, { useState, useEffect } from 'react';
 import { Dialect } from '../../engine/parser';
 import { encodeSharePayload } from '../../utils/shareEncoder';
 import { WindowControls } from './WindowControls';
+import { LinkShareIcon } from '../Brand/ExIcons';
 
 interface ShareDialogProps {
   isOpen:         boolean;
@@ -84,7 +85,7 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
       {/* Titlebar */}
       <div className="win95-titlebar">
         <div className="win95-titlebar-text">
-          <span>🔗</span>
+          <LinkShareIcon size={13} />
           <span>Share SQL Query Playground</span>
         </div>
         <WindowControls

@@ -23,7 +23,7 @@ import { ExNihiloLogo } from '../Brand/ExNihiloLogo';
 import { loadActiveInterviewSession } from '../../utils/interviewEngine';
 import { InterviewArenaPanel, ArenaStatsPanel } from './InterviewArenaPanel';
 import { PvpArenaPanel } from './PvpArenaPanel';
-import { TrophyCupIcon, TimerClockIcon, SwordsDuelIcon, TablesArtifactIcon } from '../Brand/ExIcons';
+import { TrophyCupIcon, TimerClockIcon, SwordsDuelIcon, TablesArtifactIcon, SearchLensIcon } from '../Brand/ExIcons';
 
 export type ArenaModeTab = 'practice' | 'interview' | 'pvp' | 'stats';
 
@@ -362,25 +362,43 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
       >
         {/* Difficulty Filter Tabs */}
         <div style={{ display: 'flex', gap: '2px' }}>
-          {['All', 'Easy', 'Medium', 'Hard', 'Expert'].map((diff) => (
-            <button
-              key={diff}
-              className="win95-button"
-              style={{
-                fontSize: '10px',
-                fontWeight: diffFilter === diff ? 'bold' : 'normal',
-                background: diffFilter === diff ? 'var(--w95-light-gray, #e0e0e0)' : undefined,
-                padding: '2px 8px',
-              }}
-              onClick={() => setDiffFilter(diff)}
-            >
-              {diff === 'Easy' && '🟢 '}
-              {diff === 'Medium' && '🟡 '}
-              {diff === 'Hard' && '🔴 '}
-              {diff === 'Expert' && '🟣 '}
-              {diff}
-            </button>
-          ))}
+          {['All', 'Easy', 'Medium', 'Hard', 'Expert'].map((diff) => {
+            const dotColor =
+              diff === 'Easy' ? '#16a34a' :
+              diff === 'Medium' ? '#ca8a04' :
+              diff === 'Hard' ? '#dc2626' :
+              diff === 'Expert' ? '#7c3aed' : null;
+            return (
+              <button
+                key={diff}
+                className="win95-button"
+                style={{
+                  fontSize: '10px',
+                  fontWeight: diffFilter === diff ? 'bold' : 'normal',
+                  background: diffFilter === diff ? 'var(--w95-light-gray, #e0e0e0)' : undefined,
+                  padding: '2px 8px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                }}
+                onClick={() => setDiffFilter(diff)}
+              >
+                {dotColor && (
+                  <span
+                    style={{
+                      width: '7px',
+                      height: '7px',
+                      borderRadius: '50%',
+                      background: dotColor,
+                      display: 'inline-block',
+                      flexShrink: 0,
+                    }}
+                  />
+                )}
+                <span>{diff}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="win95-divider-v" style={{ height: '18px' }} />
@@ -407,14 +425,17 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
         </div>
 
         {/* Search Input */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 1, minWidth: '160px' }}>
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: 1, minWidth: '160px' }}>
+          <span style={{ position: 'absolute', left: '6px', display: 'inline-flex', alignItems: 'center', color: '#64748b', pointerEvents: 'none' }}>
+            <SearchLensIcon size={11} />
+          </span>
           <input
             type="text"
             className="win95-sunken"
-            placeholder="🔍 Filter 126+ problems..."
+            placeholder="Filter 126+ problems..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ width: '100%', fontSize: '10px', padding: '2px 6px' }}
+            style={{ width: '100%', fontSize: '10px', padding: '2px 6px 2px 20px' }}
           />
         </div>
 
@@ -432,7 +453,10 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
             fontWeight: 'bold',
           }}
         >
-          <span>🏆 Progress:</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <TrophyCupIcon size={12} color="#b45309" />
+            <span>Progress:</span>
+          </span>
           <span style={{ color: '#008000' }}>
             {solvedIds.length} / {CHALLENGE_INDEX.length} Solved ({progressPercent}%)
           </span>

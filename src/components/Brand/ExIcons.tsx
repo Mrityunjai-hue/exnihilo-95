@@ -383,3 +383,439 @@ export const DownloadPngIcon: React.FC<ExIconProps> = ({ size = 13, color = 'cur
     <path d="M3 12.8H13" stroke={color} strokeWidth="1.45" strokeLinecap="round" />
   </svg>
 );
+
+export const RefreshArcIcon: React.FC<ExIconProps> = ({ size = 13, color = 'currentColor' }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M13 8A5 5 0 1 1 11.4 4.3" stroke={color} strokeWidth="1.45" strokeLinecap="round" />
+    <path d="M11.6 2.3V4.8H9.1" stroke={color} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const SplitPaneIcon: React.FC<ExIconProps> = ({ size = 12, color = 'currentColor' }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.6" stroke={color} strokeWidth="1.35" />
+    <path d="M2.2 8H13.8" stroke={color} strokeWidth="1.35" />
+  </svg>
+);
+
+export type AppIconId =
+  | 'account'
+  | 'auth'
+  | 'admin'
+  | 'about'
+  | 'welcome'
+  | 'ide'
+  | 'copilot'
+  | 'challenges'
+  | 'interview'
+  | 'challenges-interview'
+  | 'pvp'
+  | 'challenges-pvp'
+  | 'detective'
+  | 'erd'
+  | 'sqlDictionary'
+  | 'help'
+  | 'wizard'
+  | 'settings'
+  | 'crt'
+  | 'tour'
+  | 'reboot'
+  | 'contributors'
+  | 'legal'
+  | 'cookies'
+  | 'network'
+  | 'network_offline'
+  | 'recycle'
+  | 'launchpad'
+  | 'shutdown';
+
+interface AppIconMeta {
+  from: string;
+  to: string;
+  accent: string;
+  renderGlyph: (stroke: string, accent: string) => React.ReactNode;
+}
+
+const APP_ICON_REGISTRY: Record<AppIconId, AppIconMeta> = {
+  account: {
+    from: '#1e3a8a',
+    to: '#0f172a',
+    accent: '#93c5fd',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M12 3.2L18.8 6V11.2C18.8 15.6 15.9 19.2 12 20.8C8.1 19.2 5.2 15.6 5.2 11.2V6L12 3.2Z" stroke={s} strokeWidth="1.65" strokeLinejoin="round" />
+        <circle cx="12" cy="9.6" r="2.2" fill={a} />
+        <path d="M8.6 15.8C9.3 14.1 10.6 13.4 12 13.4C13.4 13.4 14.7 14.1 15.4 15.8" stroke={a} strokeWidth="1.6" strokeLinecap="round" />
+      </>
+    ),
+  },
+  auth: {
+    from: '#3730a3',
+    to: '#1e1b4b',
+    accent: '#a5b4fc',
+    renderGlyph: (s, a) => (
+      <>
+        <circle cx="9.2" cy="12" r="3.4" stroke={s} strokeWidth="1.7" />
+        <circle cx="9.2" cy="12" r="1.1" fill={a} />
+        <path d="M12.6 12H19.2V14.8M16.4 12V14.2" stroke={s} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  admin: {
+    from: '#1d4ed8',
+    to: '#0f172a',
+    accent: '#7dd3fc',
+    renderGlyph: (s, a) => (
+      <>
+        <rect x="4.5" y="4.5" width="15" height="15" rx="3" stroke={s} strokeWidth="1.65" />
+        <circle cx="12" cy="10" r="2.2" fill={a} />
+        <path d="M8.4 15.8C9.2 14.2 10.5 13.6 12 13.6C13.5 13.6 14.8 14.2 15.6 15.8" stroke={a} strokeWidth="1.55" strokeLinecap="round" />
+      </>
+    ),
+  },
+  about: {
+    from: '#0f172a',
+    to: '#0c4a6e',
+    accent: '#38bdf8',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M7.5 17V7.2L16.5 16.8V7" stroke={s} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        <polygon points="12,9.8 14.2,12 12,14.2 9.8,12" fill={a} />
+      </>
+    ),
+  },
+  welcome: {
+    from: '#0f172a',
+    to: '#0c4a6e',
+    accent: '#38bdf8',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M7.5 17V7.2L16.5 16.8V7" stroke={s} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        <polygon points="12,9.8 14.2,12 12,14.2 9.8,12" fill={a} />
+      </>
+    ),
+  },
+  ide: {
+    from: '#0369a1',
+    to: '#0f172a',
+    accent: '#7dd3fc',
+    renderGlyph: (s, a) => (
+      <>
+        <ellipse cx="12" cy="6.6" rx="6.5" ry="2.5" stroke={s} strokeWidth="1.65" />
+        <path d="M5.5 6.6V12C5.5 13.4 8.4 14.5 12 14.5C15.6 14.5 18.5 13.4 18.5 12V6.6" stroke={s} strokeWidth="1.65" />
+        <path d="M5.5 12V17.4C5.5 18.8 8.4 19.9 12 19.9C15.6 19.9 18.5 18.8 18.5 17.4V12" stroke={s} strokeWidth="1.65" />
+        <path d="M8.8 10.2L10.4 11.4L8.8 12.6" stroke={a} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  copilot: {
+    from: '#5b21b6',
+    to: '#1e1b4b',
+    accent: '#c4b5fd',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M12 3.8L14 9.5L19.8 11.5L14 13.5L12 19.2L10 13.5L4.2 11.5L10 9.5L12 3.8Z" stroke={s} strokeWidth="1.6" strokeLinejoin="round" fill={a} fillOpacity="0.22" />
+        <circle cx="17.8" cy="5.8" r="1.2" fill={a} />
+      </>
+    ),
+  },
+  challenges: {
+    from: '#b45309',
+    to: '#451a03',
+    accent: '#fde047',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M7.5 5H16.5V10.2C16.5 12.7 14.5 14.7 12 14.7C9.5 14.7 7.5 12.7 7.5 10.2V5Z" stroke={s} strokeWidth="1.65" strokeLinejoin="round" />
+        <path d="M7.5 6.8H5.4C4.7 6.8 4.2 7.3 4.2 8V8.8C4.2 10.2 5.4 11.2 7.5 11.2" stroke={a} strokeWidth="1.5" strokeLinecap="round" />
+        <path d="M16.5 6.8H18.6C19.3 6.8 19.8 7.3 19.8 8V8.8C19.8 10.2 18.6 11.2 16.5 11.2" stroke={a} strokeWidth="1.5" strokeLinecap="round" />
+        <path d="M12 14.7V18.2M8.6 18.4H15.4" stroke={s} strokeWidth="1.65" strokeLinecap="round" />
+      </>
+    ),
+  },
+  interview: {
+    from: '#1e40af',
+    to: '#0f172a',
+    accent: '#60a5fa',
+    renderGlyph: (s, a) => (
+      <>
+        <circle cx="12" cy="13" r="6.4" stroke={s} strokeWidth="1.65" />
+        <path d="M9.6 4.2H14.4" stroke={a} strokeWidth="1.65" strokeLinecap="round" />
+        <path d="M12 9.4V13.2L14.8 14.8" stroke={a} strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  'challenges-interview': {
+    from: '#1e40af',
+    to: '#0f172a',
+    accent: '#60a5fa',
+    renderGlyph: (s, a) => (
+      <>
+        <circle cx="12" cy="13" r="6.4" stroke={s} strokeWidth="1.65" />
+        <path d="M9.6 4.2H14.4" stroke={a} strokeWidth="1.65" strokeLinecap="round" />
+        <path d="M12 9.4V13.2L14.8 14.8" stroke={a} strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  pvp: {
+    from: '#6d28d9',
+    to: '#311042',
+    accent: '#f472b6',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M5.5 18.5L17.8 6.2M17.8 6.2H14.2M17.8 6.2V9.8" stroke={s} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M18.5 18.5L6.2 6.2M6.2 6.2H9.8M6.2 6.2V9.8" stroke={a} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  'challenges-pvp': {
+    from: '#6d28d9',
+    to: '#311042',
+    accent: '#f472b6',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M5.5 18.5L17.8 6.2M17.8 6.2H14.2M17.8 6.2V9.8" stroke={s} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M18.5 18.5L6.2 6.2M6.2 6.2H9.8M6.2 6.2V9.8" stroke={a} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  detective: {
+    from: '#334155',
+    to: '#0f172a',
+    accent: '#fbbf24',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M4.5 7.5H10L11.8 9.4H19.5V18H4.5V7.5Z" stroke={s} strokeWidth="1.6" strokeLinejoin="round" />
+        <circle cx="14.2" cy="14" r="3" stroke={a} strokeWidth="1.6" />
+        <path d="M16.5 16.3L19.2 19" stroke={a} strokeWidth="1.7" strokeLinecap="round" />
+      </>
+    ),
+  },
+  erd: {
+    from: '#0f766e',
+    to: '#042f2e',
+    accent: '#5eead4',
+    renderGlyph: (s, a) => (
+      <>
+        <rect x="4.2" y="5" width="6" height="4.6" rx="1.2" stroke={s} strokeWidth="1.6" />
+        <rect x="13.8" y="5" width="6" height="4.6" rx="1.2" stroke={s} strokeWidth="1.6" />
+        <rect x="9" y="14.6" width="6" height="4.6" rx="1.2" stroke={a} strokeWidth="1.6" />
+        <path d="M10.2 7.3H13.8M12 9.6V14.6" stroke={a} strokeWidth="1.5" strokeLinecap="round" />
+      </>
+    ),
+  },
+  sqlDictionary: {
+    from: '#047857',
+    to: '#064e3b',
+    accent: '#6ee7b7',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M4.5 5.4H10.5C11.3 5.4 12 6 12 6.8V18.4C11.3 17.6 10.4 17.2 9.3 17.2H4.5V5.4Z" stroke={s} strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M19.5 5.4H13.5C12.7 5.4 12 6 12 6.8V18.4C12.7 17.6 13.6 17.2 14.7 17.2H19.5V5.4Z" stroke={a} strokeWidth="1.6" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  help: {
+    from: '#0284c7',
+    to: '#0c4a6e',
+    accent: '#bae6fd',
+    renderGlyph: (s, a) => (
+      <>
+        <circle cx="12" cy="12" r="7.5" stroke={s} strokeWidth="1.65" />
+        <path d="M9.8 9.6C9.8 8.4 10.8 7.5 12 7.5C13.2 7.5 14.2 8.4 14.2 9.5C14.2 10.7 12 11.2 12 12.8" stroke={a} strokeWidth="1.65" strokeLinecap="round" />
+        <circle cx="12" cy="15.8" r="1" fill={a} />
+      </>
+    ),
+  },
+  wizard: {
+    from: '#4338ca',
+    to: '#1e1b4b',
+    accent: '#a5b4fc',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M5 19L15.4 8.6" stroke={s} strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M16.5 4L17.3 6.2L19.5 7L17.3 7.8L16.5 10L15.7 7.8L13.5 7L15.7 6.2L16.5 4Z" fill={a} />
+      </>
+    ),
+  },
+  settings: {
+    from: '#475569',
+    to: '#1e293b',
+    accent: '#94a3b8',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M4.5 7.5H19.5M4.5 12H19.5M4.5 16.5H19.5" stroke={s} strokeWidth="1.6" strokeLinecap="round" />
+        <circle cx="8.5" cy="7.5" r="2" fill={a} />
+        <circle cx="15.5" cy="12" r="2" fill={a} />
+        <circle cx="10.2" cy="16.5" r="2" fill={a} />
+      </>
+    ),
+  },
+  crt: {
+    from: '#065f46',
+    to: '#0f172a',
+    accent: '#34d399',
+    renderGlyph: (s, a) => (
+      <>
+        <rect x="4" y="5" width="16" height="11" rx="2" stroke={s} strokeWidth="1.65" />
+        <path d="M8.5 19H15.5M12 16V19" stroke={s} strokeWidth="1.65" strokeLinecap="round" />
+        <path d="M6.8 10.5H10L11.4 8.4L13.2 12.6L14.5 10.5H17.2" stroke={a} strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  tour: {
+    from: '#d97706',
+    to: '#78350f',
+    accent: '#fef08a',
+    renderGlyph: (s, a) => (
+      <>
+        <circle cx="12" cy="12" r="7.5" stroke={s} strokeWidth="1.65" />
+        <polygon points="12,7.2 14.5,12 12,16.8 9.5,12" stroke={a} strokeWidth="1.5" fill={a} fillOpacity="0.28" />
+      </>
+    ),
+  },
+  reboot: {
+    from: '#0e7490',
+    to: '#164e63',
+    accent: '#67e8f9',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M18.2 12A6.4 6.4 0 1 1 16.4 7.4" stroke={s} strokeWidth="1.7" strokeLinecap="round" />
+        <path d="M16.8 4.6V8H13.4" stroke={a} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  contributors: {
+    from: '#0284c7',
+    to: '#1e3a8a',
+    accent: '#7dd3fc',
+    renderGlyph: (s, a) => (
+      <>
+        <circle cx="12" cy="7.5" r="2.2" stroke={s} strokeWidth="1.55" />
+        <circle cx="6.8" cy="15.2" r="2" stroke={a} strokeWidth="1.55" />
+        <circle cx="17.2" cy="15.2" r="2" stroke={a} strokeWidth="1.55" />
+        <path d="M10.4 9.2L8.2 13.4M13.6 9.2L15.8 13.4M9 15.2H15" stroke={s} strokeWidth="1.35" strokeLinecap="round" />
+      </>
+    ),
+  },
+  legal: {
+    from: '#334155',
+    to: '#1e293b',
+    accent: '#cbd5e1',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M12 5V18.5M7 18.5H17M5.5 8.5H18.5" stroke={s} strokeWidth="1.65" strokeLinecap="round" />
+        <path d="M5.5 8.5L3.8 13H7.2L5.5 8.5Z" stroke={a} strokeWidth="1.4" strokeLinejoin="round" />
+        <path d="M18.5 8.5L16.8 13H20.2L18.5 8.5Z" stroke={a} strokeWidth="1.4" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  cookies: {
+    from: '#92400e',
+    to: '#451a03',
+    accent: '#fcd34d',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M12 3.8L18.4 6.6V11.8C18.4 15.7 15.7 19.1 12 20.4C8.3 19.1 5.6 15.7 5.6 11.8V6.6L12 3.8Z" stroke={s} strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M9.4 12.2L11.2 14L14.8 10.2" stroke={a} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  network: {
+    from: '#047857',
+    to: '#064e3b',
+    accent: '#34d399',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M4.8 9.2C8.8 5.6 15.2 5.6 19.2 9.2" stroke={s} strokeWidth="1.7" strokeLinecap="round" />
+        <path d="M7.6 12.4C10 10.2 14 10.2 16.4 12.4" stroke={a} strokeWidth="1.7" strokeLinecap="round" />
+        <circle cx="12" cy="16.2" r="1.4" fill={a} />
+      </>
+    ),
+  },
+  network_offline: {
+    from: '#475569',
+    to: '#1e293b',
+    accent: '#f87171',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M5.2 9.6C9 6.2 15 6.2 18.8 9.6" stroke={s} strokeWidth="1.65" strokeLinecap="round" opacity="0.55" />
+        <path d="M5.5 18L18.5 5" stroke={a} strokeWidth="1.8" strokeLinecap="round" />
+      </>
+    ),
+  },
+  recycle: {
+    from: '#334155',
+    to: '#0f172a',
+    accent: '#94a3b8',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M5.5 7.2H18.5M9.5 7.2V5H14.5V7.2" stroke={s} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M7.2 7.2L8.1 18.5H15.9L16.8 7.2" stroke={s} strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M10.4 10.8V15.2M13.6 10.8V15.2" stroke={a} strokeWidth="1.5" strokeLinecap="round" />
+      </>
+    ),
+  },
+  launchpad: {
+    from: '#6d28d9',
+    to: '#312e81',
+    accent: '#c4b5fd',
+    renderGlyph: (s, a) => (
+      <>
+        <rect x="5" y="5" width="5.8" height="5.8" rx="1.6" fill={s} />
+        <rect x="13.2" y="5" width="5.8" height="5.8" rx="1.6" fill={a} />
+        <rect x="5" y="13.2" width="5.8" height="5.8" rx="1.6" fill={a} />
+        <rect x="13.2" y="13.2" width="5.8" height="5.8" rx="1.6" fill={s} />
+      </>
+    ),
+  },
+  shutdown: {
+    from: '#991b1b',
+    to: '#450a0a',
+    accent: '#fca5a5',
+    renderGlyph: (s, a) => (
+      <>
+        <path d="M12 4.5V11" stroke={a} strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M7.4 7.6C5.9 9 5.2 10.8 5.2 12.8C5.2 16.5 8.2 19.5 12 19.5C15.8 19.5 18.8 16.5 18.8 12.8C18.8 10.8 18.1 9 16.6 7.6" stroke={s} strokeWidth="1.7" strokeLinecap="round" />
+      </>
+    ),
+  },
+};
+
+export interface AppIconProps {
+  id: AppIconId;
+  variant?: 'tile' | 'inline';
+  size?: number;
+  color?: string;
+}
+
+export const AppIcon: React.FC<AppIconProps> = ({
+  id,
+  variant = 'inline',
+  size = variant === 'tile' ? 38 : 14,
+  color = 'currentColor',
+}) => {
+  const meta = APP_ICON_REGISTRY[id] || APP_ICON_REGISTRY.ide;
+  const gradId = `ex-tile-${id}`;
+
+  if (variant === 'inline') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+        {meta.renderGlyph(color, color)}
+      </svg>
+    );
+  }
+
+  return (
+    <svg width={size} height={size} viewBox="0 0 38 38" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <defs>
+        <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor={meta.from} />
+          <stop offset="100%" stopColor={meta.to} />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="35" height="35" rx="9.5" fill={`url(#${gradId})`} />
+      <rect x="2" y="2" width="34" height="34" rx="9" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1" />
+      <g transform="translate(7, 7)">{meta.renderGlyph('#ffffff', meta.accent)}</g>
+    </svg>
+  );
+};

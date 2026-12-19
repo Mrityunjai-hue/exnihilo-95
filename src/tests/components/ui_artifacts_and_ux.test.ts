@@ -5,6 +5,8 @@ import { tokenizeSql } from '../../utils/sqlTokenizer';
 import { shouldDismissSheetSwipe } from '../../components/Common/ResponsiveSheet';
 import { AiThinkingArtifact } from '../../components/Common/AiThinkingArtifact';
 import {
+  AppIcon,
+  type AppIconId,
   ChatArtifactIcon,
   CopilotPrismIcon,
   DialectBadgeMark,
@@ -62,5 +64,20 @@ describe('Custom UI Artifacts & Mobile/Desktop UX Helpers', () => {
     );
     expect(sqlHtml).toContain('SQLite WASM Kernel');
     expect(sqlHtml).toContain('<rect');
+  });
+
+  it('renders unified smooth squircle AppIcon tiles and inline marks across desktop & taskbar IDs', () => {
+    const desktopIds: AppIconId[] = ['ide', 'copilot', 'erd', 'detective', 'crt', 'cookies', 'network', 'recycle'];
+    const html = renderToStaticMarkup(
+      React.createElement(
+        'div',
+        null,
+        ...desktopIds.map((id) => React.createElement(AppIcon, { key: `tile-${id}`, id, variant: 'tile' })),
+        ...desktopIds.map((id) => React.createElement(AppIcon, { key: `inline-${id}`, id, variant: 'inline' }))
+      )
+    );
+    expect(html).toContain('rx="9.5"');
+    expect(html).toContain('ex-tile-ide');
+    expect(html).not.toMatch(/[📺🍪📟🌐🕵️🗄️🚀🗑️]/u);
   });
 });

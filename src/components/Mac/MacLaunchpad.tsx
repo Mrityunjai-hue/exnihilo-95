@@ -10,6 +10,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { StoredUser } from '../../hooks/useAuth';
+import { AppIcon, AppIconId, SearchLensIcon } from '../Brand/ExIcons';
 
 export interface MacLaunchpadProps {
   isOpen: boolean;
@@ -22,9 +23,9 @@ export interface MacLaunchpadProps {
 
 interface LaunchpadApp {
   id: string;
+  iconId: AppIconId;
   name: string;
   category: string;
-  icon: string;
   bg: string;
   action: () => void;
 }
@@ -61,133 +62,133 @@ export const MacLaunchpad: React.FC<MacLaunchpadProps> = ({
   const apps: LaunchpadApp[] = useMemo(() => [
     {
       id: 'ide',
+      iconId: 'ide',
       name: 'SQL Studio',
       category: 'Developer Tools',
-      icon: '💻',
       bg: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
       action: () => { onOpenApp('ide'); onClose(); },
     },
     {
       id: 'sqlDictionary',
+      iconId: 'sqlDictionary',
       name: 'SQL Dictionary',
       category: 'Reference',
-      icon: '📖',
       bg: 'linear-gradient(135deg, #0d9488 0%, #0f766e 100%)',
       action: () => { onOpenApp('sqlDictionary'); onClose(); },
     },
     {
       id: 'challenges',
+      iconId: 'challenges',
       name: 'LeetCode SQL',
       category: 'Puzzles & Challenges',
-      icon: '🏆',
       bg: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
       action: () => { onOpenApp('challenges'); onClose(); },
     },
     {
       id: 'challenges-interview',
+      iconId: 'interview',
       name: 'Mock Interview',
       category: 'Career Prep',
-      icon: '⏱️',
       bg: 'linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 100%)',
       action: () => { onOpenApp('challenges-interview'); onClose(); },
     },
     {
       id: 'challenges-pvp',
+      iconId: 'pvp',
       name: 'PvP Friends',
       category: 'Multiplayer Duel',
-      icon: '⚔️',
       bg: 'linear-gradient(135deg, #7c3aed 0%, #4c1d95 100%)',
       action: () => { onOpenApp('challenges-pvp'); onClose(); },
     },
     {
       id: 'detective',
+      iconId: 'detective',
       name: 'SQL Noir (Case Files)',
       category: 'Investigation & Puzzles',
-      icon: '🕵️',
       bg: 'linear-gradient(135deg, #78350f 0%, #451a03 100%)',
       action: () => { onOpenApp('detective'); onClose(); },
     },
     {
       id: 'erd',
+      iconId: 'erd',
       name: 'Relation Visualizer (ERD)',
       category: 'Data & Databases',
-      icon: '🌐',
       bg: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
       action: () => { onOpenApp('erd'); onClose(); },
     },
     {
       id: 'help',
+      iconId: 'help',
       name: 'Help & SQL Guide',
       category: 'Documentation',
-      icon: '❓',
       bg: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
       action: () => { onOpenApp('help'); onClose(); },
     },
     {
       id: 'settings',
+      iconId: 'settings',
       name: 'System Settings',
       category: 'Preferences',
-      icon: '⚙️',
       bg: 'linear-gradient(135deg, #475569 0%, #334155 100%)',
       action: () => { onOpenApp('settings'); onClose(); },
     },
     {
       id: 'account',
+      iconId: isLoggedIn ? 'admin' : 'auth',
       name: isLoggedIn ? (currentUser?.displayName || `@${currentUser?.usernameNorm}`) : 'User Account / Sign In',
       category: 'Account',
-      icon: isLoggedIn ? (currentUser?.avatar || '👤') : '🔑',
       bg: 'linear-gradient(135deg, #6366f1 0%, #4338ca 100%)',
       action: () => { onOpenApp(isLoggedIn ? 'admin' : 'auth'); onClose(); },
     },
     {
       id: 'wizard',
+      iconId: 'wizard',
       name: 'Setup Wizard',
       category: 'Utility',
-      icon: '🧙‍♂️',
       bg: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)',
       action: () => { onOpenApp('wizard'); onClose(); },
     },
     {
       id: 'tour',
+      iconId: 'tour',
       name: 'Interactive Tour',
       category: 'Walkthrough',
-      icon: '🚀',
       bg: 'linear-gradient(135deg, #ec4899 0%, #db2777 100%)',
       action: () => { onStartTour(); onClose(); },
     },
     {
       id: 'welcome',
+      iconId: 'welcome',
       name: 'About ExNihilo',
       category: 'Information',
-      icon: '✨',
       bg: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)',
       action: () => { onOpenApp('welcome'); onClose(); },
     },
     {
       id: 'contributors',
+      iconId: 'contributors',
       name: 'Community & Team',
       category: 'Community',
-      icon: '🤝',
       bg: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
       action: () => { onOpenApp('contributors'); onClose(); },
     },
     {
       id: 'legal',
+      iconId: 'legal',
       name: 'Legal & License',
       category: 'System',
-      icon: '⚖️',
       bg: 'linear-gradient(135deg, #64748b 0%, #475569 100%)',
       action: () => { onOpenApp('legal'); onClose(); },
     },
     {
       id: 'shutdown',
+      iconId: 'shutdown',
       name: 'Restart Session',
       category: 'System',
-      icon: '🔄',
       bg: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
       action: () => { onOpenApp('shutdown'); onClose(); },
     },
-  ], [onOpenApp, onClose, onStartTour, isLoggedIn, currentUser]);
+  ], [onOpenApp, onClose, onStartTour, isLoggedIn]);
 
   const filteredApps = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -239,15 +240,16 @@ export const MacLaunchpad: React.FC<MacLaunchpadProps> = ({
           <span
             style={{
               position: 'absolute',
-              left: '12px',
+              left: '13px',
               top: '50%',
               transform: 'translateY(-50%)',
-              fontSize: '14px',
               color: 'rgba(255, 255, 255, 0.6)',
               pointerEvents: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
             }}
           >
-            🔍
+            <SearchLensIcon size={14} color="rgba(255,255,255,0.65)" />
           </span>
           <input
             ref={searchInputRef}
@@ -333,7 +335,11 @@ export const MacLaunchpad: React.FC<MacLaunchpadProps> = ({
                 transition: 'transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease',
               }}
             >
-              {app.icon}
+              {app.iconId === 'account' && isLoggedIn && currentUser?.avatar ? (
+                currentUser.avatar
+              ) : (
+                <AppIcon id={app.iconId} variant="inline" size={34} color="#ffffff" />
+              )}
             </div>
 
             {/* App Label */}

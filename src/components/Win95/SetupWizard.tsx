@@ -5,6 +5,7 @@
 import React, { useState, useEffect } from 'react';
 import { useDraggable } from '../../hooks/useDraggable';
 import { WindowControls } from './WindowControls';
+import { AppIcon } from '../Brand/ExIcons';
 
 interface SetupWizardProps {
   isOpen:      boolean;
@@ -73,7 +74,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({
         style={{ cursor: 'move' }}
       >
         <div className="win95-titlebar-text">
-          <span>🧙‍♂️</span>
+          <AppIcon id="wizard" variant="inline" size={13} />
           <span>ExNihilo Setup Wizard</span>
         </div>
         <WindowControls

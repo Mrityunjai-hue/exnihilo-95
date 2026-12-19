@@ -69,25 +69,15 @@ const NetworkStatusDialog = dynamic(() => import('./NetworkStatusDialog').then((
 const MacLaunchpad = dynamic(() => import('../Mac/MacLaunchpad').then((m) => m.MacLaunchpad), { ssr: false });
 
 import {
-  AuthorShieldIcon,
-  RebootIcon,
-  AboutIcon,
-  TeamIcon,
-  IdeIcon,
-  LegalIcon,
-  DictionaryIcon,
-  RecycleBinIcon,
-  TutorialIcon,
-  WizardIcon,
-  OptionsIcon,
-  TourIcon,
-  ChallengeIcon,
-  DetectiveIcon,
-  CopilotIcon,
-  MockInterviewIcon,
-  PvpDuelIcon,
-} from './Win95Icons';
-import { TimerClockIcon, SwordsDuelIcon, TrophyCupIcon } from '../Brand/ExIcons';
+  AlertHexIcon,
+  AppIcon,
+  GlobeNetIcon,
+  RefreshArcIcon,
+  SwordsDuelIcon,
+  TimerClockIcon,
+  TrophyCupIcon,
+  VerifiedSealIcon,
+} from '../Brand/ExIcons';
 
 import { useTheme } from '../../hooks/useTheme';
 import { MacMenuBar } from '../Mac/MacMenuBar';
@@ -654,19 +644,19 @@ export const Desktop: React.FC = () => {
   }
 
   const windowsMeta: WindowMeta[] = [
-    { id: 'ide', title: 'ExNihilo SQL Studio', icon: '🗄️', isOpen: openWindows.ide, isMinimized: minimizedWindows.ide, zIndex: getZIndex('ide') },
-    { id: 'welcome', title: 'Welcome to ExNihilo 95', icon: '✨', isOpen: openWindows.welcome, isMinimized: minimizedWindows.welcome, zIndex: getZIndex('welcome') },
-    { id: 'sqlDictionary', title: '📖 SQL Dictionary', icon: '📖', isOpen: openWindows.sqlDictionary, isMinimized: minimizedWindows.sqlDictionary, zIndex: getZIndex('sqlDictionary') },
-    { id: 'help', title: 'ExNihilo Query Guide', icon: '❓', isOpen: openWindows.help, isMinimized: minimizedWindows.help, zIndex: getZIndex('help') },
-    { id: 'wizard', title: 'Setup Wizard', icon: '🧙‍♂️', isOpen: openWindows.wizard, isMinimized: minimizedWindows.wizard, zIndex: getZIndex('wizard') },
-    { id: 'settings', title: 'Options & Control Panel', icon: '⚙️', isOpen: openWindows.settings, isMinimized: false, zIndex: getZIndex('settings') },
-    { id: 'contributors', title: 'Join the Team', icon: '🤝', isOpen: openWindows.contributors, isMinimized: minimizedWindows.contributors, zIndex: getZIndex('contributors') },
-    { id: 'challenges', title: '🏆 SQL Challenge Arena', icon: '🏆', isOpen: openWindows.challenges, isMinimized: minimizedWindows.challenges, zIndex: getZIndex('challenges') },
-    { id: 'detective', title: '🕵️ Case Files (Homicide Bureau)', icon: '🕵️', isOpen: openWindows.detective, isMinimized: minimizedWindows.detective, zIndex: getZIndex('detective') },
-    { id: 'erd', title: '🌐 Relation Visualizer (ERD)', icon: '🌐', isOpen: openWindows.erd, isMinimized: minimizedWindows.erd, zIndex: getZIndex('erd') },
-    { id: 'legal', title: 'Legal & IP Protection', icon: '⚖️', isOpen: openWindows.legal, isMinimized: minimizedWindows.legal, zIndex: getZIndex('legal') },
-    { id: 'auth', title: 'Security Logon', icon: '🔑', isOpen: openWindows.auth, isMinimized: minimizedWindows.auth, zIndex: getZIndex('auth') },
-    { id: 'admin', title: 'Admin Control Panel', icon: '🎛️', isOpen: openWindows.admin, isMinimized: minimizedWindows.admin, zIndex: getZIndex('admin') },
+    { id: 'ide', title: 'ExNihilo SQL Studio', icon: 'ide', isOpen: openWindows.ide, isMinimized: minimizedWindows.ide, zIndex: getZIndex('ide') },
+    { id: 'welcome', title: 'Welcome to ExNihilo 95', icon: 'welcome', isOpen: openWindows.welcome, isMinimized: minimizedWindows.welcome, zIndex: getZIndex('welcome') },
+    { id: 'sqlDictionary', title: 'SQL Dictionary', icon: 'sqlDictionary', isOpen: openWindows.sqlDictionary, isMinimized: minimizedWindows.sqlDictionary, zIndex: getZIndex('sqlDictionary') },
+    { id: 'help', title: 'ExNihilo Query Guide', icon: 'help', isOpen: openWindows.help, isMinimized: minimizedWindows.help, zIndex: getZIndex('help') },
+    { id: 'wizard', title: 'Setup Wizard', icon: 'wizard', isOpen: openWindows.wizard, isMinimized: minimizedWindows.wizard, zIndex: getZIndex('wizard') },
+    { id: 'settings', title: 'Options & Control Panel', icon: 'settings', isOpen: openWindows.settings, isMinimized: false, zIndex: getZIndex('settings') },
+    { id: 'contributors', title: 'Join the Team', icon: 'contributors', isOpen: openWindows.contributors, isMinimized: minimizedWindows.contributors, zIndex: getZIndex('contributors') },
+    { id: 'challenges', title: 'SQL Challenge Arena', icon: 'challenges', isOpen: openWindows.challenges, isMinimized: minimizedWindows.challenges, zIndex: getZIndex('challenges') },
+    { id: 'detective', title: 'Case Files (Homicide Bureau)', icon: 'detective', isOpen: openWindows.detective, isMinimized: minimizedWindows.detective, zIndex: getZIndex('detective') },
+    { id: 'erd', title: 'Relation Visualizer (ERD)', icon: 'erd', isOpen: openWindows.erd, isMinimized: minimizedWindows.erd, zIndex: getZIndex('erd') },
+    { id: 'legal', title: 'Legal & IP Protection', icon: 'legal', isOpen: openWindows.legal, isMinimized: minimizedWindows.legal, zIndex: getZIndex('legal') },
+    { id: 'auth', title: 'Security Logon', icon: 'auth', isOpen: openWindows.auth, isMinimized: minimizedWindows.auth, zIndex: getZIndex('auth') },
+    { id: 'admin', title: 'Admin Control Panel', icon: 'admin', isOpen: openWindows.admin, isMinimized: minimizedWindows.admin, zIndex: getZIndex('admin') },
   ];
 
   const activeWindowId = windowOrder[windowOrder.length - 1] || null;
@@ -755,12 +745,13 @@ export const Desktop: React.FC = () => {
               <button
                 type="button"
                 className="win95-button"
-                style={{ fontSize: '10px', padding: '2px 8px', fontWeight: 'bold' }}
+                style={{ fontSize: '10px', padding: '2px 8px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                 onClick={() => {
                   window.location.href = window.location.pathname;
                 }}
               >
-                🔄 Normal Reboot
+                <RefreshArcIcon size={11} />
+                <span>Normal Reboot</span>
               </button>
             </div>
           </div>
@@ -789,7 +780,7 @@ export const Desktop: React.FC = () => {
             boxShadow: '2px 2px 8px rgba(0,0,0,0.5)',
           }}
         >
-          <span>📟</span>
+          <AppIcon id={isOnline ? 'network' : 'network_offline'} variant="inline" size={14} />
           <span>{networkToast}</span>
         </div>
       )}
@@ -946,7 +937,7 @@ export const Desktop: React.FC = () => {
             zIndex: 1,
           }}
         >
-          {/* Desktop Shortcut Icons for Retro Themes */}
+          {/* Desktop Shortcut Icons for Retro Themes — Unified Calm Squircle App Tiles */}
           <div className="win95-icon-grid" style={{ position: 'relative', zIndex: 2, flexShrink: 0 }}>
           {/* Admin / Account Control Icon */}
           <div
@@ -955,7 +946,7 @@ export const Desktop: React.FC = () => {
             onClick={() => focusWindow(isLoggedIn ? 'admin' : 'auth')}
             title={isLoggedIn ? `Logged in as ${currentUser?.displayName}` : 'Log in or Register User Account'}
           >
-            <img src="/icons/author_shield.png" alt="User Account" />
+            <AppIcon id="account" variant="tile" size={38} />
             <span>{isLoggedIn ? currentUser?.displayName || 'User Account' : 'User Account'}</span>
           </div>
 
@@ -964,7 +955,7 @@ export const Desktop: React.FC = () => {
             onDoubleClick={() => focusWindow('welcome')}
             onClick={() => focusWindow('welcome')}
           >
-            <img src="/icons/about_galaxy.png" alt="About ExNihilo" />
+            <AppIcon id="about" variant="tile" size={38} />
             <span>About ExNihilo</span>
           </div>
 
@@ -973,7 +964,7 @@ export const Desktop: React.FC = () => {
             onDoubleClick={() => focusWindow('ide')}
             onClick={() => focusWindow('ide')}
           >
-            <img src="/icons/sql_ide.png" alt="ExNihilo SQL IDE" />
+            <AppIcon id="ide" variant="tile" size={38} />
             <span>ExNihilo SQL IDE</span>
           </div>
 
@@ -983,7 +974,7 @@ export const Desktop: React.FC = () => {
             onClick={() => { focusWindow('ide'); setCopilotSignal((prev) => prev + 1); }}
             title="Ask Gemini SQL Copilot (Natural Language to SQL)"
           >
-            <CopilotIcon size={36} />
+            <AppIcon id="copilot" variant="tile" size={38} />
             <span>AI Copilot</span>
           </div>
 
@@ -993,7 +984,7 @@ export const Desktop: React.FC = () => {
             onClick={() => openArenaTab('practice')}
             title="SQL Challenge Arena (130+ LeetCode Puzzles)"
           >
-            <ChallengeIcon size={36} />
+            <AppIcon id="challenges" variant="tile" size={38} />
             <span>SQL Challenges</span>
           </div>
 
@@ -1004,7 +995,7 @@ export const Desktop: React.FC = () => {
             onClick={() => openArenaTab('interview')}
             title="Timed SQL Mock Interview Mode"
           >
-            <MockInterviewIcon size={36} />
+            <AppIcon id="interview" variant="tile" size={38} />
             <span>Mock Interview</span>
           </div>
 
@@ -1015,7 +1006,7 @@ export const Desktop: React.FC = () => {
             onClick={() => openArenaTab('pvp')}
             title="PvP Duel With Friends (Custom Avatars & Live Race)"
           >
-            <PvpDuelIcon size={36} />
+            <AppIcon id="pvp" variant="tile" size={38} />
             <span>PvP Friends</span>
           </div>
 
@@ -1025,7 +1016,7 @@ export const Desktop: React.FC = () => {
             onClick={() => focusWindow('detective')}
             title="SQL Noir: Department of Unsolved Homicides (1995)"
           >
-            <DetectiveIcon size={36} />
+            <AppIcon id="detective" variant="tile" size={38} />
             <span>Case Files</span>
           </div>
 
@@ -1035,7 +1026,7 @@ export const Desktop: React.FC = () => {
             onClick={() => focusWindow('erd')}
             title="Database Relation Visualizer & Entity-Relationship Diagrams (ERD)"
           >
-            <div style={{ fontSize: '32px', filter: 'drop-shadow(2px 2px 0px rgba(0,0,0,0.5))' }}>🌐</div>
+            <AppIcon id="erd" variant="tile" size={38} />
             <span>Relation Visualizer</span>
           </div>
 
@@ -1045,7 +1036,7 @@ export const Desktop: React.FC = () => {
             onClick={() => focusWindow('sqlDictionary')}
             title="SQL Dictionary & Dialect Reference"
           >
-            <img src="/icons/sql_dictionary.png" alt="SQL Dictionary" />
+            <AppIcon id="sqlDictionary" variant="tile" size={38} />
             <span>SQL Dictionary</span>
           </div>
 
@@ -1054,7 +1045,7 @@ export const Desktop: React.FC = () => {
             onDoubleClick={() => focusWindow('help')}
             onClick={() => focusWindow('help')}
           >
-            <img src="/icons/query_tutorial.png" alt="Query Tutorial" />
+            <AppIcon id="help" variant="tile" size={38} />
             <span>Query Tutorial</span>
           </div>
 
@@ -1063,7 +1054,7 @@ export const Desktop: React.FC = () => {
             onDoubleClick={() => focusWindow('wizard')}
             onClick={() => focusWindow('wizard')}
           >
-            <img src="/icons/setup_wizard.png" alt="Setup Wizard" />
+            <AppIcon id="wizard" variant="tile" size={38} />
             <span>Setup Wizard</span>
           </div>
 
@@ -1072,7 +1063,7 @@ export const Desktop: React.FC = () => {
             onDoubleClick={() => focusWindow('settings')}
             onClick={() => focusWindow('settings')}
           >
-            <img src="/icons/options_config.png" alt="Options & Config" />
+            <AppIcon id="settings" variant="tile" size={38} />
             <span>Options & Config</span>
           </div>
 
@@ -1081,7 +1072,7 @@ export const Desktop: React.FC = () => {
             onClick={handleToggleCrt}
             title="Toggle Retro CRT Monitor Scanline & Glow Overlay Effect"
           >
-            <div style={{ fontSize: '32px', filter: 'drop-shadow(2px 2px 0px rgba(0,0,0,0.5))' }}>📺</div>
+            <AppIcon id="crt" variant="tile" size={38} />
             <span>CRT Filter ({crtEnabled ? 'ON' : 'OFF'})</span>
           </div>
 
@@ -1089,7 +1080,7 @@ export const Desktop: React.FC = () => {
             className="win95-desktop-icon"
             onClick={handleStartGuidedTour}
           >
-            <img src="/icons/guided_tour.png" alt="Guided Tour" />
+            <AppIcon id="tour" variant="tile" size={38} />
             <span>Guided Tour</span>
           </div>
 
@@ -1098,7 +1089,7 @@ export const Desktop: React.FC = () => {
             onClick={() => setShowBootAnimation(true)}
             title="Play Windows 95 Opening Animation"
           >
-            <img src="/icons/reboot.png" alt="Reboot 95" />
+            <AppIcon id="reboot" variant="tile" size={38} />
             <span>Reboot 95</span>
           </div>
 
@@ -1106,7 +1097,7 @@ export const Desktop: React.FC = () => {
             className="win95-desktop-icon"
             onClick={() => focusWindow('contributors')}
           >
-            <img src="/icons/join_team.png" alt="Join the Team" />
+            <AppIcon id="contributors" variant="tile" size={38} />
             <span>Join the Team</span>
           </div>
 
@@ -1117,7 +1108,7 @@ export const Desktop: React.FC = () => {
               focusWindow('legal');
             }}
           >
-            <img src="/icons/legal_gavel.png" alt="Terms, Privacy & Legal Notice" />
+            <AppIcon id="legal" variant="tile" size={38} />
             <span>Terms, Privacy &amp; Legal</span>
           </div>
 
@@ -1125,7 +1116,7 @@ export const Desktop: React.FC = () => {
             className="win95-desktop-icon"
             onClick={() => setCookieConsentOpen(true)}
           >
-            <div style={{ fontSize: '30px', lineHeight: 1, padding: '2px 0' }}>🍪</div>
+            <AppIcon id="cookies" variant="tile" size={38} />
             <span>Cookie Settings</span>
           </div>
 
@@ -1134,7 +1125,7 @@ export const Desktop: React.FC = () => {
             onClick={() => setNetworkDialogOpen(true)}
             title="Dial-Up Networking & Autonomous Offline Status"
           >
-            <div style={{ fontSize: '30px', lineHeight: 1, padding: '2px 0' }}>{isOnline ? '📟' : '📴'}</div>
+            <AppIcon id={isOnline ? 'network' : 'network_offline'} variant="tile" size={38} />
             <span>Dial-Up ({isOnline ? 'Online' : 'Offline'})</span>
           </div>
 
@@ -1142,7 +1133,7 @@ export const Desktop: React.FC = () => {
             className="win95-desktop-icon"
             onClick={handleResetSession}
           >
-            <img src="/icons/recycle_bin.png" alt="Recycle Bin" />
+            <AppIcon id="recycle" variant="tile" size={38} />
             <span>Recycle Bin (Reset)</span>
           </div>
         </div>
@@ -1158,8 +1149,9 @@ export const Desktop: React.FC = () => {
             </div>
 
             <div className="win95-3d-badge" style={{ maxWidth: '640px', width: '100%', boxSizing: 'border-box' }}>
-              <div className="win95-3d-badge-text" style={{ position: 'relative', zIndex: 10 }}>
-                👨‍💻 <strong>Built by:</strong>{' '}
+              <div className="win95-3d-badge-text" style={{ position: 'relative', zIndex: 10, display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                <VerifiedSealIcon size={13} color="#93c5fd" />
+                <strong>Built by:</strong>{' '}
                 <a
                   href="https://github.com/Mrityunjai-hue"
                   target="_blank"
@@ -1172,7 +1164,9 @@ export const Desktop: React.FC = () => {
                 >
                   Mrityunjai
                 </a>
-                &nbsp;•&nbsp; 🌐 <strong>Powered by:</strong>{' '}
+                <span>&nbsp;•&nbsp;</span>
+                <GlobeNetIcon size={13} color="#93c5fd" />
+                <strong>Powered by:</strong>{' '}
                 <a
                   href="https://n8n-ds-community.netlify.app/"
                   target="_blank"
@@ -1191,14 +1185,15 @@ export const Desktop: React.FC = () => {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center', marginTop: '8px' }}>
                 <button
                   className="win95-button"
-                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                   onClick={() => focusWindow('ide')}
                 >
-                  🗄️ Open SQL Studio
+                  <AppIcon id="ide" variant="inline" size={13} />
+                  <span>Open SQL Studio</span>
                 </button>
                 <button
                   className="win95-button"
-                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                   onClick={() => openArenaTab('practice')}
                 >
                   <TrophyCupIcon size={12} />
@@ -1206,7 +1201,7 @@ export const Desktop: React.FC = () => {
                 </button>
                 <button
                   className="win95-button"
-                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                   onClick={() => openArenaTab('interview')}
                 >
                   <TimerClockIcon size={12} />
@@ -1214,7 +1209,7 @@ export const Desktop: React.FC = () => {
                 </button>
                 <button
                   className="win95-button"
-                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                   onClick={() => openArenaTab('pvp')}
                 >
                   <SwordsDuelIcon size={12} />
@@ -1222,38 +1217,43 @@ export const Desktop: React.FC = () => {
                 </button>
                 <button
                   className="win95-button"
-                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                   onClick={() => focusWindow('detective')}
                 >
-                  🕵️ Case Files
+                  <AppIcon id="detective" variant="inline" size={13} />
+                  <span>Case Files</span>
                 </button>
                 <button
                   className="win95-button"
-                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                   onClick={() => focusWindow('erd')}
                 >
-                  🌐 Relation Visualizer
+                  <AppIcon id="erd" variant="inline" size={13} />
+                  <span>Relation Visualizer</span>
                 </button>
                 <button
                   className="win95-button"
-                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                   onClick={() => focusWindow('sqlDictionary')}
                 >
-                  📖 SQL Dictionary
+                  <AppIcon id="sqlDictionary" variant="inline" size={13} />
+                  <span>SQL Dictionary</span>
                 </button>
                 <button
                   className="win95-button"
-                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                   onClick={() => focusWindow('help')}
                 >
-                  ❓ Query Tutorial
+                  <AppIcon id="help" variant="inline" size={13} />
+                  <span>Query Tutorial</span>
                 </button>
                 <button
                   className="win95-button"
-                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                  style={{ fontSize: '11px', padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                   onClick={() => setTourOpen(true)}
                 >
-                  💡 Guided Tour
+                  <AppIcon id="tour" variant="inline" size={13} />
+                  <span>Guided Tour</span>
                 </button>
               </div>
             </div>
@@ -1606,7 +1606,7 @@ export const Desktop: React.FC = () => {
           <div className="win95-window" style={{ width: '340px' }}>
             <div className="win95-titlebar" style={{ background: '#800000' }}>
               <div className="win95-titlebar-text">
-                <span>⚠️</span>
+                <AlertHexIcon size={13} color="#fde047" />
                 <span>Session Expired</span>
               </div>
             </div>

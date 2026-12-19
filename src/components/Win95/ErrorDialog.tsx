@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { ClassifiedError } from '../../engine/errors';
 import { useDraggable } from '../../hooks/useDraggable';
 import { WindowControls } from './WindowControls';
+import { AlertHexIcon } from '../Brand/ExIcons';
 
 interface ErrorDialogProps {
   error:   ClassifiedError | null;
@@ -32,7 +33,6 @@ export const ErrorDialog: React.FC<ErrorDialogProps> = ({
   const isSyntax = error.type === 'SYNTAX_ERROR';
   const isAmbiguous = error.type === 'AMBIGUOUS_COLUMN';
 
-  const icon = isAmbiguous ? '⚠️' : '❌';
   const title = isSyntax
     ? 'SQL Syntax Error'
     : isAmbiguous
@@ -79,7 +79,7 @@ export const ErrorDialog: React.FC<ErrorDialogProps> = ({
         style={{ cursor: 'move' }}
       >
         <div className="win95-titlebar-text">
-          <span>{icon}</span>
+          <AlertHexIcon size={13} color={isAmbiguous ? '#fde047' : '#fca5a5'} />
           <span>{title}</span>
         </div>
         <WindowControls
@@ -91,8 +91,8 @@ export const ErrorDialog: React.FC<ErrorDialogProps> = ({
 
       {/* Body */}
       <div style={{ padding: '16px 12px', display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
-        <div style={{ fontSize: '36px', lineHeight: 1 }}>
-          {icon}
+        <div style={{ lineHeight: 1, flexShrink: 0, paddingTop: '2px' }}>
+          <AlertHexIcon size={34} color={isAmbiguous ? '#ca8a04' : '#dc2626'} />
         </div>
 
         <div style={{ flex: 1 }}>

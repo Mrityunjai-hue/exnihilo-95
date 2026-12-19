@@ -9,6 +9,7 @@ import { StoredUser, ActiveSession } from '../../hooks/useAuth';
 import { detectRegion } from '../../hooks/useRegionalPricing';
 import { WindowControls } from './WindowControls';
 import { useTheme } from '../../hooks/useTheme';
+import { AlertHexIcon, VerifiedSealIcon } from '../Brand/ExIcons';
 
 export interface SessionStats {
   queriesRun: number;
@@ -1272,7 +1273,7 @@ ${
               }}
             >
               <div className="win95-titlebar-text">
-                <span>⚠️</span>
+                <AlertHexIcon size={13} color="#fde047" />
                 <span>Confirm Account Deletion</span>
               </div>
             </div>
@@ -1335,7 +1336,7 @@ ${
           <div className="win95-window" style={{ width: '340px' }}>
             <div className="win95-titlebar">
               <div className="win95-titlebar-text">
-                <span>ℹ️</span>
+                <VerifiedSealIcon size={13} color="#93c5fd" />
                 <span>Notice</span>
               </div>
             </div>

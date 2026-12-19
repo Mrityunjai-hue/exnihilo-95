@@ -8,6 +8,7 @@
 import React, { useState, useRef } from 'react';
 import { useDraggable } from '../../hooks/useDraggable';
 import { WindowControls } from './WindowControls';
+import { SaveDiskIcon } from '../Brand/ExIcons';
 import type { ExecutionSuccess } from '../../engine/executor';
 import { sqlWorkerClient } from '../../engine/worker/SQLWorkerClient';
 
@@ -281,7 +282,7 @@ export const FileTransferDialog: React.FC<FileTransferDialogProps> = ({
         style={{ cursor: 'move' }}
       >
         <div className="win95-titlebar-text">
-          <span>{mode === 'open' ? '📂' : '💾'}</span>
+          <SaveDiskIcon size={13} />
           <span>{mode === 'open' ? 'Open File' : 'Save As...'}</span>
         </div>
         <WindowControls

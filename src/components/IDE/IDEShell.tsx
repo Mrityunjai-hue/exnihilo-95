@@ -39,13 +39,16 @@ import { TableImportModal } from './TableImportModal';
 import { CommandPalette, type CommandPaletteAction } from './CommandPalette';
 import { useCatalog } from '../../hooks/useCatalog';
 import {
+  AlertHexIcon,
   BoltSelectIcon,
   BookGuideIcon,
   CopilotPrismIcon,
   CopySheetsIcon,
+  DownloadPngIcon,
   EditNibIcon,
   GlobeNetIcon,
   HistoryClockIcon,
+  KernelSiliconIcon,
   KeyboardKeyIcon,
   LinkShareIcon,
   RunTriangleIcon,
@@ -53,6 +56,7 @@ import {
   SearchLensIcon,
   SlidersGearIcon,
   SparkIdeaIcon,
+  SplitPaneIcon,
   SyncOrbitIcon,
   TablesArtifactIcon,
   TrashCanIcon,
@@ -942,9 +946,10 @@ export const IDEShell: React.FC<IDEShellProps> = ({
         >
           <div
             className="win95-window"
-            style={{ padding: '16px 24px', textAlign: 'center', fontWeight: 'bold', fontSize: '13px' }}
+            style={{ padding: '16px 24px', textAlign: 'center', fontWeight: 'bold', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
           >
-            📥 Drop CSV, TSV, JSON, or SQLite database to import directly into ExNihilo Studio
+            <DownloadPngIcon size={15} />
+            <span>Drop CSV, TSV, JSON, or SQLite database to import directly into ExNihilo Studio</span>
           </div>
         </div>
       )}
@@ -1506,11 +1511,12 @@ export const IDEShell: React.FC<IDEShellProps> = ({
               </button>
               <button
                 className="win95-button"
-                style={{ fontSize: '8px', padding: '0 4px', height: '14px', lineHeight: '12px' }}
+                style={{ fontSize: '8px', padding: '0 4px', height: '14px', lineHeight: '12px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
                 onClick={(e) => { e.stopPropagation(); setEditorHeightPercent(50); }}
                 title="Balance Editor & Results (50% / 50%)"
               >
-                ⚖️ 50/50
+                <SplitPaneIcon size={10} />
+                <span>50/50</span>
               </button>
               <button
                 className="win95-button"
@@ -1540,8 +1546,13 @@ export const IDEShell: React.FC<IDEShellProps> = ({
 
       {/* Global Window Status Bar */}
       <div className="win95-statusbar">
-        <div className="win95-statusbar-pane" style={{ flex: 1 }}>
-          {activeTab.isLoading ? '⏳ Executing Query...' : '⚡ Ready'} — Tab {tabs.findIndex((t) => t.id === activeTabId) + 1} of {tabs.length}
+        <div className="win95-statusbar-pane" style={{ flex: 1, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+          {activeTab.isLoading ? (
+            <SyncOrbitIcon size={11} color="#0284c7" />
+          ) : (
+            <KernelSiliconIcon size={11} color="#047857" />
+          )}
+          <span>{activeTab.isLoading ? 'Executing Query...' : 'Ready'} — Tab {tabs.findIndex((t) => t.id === activeTabId) + 1} of {tabs.length}</span>
         </div>
         <div className="win95-statusbar-pane">
           Ln {cursorPos.line}, Col {cursorPos.col}
@@ -1588,7 +1599,7 @@ export const IDEShell: React.FC<IDEShellProps> = ({
           <div className="win95-window" style={{ width: '400px', boxShadow: '4px 4px 10px rgba(0,0,0,0.5)' }}>
             <div className="win95-titlebar">
               <div className="win95-titlebar-text">
-                <span>⚠️</span>
+                <AlertHexIcon size={13} color="#fde047" />
                 <span>Confirm Format IDE Disk</span>
               </div>
               <div className="win95-titlebar-controls">
@@ -1600,7 +1611,7 @@ export const IDEShell: React.FC<IDEShellProps> = ({
 
             <div style={{ padding: '16px' }}>
               <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', marginBottom: '12px' }}>
-                <span style={{ fontSize: '32px' }}>💾</span>
+                <div style={{ paddingTop: '2px' }}><SaveDiskIcon size={28} color="#475569" /></div>
                 <div style={{ fontSize: '11px', lineHeight: '1.5' }}>
                   <strong>Are you sure you want to Format the IDE Disk?</strong>
                   <p style={{ margin: '4px 0 0 0', color: '#555' }}>
@@ -1663,7 +1674,7 @@ export const IDEShell: React.FC<IDEShellProps> = ({
           <div className="win95-window" style={{ width: '540px', height: '420px', display: 'flex', flexDirection: 'column', boxShadow: '4px 4px 10px rgba(0,0,0,0.5)' }}>
             <div className="win95-titlebar">
               <div className="win95-titlebar-text">
-                <span>🕒</span>
+                <HistoryClockIcon size={13} />
                 <span>Query Execution History ({queryHistory.length} entries)</span>
               </div>
               <div className="win95-titlebar-controls">

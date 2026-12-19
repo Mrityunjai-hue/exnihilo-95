@@ -11,6 +11,7 @@
 import React, { useState, useEffect } from 'react';
 import { useDraggable } from '../../hooks/useDraggable';
 import { WindowControls } from './WindowControls';
+import { AppIcon } from '../Brand/ExIcons';
 
 export interface CookiePreferences {
   essential:   boolean; // Always true (SQLite catalog, auth keychain)
@@ -131,7 +132,7 @@ export const CookieConsentDialog: React.FC<CookieConsentDialogProps> = ({
       >
         <div className="win95-titlebar" style={{ padding: '2px 4px' }}>
           <div className="win95-titlebar-text" id="cookie-toast-title" style={{ fontSize: '11px' }}>
-            <span>🍪</span>
+            <AppIcon id="cookies" variant="inline" size={13} />
             <span>Storage &amp; Cookie Preferences</span>
           </div>
           <WindowControls
@@ -142,7 +143,7 @@ export const CookieConsentDialog: React.FC<CookieConsentDialogProps> = ({
         </div>
         <div style={{ padding: '10px 12px', background: 'var(--w95-gray, #c0c0c0)', color: 'var(--w95-text-color, #000000)', fontSize: '11px' }}>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', marginBottom: '10px' }}>
-            <span style={{ fontSize: '20px' }}>🍪</span>
+            <AppIcon id="cookies" variant="tile" size={26} />
             <div style={{ lineHeight: '1.4' }}>
               ExNihilo 95 runs entirely client-side. We use local browser storage for schemas, auth tokens, and retro desktop skins.
             </div>
@@ -209,7 +210,7 @@ export const CookieConsentDialog: React.FC<CookieConsentDialogProps> = ({
         style={{ cursor: 'move' }}
       >
         <div className="win95-titlebar-text" id="cookie-dialog-title">
-          <span>🍪</span>
+          <AppIcon id="cookies" variant="inline" size={13} />
           <span>Windows 95 Storage &amp; Cookie Preferences</span>
         </div>
         <WindowControls

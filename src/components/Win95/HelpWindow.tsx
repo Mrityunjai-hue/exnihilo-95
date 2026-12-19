@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import { useDraggable } from '../../hooks/useDraggable';
 import { WindowControls } from './WindowControls';
+import { AppIcon } from '../Brand/ExIcons';
 
 interface HelpWindowProps {
   isOpen:        boolean;
@@ -506,7 +507,7 @@ export const HelpWindow: React.FC<HelpWindowProps> = ({
         style={{ cursor: 'move' }}
       >
         <div className="win95-titlebar-text">
-          <span>📖</span>
+          <AppIcon id="help" variant="inline" size={13} />
           <span>ExNihilo SQL Help & Query Guide</span>
         </div>
         <WindowControls

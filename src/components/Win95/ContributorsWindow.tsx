@@ -8,6 +8,7 @@
 import React, { useState } from 'react';
 import { useDraggable } from '../../hooks/useDraggable';
 import { WindowControls } from './WindowControls';
+import { AppIcon } from '../Brand/ExIcons';
 
 interface ContributorsWindowProps {
   isOpen:       boolean;
@@ -81,7 +82,7 @@ export const ContributorsWindow: React.FC<ContributorsWindowProps> = ({
         style={{ cursor: 'move' }}
       >
         <div className="win95-titlebar-text">
-          <span>🤝</span>
+          <AppIcon id="contributors" variant="inline" size={13} />
           <span>ExNihilo 95 — Join the Team (100% Free &amp; Open Source)</span>
         </div>
         <WindowControls

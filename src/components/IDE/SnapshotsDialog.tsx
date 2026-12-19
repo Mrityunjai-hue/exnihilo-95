@@ -11,6 +11,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useDraggable } from '../../hooks/useDraggable';
 import { useTheme } from '../../hooks/useTheme';
+import { SaveDiskIcon } from '../Brand/ExIcons';
 import {
   listDatabaseSnapshots,
   saveDatabaseSnapshot,
@@ -204,7 +205,7 @@ export const SnapshotsDialog: React.FC<SnapshotsDialogProps> = ({
         style={{ cursor: isMobile ? 'default' : 'move', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0, padding: '4px 6px' }}
       >
         <div className="win95-titlebar-text" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 'bold' }}>
-          <span>💾</span>
+          <SaveDiskIcon size={13} />
           <span>Time-Travel Snapshots</span>
         </div>
         <button

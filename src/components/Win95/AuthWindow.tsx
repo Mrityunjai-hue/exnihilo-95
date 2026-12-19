@@ -8,6 +8,7 @@ import { useDraggable } from '../../hooks/useDraggable';
 import { StoredUser } from '../../hooks/useAuth';
 import { WindowControls } from './WindowControls';
 import { useTheme } from '../../hooks/useTheme';
+import { AlertHexIcon, AppIcon } from '../Brand/ExIcons';
 
 interface AuthWindowProps {
   isOpen: boolean;
@@ -210,7 +211,7 @@ export const AuthWindow: React.FC<AuthWindowProps> = ({
           style={{ cursor: 'move' }}
         >
           <div className="win95-titlebar-text">
-            <span>🔑</span>
+            <AppIcon id="auth" variant="inline" size={13} />
             <span>ExNihilo User Authentication</span>
           </div>
           <WindowControls
@@ -875,7 +876,7 @@ export const AuthWindow: React.FC<AuthWindowProps> = ({
           >
             <div className="win95-titlebar" style={{ background: isMac ? 'rgba(239, 68, 68, 0.2)' : '#800000' }}>
               <div className="win95-titlebar-text">
-                <span>⛔</span>
+                <AlertHexIcon size={13} color="#fca5a5" />
                 <span>{isMac ? 'Authentication Alert' : 'Error'}</span>
               </div>
               <div className="win95-titlebar-controls">

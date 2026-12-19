@@ -5,6 +5,7 @@
 import React, { useState, useEffect } from 'react';
 import { useDraggable } from '../../hooks/useDraggable';
 import { WindowControls } from './WindowControls';
+import { AppIcon } from '../Brand/ExIcons';
 
 interface ShutDownDialogProps {
   isOpen:       boolean;
@@ -83,7 +84,7 @@ export const ShutDownDialog: React.FC<ShutDownDialogProps> = ({
         style={{ cursor: 'move' }}
       >
         <div className="win95-titlebar-text">
-          <span>💻</span>
+          <AppIcon id="shutdown" variant="inline" size={13} />
           <span>Shut Down ExNihilo 95</span>
         </div>
         <WindowControls
@@ -95,8 +96,8 @@ export const ShutDownDialog: React.FC<ShutDownDialogProps> = ({
 
       {/* Body */}
       <div style={{ padding: '16px', display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
-        <div style={{ fontSize: '36px', lineHeight: 1 }}>
-          💻
+        <div style={{ lineHeight: 1 }}>
+          <AppIcon id="shutdown" variant="tile" size={38} />
         </div>
 
         <div style={{ flex: 1 }}>
