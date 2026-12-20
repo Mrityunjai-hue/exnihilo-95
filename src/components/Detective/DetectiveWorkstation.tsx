@@ -29,6 +29,8 @@ import { DetectiveTourModal } from './DetectiveTourModal';
 import { formatSql } from '../../utils/sqlFormatter';
 
 interface DetectiveWorkstationProps {
+  disableAutoTour?: boolean;
+  studioMode?: boolean;
   onClose?: () => void;
 }
 
@@ -217,7 +219,7 @@ const CASE_2_LEADS: InvestigationLead[] = [
 
 const STORAGE_SESSION_KEY = 'exnihilo_detective_session_v8';
 
-export const DetectiveWorkstation: React.FC<DetectiveWorkstationProps> = ({ onClose }) => {
+export const DetectiveWorkstation: React.FC<DetectiveWorkstationProps> = ({ onClose, disableAutoTour, studioMode = false }) => {
   const { activeTheme } = useTheme();
 
   // Active Case Selection
@@ -253,6 +255,7 @@ export const DetectiveWorkstation: React.FC<DetectiveWorkstationProps> = ({ onCl
 
   // Tour Dialog State
   const [showTourModal, setShowTourModal] = useState<boolean>(() => {
+    if (disableAutoTour) return false;
     if (typeof window !== 'undefined') {
       try {
         const completed = localStorage.getItem('exnihilo_detective_tour_completed');
@@ -753,7 +756,7 @@ export const DetectiveWorkstation: React.FC<DetectiveWorkstationProps> = ({ onCl
   const activeLead = caseLeads[activeLeadIndex] || caseLeads[0];
 
   return (
-    <div className="win95-bureau-container">
+    <div className={`win95-bureau-container ${studioMode ? 'ex-studio-noir' : ''}`.trim()}>
       {/* Quick Guide Tour Modal Dialog */}
       <DetectiveTourModal
         isOpen={showTourModal}
@@ -764,7 +767,8 @@ export const DetectiveWorkstation: React.FC<DetectiveWorkstationProps> = ({ onCl
         }}
       />
 
-      {/* ── 1. Windows 95 Menu Bar ──────────────────────────────────────── */}
+      {/* ── 1. Windows 95 Menu Bar (Hidden in clean Studio mode) ────────── */}
+      {!studioMode && (
       <div className="win95-menubar">
         <div
           className={`win95-menubar-item ${activeMenu === 'file' ? 'active' : ''}`}
@@ -922,88 +926,95 @@ export const DetectiveWorkstation: React.FC<DetectiveWorkstationProps> = ({ onCl
           )}
         </div>
       </div>
+      )}
 
       {/* ── 2. Tab Navigation Bar ────────────────────────────────────────── */}
-      <div className="win95-sheet-tabs-container" role="tablist">
+      <div className={studioMode ? 'ex-noir-tabs' : 'win95-sheet-tabs-container'} role="tablist">
         <button
           role="tab"
           aria-selected={activeTab === 'docket'}
-          className={`win95-sheet-tab ${activeTab === 'docket' ? 'active' : ''}`}
+          className={studioMode ? 'ex-noir-tab' : `win95-sheet-tab ${activeTab === 'docket' ? 'active' : ''}`}
+          data-active={activeTab === 'docket' ? 'true' : 'false'}
           onClick={() => {
             playTypewriterKey();
             setActiveTab('docket');
           }}
         >
-          <span>📋 Case Briefing</span>
-          {activeTab === 'docket' && <span className="win95-tab-active-pill"><span className="pulse-dot">●</span> CURRENT TAB</span>}
+          <span>{studioMode ? 'Briefing' : '📋 Case Briefing'}</span>
+          {!studioMode && activeTab === 'docket' && <span className="win95-tab-active-pill"><span className="pulse-dot">●</span> CURRENT TAB</span>}
         </button>
         <button
           role="tab"
           aria-selected={activeTab === 'suspects'}
-          className={`win95-sheet-tab ${activeTab === 'suspects' ? 'active' : ''}`}
+          className={studioMode ? 'ex-noir-tab' : `win95-sheet-tab ${activeTab === 'suspects' ? 'active' : ''}`}
+          data-active={activeTab === 'suspects' ? 'true' : 'false'}
           onClick={() => {
             playTypewriterKey();
             setActiveTab('suspects');
           }}
         >
-          <span>👥 Suspects &amp; Alibis ({dossier.suspects.length})</span>
-          {activeTab === 'suspects' && <span className="win95-tab-active-pill"><span className="pulse-dot">●</span> CURRENT TAB</span>}
+          <span>{studioMode ? `Suspects (${dossier.suspects.length})` : `👥 Suspects & Alibis (${dossier.suspects.length})`}</span>
+          {!studioMode && activeTab === 'suspects' && <span className="win95-tab-active-pill"><span className="pulse-dot">●</span> CURRENT TAB</span>}
         </button>
         <button
           role="tab"
           aria-selected={activeTab === 'evidence'}
-          className={`win95-sheet-tab ${activeTab === 'evidence' ? 'active' : ''}`}
+          className={studioMode ? 'ex-noir-tab' : `win95-sheet-tab ${activeTab === 'evidence' ? 'active' : ''}`}
+          data-active={activeTab === 'evidence' ? 'true' : 'false'}
           onClick={() => {
             playTypewriterKey();
             setActiveTab('evidence');
           }}
         >
-          <span>🔍 Evidence Vault ({dossier.evidenceDocs.length})</span>
-          {activeTab === 'evidence' && <span className="win95-tab-active-pill"><span className="pulse-dot">●</span> CURRENT TAB</span>}
+          <span>{studioMode ? `Evidence (${dossier.evidenceDocs.length})` : `🔍 Evidence Vault (${dossier.evidenceDocs.length})`}</span>
+          {!studioMode && activeTab === 'evidence' && <span className="win95-tab-active-pill"><span className="pulse-dot">●</span> CURRENT TAB</span>}
         </button>
         <button
           role="tab"
           aria-selected={activeTab === 'terminal'}
-          className={`win95-sheet-tab ${activeTab === 'terminal' ? 'active' : ''}`}
+          className={studioMode ? 'ex-noir-tab' : `win95-sheet-tab ${activeTab === 'terminal' ? 'active' : ''}`}
+          data-active={activeTab === 'terminal' ? 'true' : 'false'}
           onClick={() => {
             playTypewriterKey();
             setActiveTab('terminal');
           }}
         >
-          <span>🔬 Investigation Room</span>
-          {activeTab === 'terminal' && <span className="win95-tab-active-pill"><span className="pulse-dot">●</span> CURRENT TAB</span>}
+          <span>{studioMode ? 'Query Desk' : '🔬 Investigation Room'}</span>
+          {!studioMode && activeTab === 'terminal' && <span className="win95-tab-active-pill"><span className="pulse-dot">●</span> CURRENT TAB</span>}
         </button>
         <button
           role="tab"
           aria-selected={activeTab === 'vouchers'}
-          className={`win95-sheet-tab ${activeTab === 'vouchers' ? 'active' : ''}`}
+          className={studioMode ? 'ex-noir-tab' : `win95-sheet-tab ${activeTab === 'vouchers' ? 'active' : ''}`}
+          data-active={activeTab === 'vouchers' ? 'true' : 'false'}
           onClick={() => {
             playTypewriterKey();
             setActiveTab('vouchers');
           }}
         >
-          <span>🧩 Solve Clues ({completedVoucherIds.length}/5)</span>
-          {activeTab === 'vouchers' && <span className="win95-tab-active-pill"><span className="pulse-dot">●</span> CURRENT TAB</span>}
+          <span>{studioMode ? `Clues (${completedVoucherIds.length}/5)` : `🧩 Solve Clues (${completedVoucherIds.length}/5)`}</span>
+          {!studioMode && activeTab === 'vouchers' && <span className="win95-tab-active-pill"><span className="pulse-dot">●</span> CURRENT TAB</span>}
         </button>
         <button
           role="tab"
           aria-selected={activeTab === 'courtroom'}
-          className={`win95-sheet-tab ${activeTab === 'courtroom' ? 'active' : ''}`}
+          className={studioMode ? 'ex-noir-tab' : `win95-sheet-tab ${activeTab === 'courtroom' ? 'active' : ''}`}
+          data-active={activeTab === 'courtroom' ? 'true' : 'false'}
           onClick={() => {
             playTypewriterKey();
             setActiveTab('courtroom');
           }}
         >
-          <span>⚖️ Grand Jury Trial</span>
-          {activeTab === 'courtroom' && <span className="win95-tab-active-pill"><span className="pulse-dot">●</span> CURRENT TAB</span>}
+          <span>{studioMode ? 'Indictment' : '⚖️ Grand Jury Trial'}</span>
+          {!studioMode && activeTab === 'courtroom' && <span className="win95-tab-active-pill"><span className="pulse-dot">●</span> CURRENT TAB</span>}
         </button>
 
         {/* Right Status Toolbar */}
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '8px', paddingBottom: '3px' }}>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '8px', paddingBottom: studioMode ? 0 : '3px' }}>
           <button
-            className="win95-button"
+            className={studioMode ? 'ex-btn ex-btn-sm ex-btn-secondary' : 'win95-button'}
             onClick={() => setShowTourModal(true)}
-            style={{
+            style={studioMode ? undefined : {
               padding: '2px 8px',
               fontSize: '11px',
               fontWeight: 'bold',
@@ -1013,46 +1024,28 @@ export const DetectiveWorkstation: React.FC<DetectiveWorkstationProps> = ({ onCl
             }}
             title="Open Detective Field Manual"
           >
-            ❓ Guide Tour
+            {studioMode ? 'Field Manual' : '❓ Guide Tour'}
           </button>
 
-          <div
-            className="win95-inset"
-            style={{
-              padding: '3px 10px',
-              fontSize: '11px',
-              fontWeight: 'bold',
-              background: 'var(--w95-sunken-bg, #ffffff)',
-              color: 'var(--w95-sunken-text, #000000)',
-            }}
-          >
-            Credibility:{' '}
-            <span
-              style={{
-                color:
-                  careerProgress.credibilityRating > 70
-                    ? '#1b5e20'
-                    : careerProgress.credibilityRating > 40
-                    ? '#e65100'
-                    : '#b71c1c',
-              }}
-            >
-              {careerProgress.credibilityRating}%
-            </span>
-          </div>
+          <span className={studioMode ? 'ex-pill ex-pill-success' : 'win95-inset'} style={studioMode ? undefined : {
+            padding: '3px 10px',
+            fontSize: '11px',
+            fontWeight: 'bold',
+            background: 'var(--w95-sunken-bg, #ffffff)',
+            color: 'var(--w95-sunken-text, #000000)',
+          }}>
+            Credibility {careerProgress.credibilityRating}%
+          </span>
 
-          <div
-            className="win95-inset"
-            style={{
-              padding: '3px 10px',
-              fontSize: '11px',
-              fontWeight: 'bold',
-              background: 'var(--w95-sunken-bg, #ffffff)',
-              color: 'var(--w95-sunken-text, #000000)',
-            }}
-          >
-            Badge #{careerProgress.badgeNumber} • {careerProgress.rank}
-          </div>
+          <span className={studioMode ? 'ex-pill' : 'win95-inset'} style={studioMode ? undefined : {
+            padding: '3px 10px',
+            fontSize: '11px',
+            fontWeight: 'bold',
+            background: 'var(--w95-sunken-bg, #ffffff)',
+            color: 'var(--w95-sunken-text, #000000)',
+          }}>
+            Badge #{careerProgress.badgeNumber}
+          </span>
         </div>
       </div>
 
@@ -2331,7 +2324,8 @@ SELECT * FROM ${activeLead.table} WHERE ...;`}
         )}
       </div>
 
-      {/* ── 4. Bottom System Status Bar ─────────────────────────────────── */}
+      {/* ── 4. Bottom System Status Bar (Hidden in unified Studio mode) ─── */}
+      {!studioMode && (
       <div className="win95-statusbar">
         <div className="win95-statusbar-field" style={{ flex: 1 }}>
           Case #{dossier.caseNumber} • {dossier.tables.length} SQLite Tables • VAX/VMS SQL Engine
@@ -2343,6 +2337,7 @@ SELECT * FROM ${activeLead.table} WHERE ...;`}
           Press [F5] to Run Query
         </div>
       </div>
+      )}
     </div>
   );
 };

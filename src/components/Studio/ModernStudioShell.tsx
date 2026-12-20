@@ -1,11 +1,17 @@
 /**
- * ModernStudioShell.tsx — Ground-Up Calm Flagship SQL Studio (ExNihilo Studio)
+ * ModernStudioShell.tsx — Unified Flagship ExNihilo SQL Studio
  *
- * Follows `src/components/Studio/DESIGN_SYSTEM.md` strictly:
- * - Default Calm Neutral Dark (`#0E0F11`) with 1-click Clean Light Precision (`#FFFFFF`)
- * - Single 44px top bar, slim 240px sidebar, silent 1px draggable divider
- * - Underline tabs (`Data | Chart | Steps | Explain`) + borderless horizontal-rule grid
- * - Zero `.win95-*` chrome bleed; Classic Win95 Desktop stays 1 quiet click away
+ * Every single screen, dialog, dropdown, drawer, and workflow lives natively inside
+ * the Studio Design System (`studio.css` + `ui.tsx`):
+ * - SQL Studio (Editor, Schema Tree, Data | Chart | Steps | Explain)
+ * - Schema Diagram (Interactive ERD)
+ * - Challenge Arena (Practice 130+, Mock Interview, PvP Friends, Stats & Streak)
+ * - SQL Noir Case Files (Detective)
+ * - SQL Reference & Dictionary
+ * - Data, Starter Worlds & Time-Travel Snapshots
+ * - AI Copilot Slide-Over Drawer, Dialect Translator, Share Modal, Settings & ⌘K
+ * - Custom StudioDropdown everywhere (zero native OS <select> popups)
+ * - Classic Windows 95 Desktop stays optional behind the bottom-right toggle switch
  */
 
 'use client';
@@ -15,7 +21,7 @@ import '../../styles/studio.css';
 import type { Dialect } from '../../engine/parser';
 import type { ExecutionSuccess } from '../../engine/executor';
 import { sqlWorkerClient } from '../../engine/worker/SQLWorkerClient';
-import { ReadOnlyCatalogAdapter, type TableEntryDTO } from '../../engine/worker/catalogAdapter';
+import type { TableEntryDTO } from '../../engine/worker/catalogAdapter';
 import { formatSql } from '../../utils/sqlFormatter';
 import {
   chunkRows,
@@ -38,22 +44,32 @@ import {
   TablesArtifactIcon,
 } from '../Brand/ExIcons';
 import { QueryEditor } from '../IDE/QueryEditor';
-import { CopilotDialog } from '../IDE/CopilotDialog';
-import { ERDViewer } from '../IDE/ERDViewer';
-import { DialectTranslateDialog } from '../IDE/DialectTranslateDialog';
-import { SnapshotsDialog } from '../IDE/SnapshotsDialog';
-import { ShareDialog } from '../Win95/ShareDialog';
 import {
+  StudioBadge,
   StudioButton,
+  StudioDropdown,
   StudioEmptyState,
   StudioInput,
   StudioModal,
-  StudioPill,
-  StudioSelect,
+  StudioRailItem,
+  StudioSwitch,
   StudioTabs,
+  StudioToast,
 } from './ui';
+import { StudioCopilotDrawer } from './StudioCopilotDrawer';
+import {
+  StudioSettingsModal,
+  StudioShareModal,
+  StudioTranslateModal,
+} from './StudioOverlays';
+import { StudioErdView } from './views/StudioErdView';
+import { StudioChallengesView, type StudioArenaTab } from './views/StudioChallengesView';
+import { StudioDetectiveView } from './views/StudioDetectiveView';
+import { StudioDictionaryView } from './views/StudioDictionaryView';
+import { StudioDataView } from './views/StudioDataView';
 
 export type StudioThemeMode = 'dark' | 'light';
+export type StudioView = 'editor' | 'erd' | 'challenges' | 'detective' | 'dictionary' | 'data';
 export type StudioResultTab = 'data' | 'chart' | 'steps' | 'explain';
 
 interface StudioQueryTab {
@@ -73,6 +89,13 @@ ORDER BY revenue DESC;`;
 
 const STUDIO_THEME_KEY = 'exnihilo_studio_theme';
 
+const DIALECT_OPTIONS: { value: Dialect; label: string; badge?: string }[] = [
+  { value: 'PostgreSQL', label: 'PostgreSQL', badge: 'PG' },
+  { value: 'MySQL', label: 'MySQL', badge: '8.0' },
+  { value: 'SQLite', label: 'SQLite', badge: 'WASM' },
+  { value: 'SSMS', label: 'SQL Server', badge: 'T-SQL' },
+];
+
 export interface ModernStudioShellProps {
   onSwitchToClassic: (openTarget?: string) => void;
 }
@@ -82,12 +105,14 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
 }) => {
   const [studioTheme, setStudioTheme] = useState<StudioThemeMode>(() => {
     if (typeof window === 'undefined') return 'dark';
-    const saved = localStorage.getItem(STUDIO_THEME_KEY);
-    return saved === 'light' ? 'light' : 'dark';
+    return localStorage.getItem(STUDIO_THEME_KEY) === 'light' ? 'light' : 'dark';
   });
+  const [activeView, setActiveView] = useState<StudioView>('editor');
+  const [arenaInitialTab, setArenaInitialTab] = useState<StudioArenaTab>('practice');
 
   const [dialect, setDialect] = useState<Dialect>('PostgreSQL');
   const [rowsPerTable, setRowsPerTable] = useState<number>(20);
+  const [wrapLines, setWrapLines] = useState<boolean>(false);
   const [tabs, setTabs] = useState<StudioQueryTab[]>([
     { id: 'tab_1', title: 'Query 1.sql', sql: DEFAULT_SQL, result: null, error: null, execMs: null },
   ]);
@@ -95,6 +120,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   const [resultTab, setResultTab] = useState<StudioResultTab>('data');
 
   const [tables, setTables] = useState<TableEntryDTO[]>([]);
+  const [catalogSnapshot, setCatalogSnapshot] = useState<any>({ tables: [] });
   const [schemaFilter, setSchemaFilter] = useState<string>('');
   const [expandedTable, setExpandedTable] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
@@ -104,24 +130,21 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
 
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
-  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; tone: 'neutral' | 'success' | 'danger' } | null>(null);
 
-  // Overlays & Tools
+  // Native Studio Overlays
   const [isCmdOpen, setIsCmdOpen] = useState<boolean>(false);
   const [cmdQuery, setCmdQuery] = useState<string>('');
   const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
-  const [isErdOpen, setIsErdOpen] = useState<boolean>(false);
   const [isTranslateOpen, setIsTranslateOpen] = useState<boolean>(false);
-  const [isSnapshotsOpen, setIsSnapshotsOpen] = useState<boolean>(false);
   const [isShareOpen, setIsShareOpen] = useState<boolean>(false);
-  const [isWorldsOpen, setIsWorldsOpen] = useState<boolean>(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
 
   // Steps & Explain state
   const [logicalStages, setLogicalStages] = useState<LogicalStepStage[]>([]);
   const [logicalIdx, setLogicalIdx] = useState<number>(0);
   const [logicalReason, setLogicalReason] = useState<string | null>(null);
   const [explainLines, setExplainLines] = useState<string[]>([]);
-  const [catalogSnapshot, setCatalogSnapshot] = useState<any>({ tables: [] });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -130,33 +153,25 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     [tabs, activeTabId]
   );
 
-  const readOnlyCatalog = useMemo(
-    () => new ReadOnlyCatalogAdapter(catalogSnapshot),
-    [catalogSnapshot]
-  );
+  const setTheme = useCallback((next: StudioThemeMode) => {
+    setStudioTheme(next);
+    try { localStorage.setItem(STUDIO_THEME_KEY, next); } catch {}
+  }, []);
 
   const toggleTheme = useCallback(() => {
-    setStudioTheme((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      try {
-        localStorage.setItem(STUDIO_THEME_KEY, next);
-      } catch {}
-      return next;
-    });
-  }, []);
+    setTheme(studioTheme === 'dark' ? 'light' : 'dark');
+  }, [studioTheme, setTheme]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-studio-theme', studioTheme);
-    return () => {
-      document.documentElement.removeAttribute('data-studio-theme');
-    };
+    return () => { document.documentElement.removeAttribute('data-studio-theme'); };
   }, [studioTheme]);
 
-  const flashNotice = useCallback((msg: string) => {
-    setStatusNotice(msg);
+  const flashNotice = useCallback((msg: string, tone: 'neutral' | 'success' | 'danger' = 'neutral') => {
+    setToast({ msg, tone });
     setTimeout(() => {
-      setStatusNotice((curr) => (curr === msg ? null : curr));
-    }, 3500);
+      setToast((curr) => (curr?.msg === msg ? null : curr));
+    }, 3200);
   }, []);
 
   const refreshCatalog = useCallback(() => {
@@ -213,8 +228,23 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     [activeTab.sql, dialect, rowsPerTable, refreshCatalog, updateActiveTab]
   );
 
+  const openQueryInStudio = useCallback(
+    (sql: string, title?: string, autoRun = true) => {
+      const id = `tab_${Date.now()}`;
+      setTabs((prev) => [...prev, { id, title: title || `Query ${prev.length + 1}.sql`, sql, result: null, error: null, execMs: null }]);
+      setActiveTabId(id);
+      setActiveView('editor');
+      setResultTab('data');
+      if (autoRun) {
+        setTimeout(() => runQuery(sql), 20);
+      }
+    },
+    [runQuery]
+  );
+
   // Lazy-compute Logical Steps & Explain Plan only when those tabs are opened
   useEffect(() => {
+    if (activeView !== 'editor') return;
     if (resultTab === 'steps' && activeTab.sql.trim() && logicalStages.length === 0 && !logicalReason) {
       let alive = true;
       runLogicalStepPipeline(activeTab.sql, async (stageSql) => {
@@ -239,9 +269,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
       sqlWorkerClient.execute(`EXPLAIN QUERY PLAN ${clean};`, dialect).then((res) => {
         if (!alive) return;
         if (res.ok && res.rows) {
-          setExplainLines(
-            res.rows.map((r) => (Array.isArray(r) ? r.slice(0, 4).join('  |  ') : String(r)))
-          );
+          setExplainLines(res.rows.map((r) => (Array.isArray(r) ? r.slice(0, 4).join('  |  ') : String(r))));
         } else {
           setExplainLines(['No physical plan available for this statement.']);
         }
@@ -250,9 +278,9 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
       });
       return () => { alive = false; };
     }
-  }, [resultTab, activeTab.sql, dialect, logicalStages.length, logicalReason, explainLines.length]);
+  }, [activeView, resultTab, activeTab.sql, dialect, logicalStages.length, logicalReason, explainLines.length]);
 
-  // Global shortcuts: Cmd/Ctrl+K, F5, Cmd/Ctrl+Enter
+  // Global shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -261,9 +289,9 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
         setCmdQuery('');
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
         e.preventDefault();
-        setIsCopilotOpen(true);
-      } else if (e.key === 'F5' || ((e.metaKey || e.ctrlKey) && e.key === 'Enter')) {
-        if (!isCmdOpen && !isCopilotOpen) {
+        setIsCopilotOpen((v) => !v);
+      } else if (activeView === 'editor' && (e.key === 'F5' || ((e.metaKey || e.ctrlKey) && e.key === 'Enter'))) {
+        if (!isCmdOpen && !isCopilotOpen && !isSettingsOpen && !isTranslateOpen && !isShareOpen) {
           e.preventDefault();
           runQuery();
         }
@@ -271,12 +299,11 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isCmdOpen, isCopilotOpen, runQuery]);
+  }, [activeView, isCmdOpen, isCopilotOpen, isSettingsOpen, isTranslateOpen, isShareOpen, runQuery]);
 
-  const handleNewTab = (title?: string, sql: string = '') => {
-    const nextNum = tabs.length + 1;
+  const handleNewTab = (title?: string, sql = '') => {
     const newId = `tab_${Date.now()}`;
-    setTabs((prev) => [...prev, { id: newId, title: title || `Query ${nextNum}.sql`, sql, result: null, error: null, execMs: null }]);
+    setTabs((prev) => [...prev, { id: newId, title: title || `Query ${prev.length + 1}.sql`, sql, result: null, error: null, execMs: null }]);
     setActiveTabId(newId);
     setResultTab('data');
   };
@@ -290,20 +317,30 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   };
 
   const handleLoadWorld = async (world: StarterWorld) => {
-    setIsWorldsOpen(false);
     try {
       for (const tbl of world.tables) {
         await sqlWorkerClient.importTabular(tbl.tableName, tbl.columns, tbl.rows, 'default');
       }
       refreshCatalog();
-      const newId = `world_${Date.now()}`;
-      setTabs((prev) => [...prev, { id: newId, title: `${world.id}.sql`, sql: world.sampleQuery, result: null, error: null, execMs: null }]);
-      setActiveTabId(newId);
-      setResultTab('data');
-      flashNotice(`Loaded ${world.label} (${world.tables.length} tables)`);
-      await runQuery(world.sampleQuery);
+      openQueryInStudio(world.sampleQuery, `${world.id}.sql`, true);
+      flashNotice(`Loaded ${world.label} (${world.tables.length} tables)`, 'success');
     } catch (err) {
-      flashNotice(err instanceof Error ? err.message : 'Could not load starter world');
+      flashNotice(err instanceof Error ? err.message : 'Could not load starter world', 'danger');
+    }
+  };
+
+  const handleResetDatabase = async () => {
+    try {
+      await sqlWorkerClient.reset();
+      refreshCatalog();
+      setTabs([{ id: 'tab_1', title: 'Query 1.sql', sql: DEFAULT_SQL, result: null, error: null, execMs: null }]);
+      setActiveTabId('tab_1');
+      setLogicalStages([]);
+      setExplainLines([]);
+      setIsSettingsOpen(false);
+      flashNotice('Database memory reset', 'success');
+    } catch (err) {
+      flashNotice(err instanceof Error ? err.message : 'Reset failed', 'danger');
     }
   };
 
@@ -319,7 +356,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
           if (isSQLiteBinary(buf)) {
             await sqlWorkerClient.importSqliteBinary(buf);
             refreshCatalog();
-            flashNotice(`Loaded SQLite database "${file.name}"`);
+            flashNotice(`Loaded SQLite database "${file.name}"`, 'success');
           }
           continue;
         }
@@ -327,7 +364,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
           parsedDatasets.push(parseTabularFile(file.name, await file.text()));
           continue;
         }
-        handleNewTab(file.name, await file.text());
+        openQueryInStudio(await file.text(), file.name, false);
       }
       if (parsedDatasets.length > 0) {
         for (const ds of parsedDatasets) {
@@ -350,12 +387,11 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
         const sql = fks[0]
           ? `SELECT *\nFROM "${fks[0].fromTable}" a\nJOIN "${fks[0].toTable}" b ON a."${fks[0].fromColumn}" = b."${fks[0].toColumn}"\nLIMIT 50;`
           : `SELECT * FROM "${parsedDatasets[0].tableName}" LIMIT 50;`;
-        handleNewTab(`${parsedDatasets[0].tableName}.sql`, sql);
-        await runQuery(sql);
-        flashNotice(`Imported ${parsedDatasets.length} table${parsedDatasets.length === 1 ? '' : 's'}${fks.length ? ` · ${fks.length} FK link${fks.length === 1 ? '' : 's'}` : ''}`);
+        openQueryInStudio(sql, `${parsedDatasets[0].tableName}.sql`, true);
+        flashNotice(`Imported ${parsedDatasets.length} table${parsedDatasets.length === 1 ? '' : 's'}`, 'success');
       }
     } catch (err) {
-      flashNotice(err instanceof Error ? err.message : 'File import failed');
+      flashNotice(err instanceof Error ? err.message : 'File import failed', 'danger');
     }
   };
 
@@ -436,27 +472,25 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
 
   const commands = useMemo(
     () => [
-      { id: 'run', label: 'Run Query', hint: 'F5', action: () => { setIsCmdOpen(false); runQuery(); } },
+      { id: 'view-editor', label: 'Go to SQL Studio', hint: 'View', action: () => { setActiveView('editor'); setIsCmdOpen(false); } },
+      { id: 'view-erd', label: 'Go to Schema Diagram (ERD)', hint: 'View', action: () => { setActiveView('erd'); setIsCmdOpen(false); } },
+      { id: 'view-challenges', label: 'Go to SQL Challenge Arena (130+ Problems)', hint: 'Arena', action: () => { setArenaInitialTab('practice'); setActiveView('challenges'); setIsCmdOpen(false); } },
+      { id: 'view-interview', label: 'Start Mock SQL Interview', hint: 'Arena', action: () => { setArenaInitialTab('interview'); setActiveView('challenges'); setIsCmdOpen(false); } },
+      { id: 'view-pvp', label: 'Open Friend PvP Duel Arena', hint: 'Arena', action: () => { setArenaInitialTab('pvp'); setActiveView('challenges'); setIsCmdOpen(false); } },
+      { id: 'view-detective', label: 'Go to SQL Noir Case Files', hint: 'Cases', action: () => { setActiveView('detective'); setIsCmdOpen(false); } },
+      { id: 'view-dict', label: 'Go to SQL Dictionary & Reference', hint: 'Docs', action: () => { setActiveView('dictionary'); setIsCmdOpen(false); } },
+      { id: 'view-data', label: 'Go to Data, Starter Worlds & Snapshots', hint: 'Data', action: () => { setActiveView('data'); setIsCmdOpen(false); } },
+      { id: 'run', label: 'Run Query', hint: 'F5', action: () => { setActiveView('editor'); setIsCmdOpen(false); runQuery(); } },
       { id: 'format', label: 'Format SQL', hint: 'Beautify', action: () => { updateActiveTab({ sql: formatSql(activeTab.sql) }); setIsCmdOpen(false); } },
-      { id: 'copilot', label: 'Ask AI Copilot', hint: '⌘I', action: () => { setIsCmdOpen(false); setIsCopilotOpen(true); } },
-      { id: 'erd', label: 'Open Schema Diagram (ERD)', hint: 'Graph', action: () => { setIsCmdOpen(false); setIsErdOpen(true); } },
-      { id: 'worlds', label: 'Load Starter World', hint: '3 datasets', action: () => { setIsCmdOpen(false); setIsWorldsOpen(true); } },
-      { id: 'import', label: 'Import CSV / TSV / JSON / SQLite', hint: 'Local', action: () => { setIsCmdOpen(false); fileInputRef.current?.click(); } },
+      { id: 'copilot', label: 'Open AI Copilot Drawer', hint: '⌘I', action: () => { setIsCmdOpen(false); setIsCopilotOpen(true); } },
       { id: 'translate', label: 'Translate SQL Dialect', hint: dialect, action: () => { setIsCmdOpen(false); setIsTranslateOpen(true); } },
-      { id: 'snapshots', label: 'Time-Travel Snapshots', hint: 'Save/Restore', action: () => { setIsCmdOpen(false); setIsSnapshotsOpen(true); } },
       { id: 'share', label: 'Share Query Link', hint: 'URL', action: () => { setIsCmdOpen(false); setIsShareOpen(true); } },
-      { id: 'theme', label: `Switch Studio to ${studioTheme === 'dark' ? 'Light' : 'Dark'} Mode`, hint: 'Palette', action: () => { toggleTheme(); setIsCmdOpen(false); } },
-      { id: 'rows_20', label: 'Synthetic Rows: 20 per table', hint: rowsPerTable === 20 ? 'Active' : 'Rows', action: () => { setRowsPerTable(20); flashNotice('Synthetic rows set to 20'); setIsCmdOpen(false); } },
-      { id: 'rows_50', label: 'Synthetic Rows: 50 per table', hint: rowsPerTable === 50 ? 'Active' : 'Rows', action: () => { setRowsPerTable(50); flashNotice('Synthetic rows set to 50'); setIsCmdOpen(false); } },
-      { id: 'rows_100', label: 'Synthetic Rows: 100 per table', hint: rowsPerTable === 100 ? 'Active' : 'Rows', action: () => { setRowsPerTable(100); flashNotice('Synthetic rows set to 100'); setIsCmdOpen(false); } },
-      { id: 'rows_250', label: 'Synthetic Rows: 250 per table', hint: rowsPerTable === 250 ? 'Active' : 'Rows', action: () => { setRowsPerTable(250); flashNotice('Synthetic rows set to 250'); setIsCmdOpen(false); } },
-      { id: 'challenges', label: 'Open SQL Challenge Arena (130+ Problems)', hint: 'Classic', action: () => { setIsCmdOpen(false); onSwitchToClassic('challenges'); } },
-      { id: 'interview', label: 'Start Mock SQL Interview', hint: 'Classic', action: () => { setIsCmdOpen(false); onSwitchToClassic('challenges-interview'); } },
-      { id: 'pvp', label: 'Open Friend PvP Duel', hint: 'Classic', action: () => { setIsCmdOpen(false); onSwitchToClassic('challenges-pvp'); } },
-      { id: 'detective', label: 'Open SQL Noir Case Files', hint: 'Classic', action: () => { setIsCmdOpen(false); onSwitchToClassic('detective'); } },
-      { id: 'classic', label: 'Switch to Classic Windows 95 Desktop', hint: 'Theme', action: () => { setIsCmdOpen(false); onSwitchToClassic(); } },
+      { id: 'import', label: 'Import CSV / TSV / JSON / SQLite', hint: 'Local', action: () => { setIsCmdOpen(false); fileInputRef.current?.click(); } },
+      { id: 'settings', label: 'Open Settings & API Keys', hint: 'Config', action: () => { setIsCmdOpen(false); setIsSettingsOpen(true); } },
+      { id: 'theme', label: `Switch to ${studioTheme === 'dark' ? 'Light' : 'Dark'} Mode`, hint: 'Theme', action: () => { toggleTheme(); setIsCmdOpen(false); } },
+      { id: 'classic', label: 'Switch to Classic Windows 95 Desktop', hint: 'Legacy', action: () => { setIsCmdOpen(false); onSwitchToClassic(); } },
     ],
-    [activeTab.sql, dialect, flashNotice, onSwitchToClassic, rowsPerTable, runQuery, studioTheme, toggleTheme, updateActiveTab]
+    [activeTab.sql, dialect, onSwitchToClassic, runQuery, studioTheme, toggleTheme, updateActiveTab]
   );
 
   const filteredCommands = useMemo(() => {
@@ -464,6 +498,19 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     if (!q) return commands;
     return commands.filter((c) => c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q));
   }, [commands, cmdQuery]);
+
+  const viewLabel =
+    activeView === 'editor'
+      ? 'Workspace'
+      : activeView === 'erd'
+        ? 'Schema Diagram'
+        : activeView === 'challenges'
+          ? 'Challenge Arena'
+          : activeView === 'detective'
+            ? 'Case Files'
+            : activeView === 'dictionary'
+              ? 'SQL Dictionary'
+              : 'Data & Worlds';
 
   return (
     <div
@@ -485,43 +532,58 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
       {isDraggingFile && (
         <div className="ex-drop-overlay">
           <DownloadPngIcon size={24} color="var(--ex-info)" />
-          <span>Drop CSV, TSV, JSON, SQL, or SQLite files to load instantly</span>
+          <span>Drop CSV, TSV, JSON, SQL, or SQLite files to import locally</span>
         </div>
       )}
 
-      {/* ── Single 48px Header Bar ────────────────────────────────────────── */}
+      {/* ── Single 48px Unified Top Bar ───────────────────────────────────── */}
       <header className="ex-topbar">
         <div className="ex-brand">
           <button
             type="button"
             className="ex-brand-trigger"
-            onClick={() => setSidebarOpen((v) => !v)}
-            title="Toggle schema sidebar"
-            aria-label="Toggle schema sidebar"
+            onClick={() => {
+              if (activeView === 'editor') setSidebarOpen((v) => !v);
+              else setActiveView('editor');
+            }}
+            title={activeView === 'editor' ? 'Toggle schema sidebar' : 'Return to SQL Studio'}
+            aria-label={activeView === 'editor' ? 'Toggle schema sidebar' : 'Return to SQL Studio'}
           >
             <ExNihiloLogo size={22} showText={false} />
             <span className="ex-brand-wordmark">ExNihilo</span>
           </button>
           <span className="ex-crumb">
-            <span>Workspace</span>
-            <span className="ex-crumb-sep">/</span>
-            <strong>default</strong>
+            {activeView === 'editor' ? (
+              <>
+                <span>Workspace</span>
+                <span className="ex-crumb-sep">/</span>
+                <strong>default</strong>
+              </>
+            ) : (
+              <strong>{viewLabel}</strong>
+            )}
           </span>
-          <StudioSelect
+          <StudioDropdown<Dialect>
             compact
-            className="ex-dialect-select"
-            aria-label="SQL Dialect"
+            tone="accent"
+            ariaLabel="SQL Dialect"
             value={dialect}
-            onChange={(e) => setDialect(e.target.value as Dialect)}
-          >
-            <option value="PostgreSQL">PostgreSQL</option>
-            <option value="MySQL">MySQL</option>
-            <option value="SQLite">SQLite</option>
-            <option value="SSMS">SQL Server</option>
-          </StudioSelect>
+            options={DIALECT_OPTIONS}
+            onChange={(d) => { setDialect(d); flashNotice(`Dialect set to ${d}`); }}
+          />
         </div>
 
         <div className="ex-topbar-actions">
+          {activeView === 'editor' && (
+            <>
+              <StudioButton variant="ghost" className="ex-topbar-btn" onClick={() => setIsTranslateOpen(true)}>
+                Translate
+              </StudioButton>
+              <StudioButton variant="ghost" className="ex-topbar-btn" onClick={() => setIsShareOpen(true)}>
+                Share
+              </StudioButton>
+            </>
+          )}
           <StudioButton
             variant="secondary"
             className="ex-topbar-btn"
@@ -537,462 +599,518 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
           >
             <span>Copilot</span>
           </StudioButton>
-          <StudioButton
-            variant="primary"
-            className="ex-topbar-btn ex-run-btn"
-            onClick={() => runQuery()}
-            disabled={isRunning}
-          >
-            {studioTheme === 'light' && <RunTriangleIcon size={10} color="currentColor" />}
-            <span>{isRunning ? 'Running…' : 'Run'}</span>
-          </StudioButton>
+          {activeView === 'editor' && (
+            <StudioButton
+              variant="primary"
+              className="ex-topbar-btn ex-run-btn"
+              onClick={() => runQuery()}
+              disabled={isRunning}
+            >
+              {studioTheme === 'light' && <RunTriangleIcon size={10} color="currentColor" />}
+              <span>{isRunning ? 'Running…' : 'Run'}</span>
+            </StudioButton>
+          )}
         </div>
       </header>
 
-      {/* ── Workspace: Slim Sidebar + Full-Bleed Editor/Results ──────────── */}
+      {/* ── Main Shell: 48px Activity Rail + Active Studio Screen ─────────── */}
       <div className="ex-workspace">
-        {sidebarOpen && (
-          <aside className="ex-sidebar">
-            <StudioInput
-              placeholder="Filter schema..."
-              value={schemaFilter}
-              onChange={(e) => setSchemaFilter(e.target.value)}
-              aria-label="Filter schema"
-            />
+        <nav className="ex-rail" aria-label="Workspace navigation">
+          <div className="ex-rail-group">
+            <StudioRailItem active={activeView === 'editor'} label="SQL Studio" onClick={() => setActiveView('editor')}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="4 17 10 11 4 5" />
+                <line x1="12" y1="19" x2="20" y2="19" />
+              </svg>
+            </StudioRailItem>
+            <StudioRailItem active={activeView === 'erd'} label="Schema Diagram (ERD)" onClick={() => setActiveView('erd')}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="6" height="6" rx="1" />
+                <rect x="15" y="15" width="6" height="6" rx="1" />
+                <rect x="15" y="3" width="6" height="6" rx="1" />
+                <path d="M9 6h6" />
+                <path d="M6 9v6a3 3 0 0 0 3 3h6" />
+              </svg>
+            </StudioRailItem>
+            <StudioRailItem active={activeView === 'challenges'} label="Challenge Arena · Interview · PvP" onClick={() => setActiveView('challenges')}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                <path d="M4 22h16" />
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+              </svg>
+            </StudioRailItem>
+            <StudioRailItem active={activeView === 'detective'} label="SQL Noir Case Files" onClick={() => setActiveView('detective')}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+            </StudioRailItem>
+            <StudioRailItem active={activeView === 'dictionary'} label="SQL Dictionary" onClick={() => setActiveView('dictionary')}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+              </svg>
+            </StudioRailItem>
+            <StudioRailItem active={activeView === 'data'} label="Data, Starter Worlds & Snapshots" onClick={() => setActiveView('data')}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <ellipse cx="12" cy="5" rx="9" ry="3" />
+                <path d="M3 5v14a9 3 0 0 0 18 0V5" />
+                <path d="M3 12a9 3 0 0 0 18 0" />
+              </svg>
+            </StudioRailItem>
+          </div>
 
-            <div className="ex-section-label">
-              <span>Tables</span>
-            </div>
+          <div className="ex-rail-group">
+            <StudioRailItem active={isCopilotOpen} label="AI Copilot (⌘I)" onClick={() => setIsCopilotOpen(true)}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+              </svg>
+            </StudioRailItem>
+            <StudioRailItem active={isSettingsOpen} label="Settings & Preferences" onClick={() => setIsSettingsOpen(true)}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+              </svg>
+            </StudioRailItem>
+          </div>
+        </nav>
 
-            <div className="ex-tree-scroll">
-              {filteredTables.length === 0 ? (
-                <div className="ex-sidebar-empty">
-                  Run any query and ExNihilo synthesizes matching tables here automatically.
+        {/* Active View Content */}
+        {activeView === 'erd' ? (
+          <StudioErdView
+            catalogSnapshot={catalogSnapshot}
+            onOpenQueryInStudio={(sql, title) => openQueryInStudio(sql, title, true)}
+            onLoadSampleSchema={() => handleLoadWorld(STARTER_WORLDS[0])}
+          />
+        ) : activeView === 'challenges' ? (
+          <StudioChallengesView
+            studioTheme={studioTheme}
+            dialect={dialect}
+            initialTab={arenaInitialTab}
+            onOpenInStudio={(sql, title) => openQueryInStudio(sql, title, false)}
+            onNotice={(msg) => flashNotice(msg, 'success')}
+          />
+        ) : activeView === 'detective' ? (
+          <StudioDetectiveView />
+        ) : activeView === 'dictionary' ? (
+          <StudioDictionaryView onTryInStudio={(sql, title) => openQueryInStudio(sql, title, true)} />
+        ) : activeView === 'data' ? (
+          <StudioDataView
+            tables={tables}
+            onLoadWorld={handleLoadWorld}
+            onTriggerImport={() => fileInputRef.current?.click()}
+            onQueryTable={(name) => openQueryInStudio(`SELECT * FROM "${name}" LIMIT 50;`, `${name}.sql`, true)}
+            onRefreshCatalog={refreshCatalog}
+            onNotice={(msg) => flashNotice(msg, 'success')}
+          />
+        ) : (
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', overflow: 'hidden' }}>
+            {sidebarOpen && (
+              <aside className="ex-sidebar">
+                <StudioInput
+                  placeholder="Filter schema..."
+                  value={schemaFilter}
+                  onChange={(e) => setSchemaFilter(e.target.value)}
+                  aria-label="Filter schema"
+                />
+                <div className="ex-section-label">
+                  <span>Tables</span>
                 </div>
-              ) : (
-                filteredTables.map((t) => {
-                  const isOpen = expandedTable === t.tableName;
-                  const count = t.rowCount ?? t.columns.length;
-                  return (
-                    <div key={t.tableName} className="ex-tree-group">
-                      <button
-                        type="button"
-                        className="ex-tree-item"
-                        data-active={isOpen ? 'true' : 'false'}
-                        onClick={() => setExpandedTable(isOpen ? null : t.tableName)}
-                        onDoubleClick={() => {
-                          const q = `SELECT * FROM "${t.tableName}" LIMIT 50;`;
-                          updateActiveTab({ sql: q });
-                          runQuery(q);
-                        }}
-                      >
-                        <span className="ex-tree-label">
-                          <span className="ex-tree-chevron" aria-hidden="true">
-                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                              {isOpen ? <path d="m6 9 6 6 6-6" /> : <path d="m9 6 6 6-6 6" />}
-                            </svg>
-                          </span>
-                          <TablesArtifactIcon size={13} />
-                          <span className="ex-tree-name">
-                            {t.tableName} <span className="ex-tree-paren">({count})</span>
-                          </span>
-                        </span>
-                      </button>
-                      {isOpen && (
-                        <div className="ex-tree-children">
-                          {t.columns.map((c) => (
-                            <div key={c.name} className="ex-tree-col">
-                              <span className="ex-tree-col-name">
-                                {studioTheme === 'dark' && <TablesArtifactIcon size={11} color="var(--ex-text-muted)" />}
-                                <span>{c.name}</span>
-                                {studioTheme === 'dark' && (
-                                  <span className="ex-tree-col-type">
-                                    [{(c.logicalType || c.sqliteType || 'text').toLowerCase()}]
-                                  </span>
-                                )}
+                <div className="ex-tree-scroll">
+                  {filteredTables.length === 0 ? (
+                    <div className="ex-sidebar-empty">
+                      Run any query and ExNihilo synthesizes matching tables here automatically.
+                    </div>
+                  ) : (
+                    filteredTables.map((t) => {
+                      const isOpen = expandedTable === t.tableName;
+                      const count = t.rowCount ?? t.columns.length;
+                      return (
+                        <div key={t.tableName} className="ex-tree-group">
+                          <button
+                            type="button"
+                            className="ex-tree-item"
+                            data-active={isOpen ? 'true' : 'false'}
+                            onClick={() => setExpandedTable(isOpen ? null : t.tableName)}
+                            onDoubleClick={() => {
+                              const q = `SELECT * FROM "${t.tableName}" LIMIT 50;`;
+                              updateActiveTab({ sql: q });
+                              runQuery(q);
+                            }}
+                          >
+                            <span className="ex-tree-label">
+                              <span className="ex-tree-chevron" aria-hidden="true">
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                  {isOpen ? <path d="m6 9 6 6 6-6" /> : <path d="m9 6 6 6-6 6" />}
+                                </svg>
                               </span>
+                              <TablesArtifactIcon size={13} />
+                              <span className="ex-tree-name">
+                                {t.tableName} <span className="ex-tree-paren">({count})</span>
+                              </span>
+                            </span>
+                          </button>
+                          {isOpen && (
+                            <div className="ex-tree-children">
+                              {t.columns.map((c) => (
+                                <div key={c.name} className="ex-tree-col">
+                                  <span className="ex-tree-col-name">
+                                    {studioTheme === 'dark' && <TablesArtifactIcon size={11} color="var(--ex-text-muted)" />}
+                                    <span>{c.name}</span>
+                                    {studioTheme === 'dark' && (
+                                      <span className="ex-tree-col-type">
+                                        [{(c.logicalType || c.sqliteType || 'text').toLowerCase()}]
+                                      </span>
+                                    )}
+                                  </span>
+                                </div>
+                              ))}
                             </div>
-                          ))}
+                          )}
                         </div>
+                      );
+                    })
+                  )}
+                </div>
+                <div className="ex-sidebar-footer">
+                  <button type="button" className="ex-sidebar-link" onClick={() => setActiveView('erd')}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="3" y="3" width="6" height="6" rx="1" />
+                      <rect x="15" y="15" width="6" height="6" rx="1" />
+                      <rect x="15" y="3" width="6" height="6" rx="1" />
+                      <path d="M9 6h6" />
+                      <path d="M6 9v6a3 3 0 0 0 3 3h6" />
+                    </svg>
+                    <span>{studioTheme === 'light' ? 'Schema Diagram' : 'Visual ERD'}</span>
+                  </button>
+                </div>
+              </aside>
+            )}
+
+            <main ref={mainRef} className="ex-main">
+              <section className="ex-editor-pane" style={{ height: `${editorPct}%` }}>
+                <div className="ex-file-tabs" role="tablist">
+                  {tabs.map((tab) => (
+                    <div
+                      key={tab.id}
+                      role="tab"
+                      aria-selected={tab.id === activeTab.id}
+                      className="ex-file-tab"
+                      data-active={tab.id === activeTab.id ? 'true' : 'false'}
+                      onClick={() => setActiveTabId(tab.id)}
+                    >
+                      <span>{tab.title}</span>
+                      {tabs.length > 1 && (
+                        <button
+                          type="button"
+                          className="ex-tab-close"
+                          aria-label={`Close ${tab.title}`}
+                          onClick={(e) => handleCloseTab(e, tab.id)}
+                        >
+                          ×
+                        </button>
                       )}
                     </div>
-                  );
-                })
-              )}
-            </div>
-
-            <div className="ex-sidebar-footer">
-              <button type="button" className="ex-sidebar-link" onClick={() => setIsErdOpen(true)}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <rect x="3" y="3" width="6" height="6" rx="1" />
-                  <rect x="15" y="15" width="6" height="6" rx="1" />
-                  <rect x="15" y="3" width="6" height="6" rx="1" />
-                  <path d="M9 6h6" />
-                  <path d="M6 9v6a3 3 0 0 0 3 3h6" />
-                </svg>
-                <span>{studioTheme === 'light' ? 'Schema Diagram' : 'Visual ERD'}</span>
-              </button>
-            </div>
-          </aside>
-        )}
-
-        <main ref={mainRef} className="ex-main">
-          {/* SQL Editor Pane */}
-          <section className="ex-editor-pane" style={{ height: `${editorPct}%` }}>
-            <div className="ex-file-tabs" role="tablist">
-              {tabs.map((tab) => (
-                <div
-                  key={tab.id}
-                  role="tab"
-                  aria-selected={tab.id === activeTab.id}
-                  className="ex-file-tab"
-                  data-active={tab.id === activeTab.id ? 'true' : 'false'}
-                  onClick={() => setActiveTabId(tab.id)}
-                >
-                  <span>{tab.title}</span>
-                  {tabs.length > 1 && (
-                    <button
-                      type="button"
-                      className="ex-tab-close"
-                      aria-label={`Close ${tab.title}`}
-                      onClick={(e) => handleCloseTab(e, tab.id)}
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-              ))}
-              <button
-                type="button"
-                className="ex-file-tab-add"
-                onClick={() => handleNewTab()}
-                aria-label="New query tab"
-              >
-                +
-              </button>
-            </div>
-
-            <div className="ex-editor-canvas">
-              <QueryEditor
-                value={activeTab.sql}
-                onChange={(val) => updateActiveTab({ sql: val })}
-                onRun={(sel) => runQuery(sel)}
-                dialect={dialect}
-                schemaTables={schemaMap}
-                studioTheme={studioTheme}
-              />
-            </div>
-          </section>
-
-          {/* Silent 1px Draggable Divider */}
-          <div className="ex-splitter" onMouseDown={handleSplitterMouseDown} role="separator" aria-orientation="horizontal" />
-
-          {/* Airy Results Pane */}
-          <section className="ex-results-pane">
-            <StudioTabs<StudioResultTab>
-              activeId={resultTab}
-              onChange={setResultTab}
-              items={[
-                { id: 'data', label: 'Data' },
-                { id: 'chart', label: 'Chart' },
-                { id: 'steps', label: 'Steps' },
-                { id: 'explain', label: 'Explain' },
-              ]}
-            />
-
-            {activeTab.error ? (
-              <div className="ex-error-box">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
-                  <AlertHexIcon size={14} color="var(--ex-danger)" />
-                  <span>Query Error</span>
-                </span>
-                <div style={{ marginTop: 4 }}>{activeTab.error}</div>
-              </div>
-            ) : resultTab === 'data' ? (
-              rawRows.length === 0 ? (
-                <StudioEmptyState
-                  icon={<TablesArtifactIcon size={24} color="var(--ex-text-muted)" />}
-                  title="Ready to run"
-                  description="Press Run or Ctrl/Cmd+Enter — missing tables and realistic relational rows are synthesized automatically in memory."
-                  action={
-                    <StudioButton variant="secondary" size="sm" onClick={() => runQuery()}>
-                      <RunTriangleIcon size={10} />
-                      <span>Run Sample Query</span>
-                    </StudioButton>
-                  }
-                />
-              ) : (
-                <>
-                  {summaryLine && (
-                    <div className="ex-summary-strip">
-                      <span>{summaryLine}</span>
-                    </div>
-                  )}
-                  <div className="ex-table-wrap">
-                    <table className="ex-table">
-                      <thead>
-                        <tr>
-                          {resultCols.map((col, idx) => {
-                            const sampleVal = rawRows.find((r) => r[idx] !== null && r[idx] !== undefined)?.[idx];
-                            const isNum = typeof sampleVal === 'number';
-                            return (
-                              <th
-                                key={col}
-                                className={isNum ? 'is-num' : ''}
-                                onClick={() => {
-                                  if (sortCol === idx) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-                                  else { setSortCol(idx); setSortDir('desc'); }
-                                }}
-                              >
-                                {col}
-                                {sortCol === idx ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}
-                              </th>
-                            );
-                          })}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {displayRows.map((row, ri) => (
-                          <tr key={ri}>
-                            {row.map((cell, ci) => {
-                              const isNull = cell === null || cell === undefined;
-                              const isNum = !isNull && typeof cell === 'number';
-                              return (
-                                <td
-                                  key={ci}
-                                  className={`${isNum ? 'is-num' : ''} ${isNull ? 'is-null' : ''}`.trim()}
-                                  title="Click to copy"
-                                  onClick={() => {
-                                    if (!isNull && navigator.clipboard) {
-                                      navigator.clipboard.writeText(String(cell));
-                                      flashNotice(`Copied "${String(cell).slice(0, 24)}"`);
-                                    }
-                                  }}
-                                >
-                                  {isNull ? 'NULL' : String(cell)}
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )
-            ) : resultTab === 'chart' ? (
-              !chartData ? (
-                <StudioEmptyState
-                  title="No numeric metric to chart"
-                  description="Run an aggregation query like SUM() or COUNT() to render a clean visual comparison."
-                />
-              ) : (
-                <div className="ex-chart-list">
-                  <div className="ex-section-label" style={{ padding: 0 }}>
-                    <span>{chartData.metric}</span>
-                    <span>Top {chartData.rows.length}</span>
-                  </div>
-                  {chartData.rows.map((row, i) => (
-                    <div key={`${row.label}-${i}`} className="ex-chart-row">
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--ex-text-primary)' }}>
-                        {row.label}
-                      </span>
-                      <div className="ex-chart-track">
-                        <div className="ex-chart-fill" style={{ width: `${Math.max(2, (Math.abs(row.value) / chartData.max) * 100)}%` }} />
-                      </div>
-                      <span className="ex-tree-count" style={{ textAlign: 'right', color: 'var(--ex-text-secondary)' }}>
-                        {row.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                      </span>
-                    </div>
                   ))}
+                  <button
+                    type="button"
+                    className="ex-file-tab-add"
+                    onClick={() => handleNewTab()}
+                    aria-label="New query tab"
+                  >
+                    +
+                  </button>
                 </div>
-              )
-            ) : resultTab === 'steps' ? (
-              logicalStages.length === 0 ? (
-                <StudioEmptyState
-                  title="Logical SQL Steps"
-                  description={logicalReason || 'Computing FROM → WHERE → GROUP BY → SELECT → ORDER BY stages...'}
+
+                <div className="ex-editor-canvas">
+                  <QueryEditor
+                    value={activeTab.sql}
+                    onChange={(val) => updateActiveTab({ sql: val })}
+                    onRun={(sel) => runQuery(sel)}
+                    dialect={dialect}
+                    schemaTables={schemaMap}
+                    wrapLines={wrapLines}
+                    studioTheme={studioTheme}
+                  />
+                </div>
+              </section>
+
+              <div className="ex-splitter" onMouseDown={handleSplitterMouseDown} role="separator" aria-orientation="horizontal" />
+
+              <section className="ex-results-pane">
+                <StudioTabs<StudioResultTab>
+                  activeId={resultTab}
+                  onChange={setResultTab}
+                  items={[
+                    { id: 'data', label: 'Data' },
+                    { id: 'chart', label: 'Chart' },
+                    { id: 'steps', label: 'Steps' },
+                    { id: 'explain', label: 'Explain' },
+                  ]}
                 />
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 16px', gap: 8, flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      {logicalStages.map((s, idx) => (
-                        <StudioButton
-                          key={s.id}
-                          size="sm"
-                          variant={idx === logicalIdx ? 'secondary' : 'ghost'}
-                          onClick={() => setLogicalIdx(idx)}
-                        >
-                          {s.label} ({s.rowCount})
-                        </StudioButton>
-                      ))}
-                    </div>
+
+                {activeTab.error ? (
+                  <div className="ex-error-box">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+                      <AlertHexIcon size={14} color="var(--ex-danger)" />
+                      <span>Query Error</span>
+                    </span>
+                    <div style={{ marginTop: 4 }}>{activeTab.error}</div>
                   </div>
-                  {logicalStages[logicalIdx] && (
+                ) : resultTab === 'data' ? (
+                  rawRows.length === 0 ? (
+                    <StudioEmptyState
+                      icon={<TablesArtifactIcon size={24} color="var(--ex-text-muted)" />}
+                      title="Ready to run"
+                      description="Press Run or Ctrl/Cmd+Enter — missing tables and realistic relational rows are synthesized automatically in memory."
+                      action={
+                        <StudioButton variant="secondary" size="sm" onClick={() => runQuery()}>
+                          <RunTriangleIcon size={10} />
+                          <span>Run Sample Query</span>
+                        </StudioButton>
+                      }
+                    />
+                  ) : (
                     <>
-                      <div className="ex-summary-strip" style={{ marginTop: 0 }}>
-                        <span>{logicalStages[logicalIdx].narration}</span>
-                      </div>
+                      {summaryLine && (
+                        <div className="ex-summary-strip">
+                          <span>{summaryLine}</span>
+                        </div>
+                      )}
                       <div className="ex-table-wrap">
                         <table className="ex-table">
                           <thead>
                             <tr>
-                              {logicalStages[logicalIdx].columns.map((c) => <th key={c}>{c}</th>)}
+                              {resultCols.map((col, idx) => {
+                                const sampleVal = rawRows.find((r) => r[idx] !== null && r[idx] !== undefined)?.[idx];
+                                const isNum = typeof sampleVal === 'number';
+                                return (
+                                  <th
+                                    key={col}
+                                    className={isNum ? 'is-num' : ''}
+                                    onClick={() => {
+                                      if (sortCol === idx) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+                                      else { setSortCol(idx); setSortDir('desc'); }
+                                    }}
+                                  >
+                                    {col}
+                                    {sortCol === idx ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}
+                                  </th>
+                                );
+                              })}
                             </tr>
                           </thead>
                           <tbody>
-                            {logicalStages[logicalIdx].rows.map((r, ri) => (
+                            {displayRows.map((row, ri) => (
                               <tr key={ri}>
-                                {(Array.isArray(r) ? r : []).map((cell, ci) => (
-                                  <td key={ci} className={cell === null ? 'is-null' : ''}>
-                                    {cell === null ? 'NULL' : String(cell)}
-                                  </td>
-                                ))}
+                                {row.map((cell, ci) => {
+                                  const isNull = cell === null || cell === undefined;
+                                  const isNum = !isNull && typeof cell === 'number';
+                                  return (
+                                    <td
+                                      key={ci}
+                                      className={`${isNum ? 'is-num' : ''} ${isNull ? 'is-null' : ''}`.trim()}
+                                      title="Click to copy"
+                                      onClick={() => {
+                                        if (!isNull && navigator.clipboard) {
+                                          navigator.clipboard.writeText(String(cell));
+                                          flashNotice(`Copied "${String(cell).slice(0, 24)}"`);
+                                        }
+                                      }}
+                                    >
+                                      {isNull ? 'NULL' : String(cell)}
+                                    </td>
+                                  );
+                                })}
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
                     </>
-                  )}
-                </div>
-              )
-            ) : (
-              <div style={{ padding: 16, overflowY: 'auto', fontFamily: 'var(--ex-font-mono)', fontSize: 12, color: 'var(--ex-text-secondary)', lineHeight: 1.8 }}>
-                {explainLines.length === 0 ? 'Loading execution plan...' : explainLines.map((line, i) => <div key={i}>{line}</div>)}
-              </div>
-            )}
-          </section>
-
-          {/* Quiet 30px Status Micro-Bar */}
-          <footer className="ex-statusbar">
-            <div className="ex-status-group">
-              <span className="ex-status-ready">
-                {studioTheme === 'dark' && (
-                  <span className={`ex-status-dot ${isRunning ? 'busy' : activeTab.error ? 'err' : ''}`.trim()} />
+                  )
+                ) : resultTab === 'chart' ? (
+                  !chartData ? (
+                    <StudioEmptyState
+                      title="No numeric metric to chart"
+                      description="Run an aggregation query like SUM() or COUNT() to render a clean visual comparison."
+                    />
+                  ) : (
+                    <div className="ex-chart-list">
+                      <div className="ex-section-label" style={{ padding: 0 }}>
+                        <span>{chartData.metric}</span>
+                        <span>Top {chartData.rows.length}</span>
+                      </div>
+                      {chartData.rows.map((row, i) => (
+                        <div key={`${row.label}-${i}`} className="ex-chart-row">
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--ex-text-primary)' }}>
+                            {row.label}
+                          </span>
+                          <div className="ex-chart-track">
+                            <div className="ex-chart-fill" style={{ width: `${Math.max(2, (Math.abs(row.value) / chartData.max) * 100)}%` }} />
+                          </div>
+                          <span className="ex-tree-count" style={{ textAlign: 'right', color: 'var(--ex-text-secondary)' }}>
+                            {row.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : resultTab === 'steps' ? (
+                  logicalStages.length === 0 ? (
+                    <StudioEmptyState
+                      title="Logical SQL Steps"
+                      description={logicalReason || 'Computing FROM → WHERE → GROUP BY → SELECT → ORDER BY stages...'}
+                    />
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '10px 20px' }}>
+                        {logicalStages.map((s, idx) => (
+                          <StudioButton
+                            key={s.id}
+                            size="sm"
+                            variant={idx === logicalIdx ? 'secondary' : 'ghost'}
+                            onClick={() => setLogicalIdx(idx)}
+                          >
+                            {s.label} ({s.rowCount})
+                          </StudioButton>
+                        ))}
+                      </div>
+                      {logicalStages[logicalIdx] && (
+                        <>
+                          <div className="ex-summary-strip" style={{ marginTop: 0 }}>
+                            <span>{logicalStages[logicalIdx].narration}</span>
+                          </div>
+                          <div className="ex-table-wrap">
+                            <table className="ex-table">
+                              <thead>
+                                <tr>{logicalStages[logicalIdx].columns.map((c) => <th key={c}>{c}</th>)}</tr>
+                              </thead>
+                              <tbody>
+                                {logicalStages[logicalIdx].rows.map((r, ri) => (
+                                  <tr key={ri}>
+                                    {(Array.isArray(r) ? r : []).map((cell, ci) => (
+                                      <td key={ci} className={cell === null ? 'is-null' : ''}>
+                                        {cell === null ? 'NULL' : String(cell)}
+                                      </td>
+                                    ))}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )
+                ) : (
+                  <div style={{ padding: 20, overflowY: 'auto', fontFamily: 'var(--ex-font-mono)', fontSize: 12, color: 'var(--ex-text-secondary)', lineHeight: 1.8 }}>
+                    {explainLines.length === 0 ? 'Loading execution plan...' : explainLines.map((line, i) => <div key={i}>{line}</div>)}
+                  </div>
                 )}
-                <span>{statusNotice || (isRunning ? 'Executing…' : activeTab.error ? 'Error' : 'Ready')}</span>
-              </span>
-              {activeTab.execMs !== null && (
-                <>
-                  <span className="ex-status-sep">·</span>
-                  <span>{activeTab.execMs.toFixed(0)} ms</span>
-                </>
-              )}
-              <span className="ex-status-sep">·</span>
-              <span>{tables.length} {tables.length === 1 ? 'table' : 'tables'} synthesized</span>
-            </div>
-
-            <div className="ex-status-group">
-              <button type="button" className="ex-link-btn" onClick={toggleTheme}>
-                {studioTheme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-              </button>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={false}
-                className="ex-classic-switch"
-                onClick={() => onSwitchToClassic()}
-              >
-                {studioTheme === 'dark' && (
-                  <span className="ex-switch-track" aria-hidden="true">
-                    <span className="ex-switch-thumb" />
-                  </span>
-                )}
-                <span>{studioTheme === 'light' ? 'Switch to Win95 Mode' : 'Classic Win95 Mode'}</span>
-              </button>
-            </div>
-          </footer>
-        </main>
+              </section>
+            </main>
+          </div>
+        )}
       </div>
 
+      {/* ── Unified 34px Status Bar Across All Studio Screens ─────────────── */}
+      <footer className="ex-statusbar">
+        <div className="ex-status-group">
+          <span className="ex-status-ready">
+            {studioTheme === 'dark' && (
+              <span className={`ex-status-dot ${isRunning ? 'busy' : activeTab.error ? 'err' : ''}`.trim()} />
+            )}
+            <span>{isRunning ? 'Executing…' : activeTab.error ? 'Error' : 'Ready'}</span>
+          </span>
+          {activeTab.execMs !== null && (
+            <>
+              <span className="ex-status-sep">·</span>
+              <span>{activeTab.execMs.toFixed(0)} ms</span>
+            </>
+          )}
+          <span className="ex-status-sep">·</span>
+          <span>{tables.length} {tables.length === 1 ? 'table' : 'tables'} synthesized</span>
+          <span className="ex-status-sep">·</span>
+          <span>{rowsPerTable} rows/tbl</span>
+        </div>
+
+        <div className="ex-status-group">
+          <button type="button" className="ex-link-btn" onClick={toggleTheme}>
+            {studioTheme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+          </button>
+          <StudioSwitch
+            checked={false}
+            onChange={(v) => v && onSwitchToClassic()}
+            label={studioTheme === 'light' ? 'Switch to Win95 Mode' : 'Classic Win95 Mode'}
+          />
+        </div>
+      </footer>
+
       {/* ── Native Studio Command Palette (⌘K) ────────────────────────────── */}
-      <StudioModal isOpen={isCmdOpen} title="Command Palette" onClose={() => setIsCmdOpen(false)} width={480}>
+      <StudioModal isOpen={isCmdOpen} title="Command Palette" subtitle="Jump to any Studio view, action, or setting" onClose={() => setIsCmdOpen(false)} width={500}>
         <StudioInput
           autoFocus
-          placeholder="Search commands, tables, or modes..."
+          placeholder="Search views, commands, tools…"
           value={cmdQuery}
           onChange={(e) => setCmdQuery(e.target.value)}
         />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 340, overflowY: 'auto' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 360, overflowY: 'auto' }}>
           {filteredCommands.map((cmd) => (
             <button key={cmd.id} type="button" className="ex-menu-item" onClick={cmd.action}>
               <span>{cmd.label}</span>
-              <StudioPill>{cmd.hint}</StudioPill>
+              <StudioBadge>{cmd.hint}</StudioBadge>
             </button>
           ))}
         </div>
       </StudioModal>
 
-      {/* ── Starter Worlds Picker Modal ───────────────────────────────────── */}
-      <StudioModal isOpen={isWorldsOpen} title="Load Starter World" onClose={() => setIsWorldsOpen(false)} width={460}>
-        {STARTER_WORLDS.map((w) => (
-          <button
-            key={w.id}
-            type="button"
-            className="ex-menu-item"
-            style={{ padding: '10px 12px', border: '1px solid var(--ex-border-subtle)' }}
-            onClick={() => handleLoadWorld(w)}
-          >
-            <div>
-              <div style={{ fontWeight: 600, color: 'var(--ex-text-primary)' }}>{w.label}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--ex-text-muted)', marginTop: 2 }}>{w.summary}</div>
-            </div>
-            <StudioPill tone="info">{w.tables.length} tables</StudioPill>
-          </button>
-        ))}
-      </StudioModal>
+      {/* ── Native Studio AI Copilot Drawer ───────────────────────────────── */}
+      <StudioCopilotDrawer
+        isOpen={isCopilotOpen}
+        onClose={() => setIsCopilotOpen(false)}
+        dialect={dialect}
+        activeSql={activeTab.sql}
+        activeResult={activeTab.result}
+        onInsertSql={(sql) => { setActiveView('editor'); updateActiveTab({ sql }); }}
+        onInsertAndRun={(sql) => { setActiveView('editor'); updateActiveTab({ sql }); setTimeout(() => runQuery(sql), 20); }}
+      />
 
-      {/* ── Reused Existing Engines / Dialogs ─────────────────────────────── */}
-      <div className="ex-studio-portal-bridge">
-        <CopilotDialog
-          isOpen={isCopilotOpen}
-          onClose={() => setIsCopilotOpen(false)}
-          dialect={dialect}
-          activeSql={activeTab.sql}
-          activeResult={activeTab.result}
-          onInsertSql={(sql) => updateActiveTab({ sql })}
-          onInsertAndRun={(sql) => { updateActiveTab({ sql }); runQuery(sql); }}
-        />
-        {isErdOpen && (
-          <ERDViewer
-            catalog={readOnlyCatalog}
-            isOpen={isErdOpen}
-            onClose={() => setIsErdOpen(false)}
-            onLoadQuery={(sql) => { setIsErdOpen(false); handleNewTab('erd_join.sql', sql); runQuery(sql); }}
-          />
-        )}
-        <DialectTranslateDialog
-          isOpen={isTranslateOpen}
-          onClose={() => setIsTranslateOpen(false)}
-          currentSql={activeTab.sql}
-          currentDialect={dialect}
-          onApplyTranslation={(sql, target) => {
-            if (target) setDialect(target);
-            updateActiveTab({ sql });
-            setIsTranslateOpen(false);
-          }}
-          onOpenInNewTab={(sql, title, target) => {
-            if (target) setDialect(target);
-            handleNewTab(title, sql);
-            setIsTranslateOpen(false);
-          }}
-        />
-        <SnapshotsDialog
-          isOpen={isSnapshotsOpen}
-          onClose={() => setIsSnapshotsOpen(false)}
-          onRestored={(name) => { refreshCatalog(); flashNotice(`Restored snapshot "${name || 'checkpoint'}"`); }}
-        />
-        <ShareDialog
-          isOpen={isShareOpen}
-          zIndex={99995}
-          queryText={activeTab.sql}
-          currentDialect={dialect}
-          onClose={() => setIsShareOpen(false)}
-          onFocus={() => {}}
-        />
-      </div>
+      {/* ── Native Studio Modals (Zero .win95-window Bleed) ───────────────── */}
+      <StudioTranslateModal
+        isOpen={isTranslateOpen}
+        onClose={() => setIsTranslateOpen(false)}
+        currentSql={activeTab.sql}
+        currentDialect={dialect}
+        onApply={(sql, target) => { setDialect(target); updateActiveTab({ sql }); flashNotice(`Translated to ${target}`, 'success'); }}
+        onOpenNewTab={(sql, title, target) => { setDialect(target); openQueryInStudio(sql, title, false); }}
+      />
+      <StudioShareModal
+        isOpen={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        sql={activeTab.sql}
+        dialect={dialect}
+        title={activeTab.title}
+        onCopy={(msg) => flashNotice(msg, 'success')}
+      />
+      <StudioSettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        studioTheme={studioTheme}
+        onThemeChange={setTheme}
+        dialect={dialect}
+        onDialectChange={setDialect}
+        rowsPerTable={rowsPerTable}
+        onRowsChange={setRowsPerTable}
+        wrapLines={wrapLines}
+        onWrapLinesChange={setWrapLines}
+        onResetDatabase={handleResetDatabase}
+        onSwitchToClassic={() => { setIsSettingsOpen(false); onSwitchToClassic(); }}
+      />
+
+      <StudioToast message={toast?.msg || null} tone={toast?.tone} />
     </div>
   );
 };

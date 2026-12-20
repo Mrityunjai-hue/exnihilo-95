@@ -1314,3 +1314,707 @@ html[data-desktop-app="1"] .ex-studio {
 .ex-studio-portal-bridge .win95-window {
   font-family: var(--ex-font-sans);
 }
+
+/* ── 16. Complete Studio Kit: Dropdown, Rail, Drawer, Cards, Segmented, Toast ─ */
+.ex-pill-warning {
+  color: var(--ex-warn);
+  border-color: rgba(245, 158, 11, 0.28);
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.ex-studio .ex-textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 12px !important;
+  border-radius: var(--ex-r-md) !important;
+  border: 1px solid var(--ex-border-subtle) !important;
+  background: var(--ex-bg-input) !important;
+  color: var(--ex-text-primary) !important;
+  font-family: var(--ex-font-sans) !important;
+  font-size: 12.5px !important;
+  line-height: 1.5 !important;
+  resize: vertical;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.ex-studio .ex-textarea:focus {
+  border-color: var(--ex-border-focus) !important;
+}
+
+/* Custom Studio Dropdown Popover (zero native OS <select> popup) */
+.ex-dropdown {
+  position: relative;
+  display: inline-flex;
+}
+
+.ex-dropdown-trigger {
+  appearance: none;
+  height: 30px;
+  padding: 0 10px 0 11px;
+  border-radius: 6px;
+  border: 1px solid var(--ex-border-strong);
+  background: var(--ex-bg-elevated);
+  color: var(--ex-text-primary);
+  font-family: var(--ex-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--ex-dur) var(--ex-ease), border-color var(--ex-dur) var(--ex-ease), color var(--ex-dur) var(--ex-ease);
+}
+
+.ex-dropdown-trigger.is-compact {
+  height: 28px;
+  font-size: 12px;
+  padding: 0 9px 0 10px;
+}
+
+.ex-dropdown-trigger:hover,
+.ex-dropdown-trigger[data-open="true"] {
+  background: var(--ex-bg-hover);
+  border-color: var(--ex-border-strong);
+}
+
+.ex-dropdown-trigger[data-tone="accent"] {
+  color: var(--ex-text-secondary);
+}
+
+.ex-studio[data-studio-theme="light"] .ex-dropdown-trigger[data-tone="accent"] {
+  background: #eff6ff;
+  border-color: #dbeafe;
+  color: #1d4ed8;
+}
+
+.ex-dropdown-caret {
+  opacity: 0.72;
+  transition: transform 140ms var(--ex-ease);
+}
+
+.ex-dropdown-trigger[data-open="true"] .ex-dropdown-caret {
+  transform: rotate(180deg);
+}
+
+.ex-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 196px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: 9px;
+  background: var(--ex-bg-elevated);
+  border: 1px solid var(--ex-border-strong);
+  box-shadow: var(--ex-shadow-overlay);
+  z-index: 99995;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ex-dropdown-menu.is-right {
+  left: auto;
+  right: 0;
+}
+
+.ex-dropdown-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: var(--ex-text-secondary);
+  font-family: var(--ex-font-sans);
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 90ms ease, color 90ms ease;
+}
+
+.ex-dropdown-item:hover {
+  background: var(--ex-bg-hover);
+  color: var(--ex-text-primary);
+}
+
+.ex-dropdown-item[data-selected="true"] {
+  background: var(--ex-bg-selected);
+  color: var(--ex-text-primary);
+  font-weight: 500;
+}
+
+.ex-dropdown-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ex-dropdown-item-label {
+  white-space: nowrap;
+}
+
+.ex-dropdown-item-desc {
+  font-size: 11px;
+  color: var(--ex-text-muted);
+}
+
+.ex-dropdown-item-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ex-info);
+  flex-shrink: 0;
+}
+
+.ex-dropdown-item-badge {
+  font-family: var(--ex-font-mono);
+  font-size: 10px;
+  color: var(--ex-text-muted);
+}
+
+/* Switch checked state */
+.ex-classic-switch[data-checked="true"] .ex-switch-track {
+  background: rgba(16, 185, 129, 0.25);
+  border-color: var(--ex-accent);
+}
+
+.ex-classic-switch[data-checked="true"] .ex-switch-thumb {
+  transform: translateX(12px);
+  background: var(--ex-accent);
+}
+
+.ex-studio[data-studio-theme="light"] .ex-switch-track {
+  background: #e5e7eb;
+  border-color: #d1d5db;
+}
+
+.ex-studio[data-studio-theme="light"] .ex-switch-thumb {
+  background: #6b7280;
+}
+
+.ex-studio[data-studio-theme="light"] .ex-classic-switch[data-checked="true"] .ex-switch-track {
+  background: #111827;
+  border-color: #111827;
+}
+
+.ex-studio[data-studio-theme="light"] .ex-classic-switch[data-checked="true"] .ex-switch-thumb {
+  background: #ffffff;
+}
+
+/* Left Activity Rail (48px) */
+.ex-rail {
+  width: 48px;
+  flex-shrink: 0;
+  background: var(--ex-bg-topbar);
+  border-right: 1px solid var(--ex-border-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  user-select: none;
+}
+
+.ex-rail-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.ex-rail-item {
+  position: relative;
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  color: var(--ex-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--ex-dur) var(--ex-ease), color var(--ex-dur) var(--ex-ease);
+}
+
+.ex-rail-item:hover {
+  background: var(--ex-bg-hover);
+  color: var(--ex-text-primary);
+}
+
+.ex-rail-item[data-active="true"] {
+  background: var(--ex-bg-active);
+  color: var(--ex-text-primary);
+}
+
+.ex-rail-item[data-active="true"]::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--ex-info);
+}
+
+/* Cards & Segmented Controls */
+.ex-card {
+  background: var(--ex-bg-elevated);
+  border: 1px solid var(--ex-border-subtle);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.ex-card.is-padded {
+  padding: 16px;
+}
+
+.ex-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--ex-bg-sidebar);
+  border: 1px solid var(--ex-border-subtle);
+}
+
+.ex-segmented-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 6px;
+  font-family: var(--ex-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ex-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--ex-dur) var(--ex-ease), color var(--ex-dur) var(--ex-ease);
+}
+
+.ex-segmented-item:hover {
+  color: var(--ex-text-primary);
+}
+
+.ex-segmented-item[data-active="true"] {
+  background: var(--ex-bg-elevated);
+  color: var(--ex-text-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+/* Modal & Right Drawer enhancements */
+.ex-modal-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ex-modal-subtitle {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--ex-text-muted);
+}
+
+.ex-modal-foot {
+  padding: 12px 16px;
+  border-top: 1px solid var(--ex-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ex-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99985;
+  background: rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(3px);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ex-drawer {
+  height: 100%;
+  background: var(--ex-bg-elevated);
+  border-left: 1px solid var(--ex-border-strong);
+  box-shadow: var(--ex-shadow-overlay);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ex-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ex-drawer-foot {
+  padding: 12px 16px;
+  border-top: 1px solid var(--ex-border-subtle);
+  background: var(--ex-bg-sidebar);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Studio Toast */
+.ex-toast {
+  position: fixed;
+  bottom: 46px;
+  right: 20px;
+  z-index: 99999;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: var(--ex-bg-elevated);
+  border: 1px solid var(--ex-border-strong);
+  color: var(--ex-text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: var(--ex-shadow-overlay);
+  pointer-events: none;
+}
+
+.ex-toast-success {
+  border-color: rgba(16, 185, 129, 0.45);
+  color: var(--ex-accent);
+}
+
+.ex-toast-danger {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: var(--ex-danger);
+}
+
+/* Full Studio Sub-Views (ERD, Arena, Dictionary, Data & Worlds, Detective) */
+.ex-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ex-bg-canvas);
+  overflow: hidden;
+}
+
+.ex-view-header {
+  min-height: 52px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--ex-border-subtle);
+  background: var(--ex-bg-canvas);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.ex-view-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ex-text-primary);
+  letter-spacing: -0.01em;
+}
+
+.ex-view-subtitle {
+  font-size: 12px;
+  color: var(--ex-text-muted);
+}
+
+.ex-view-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.ex-code-block {
+  font-family: var(--ex-font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: var(--ex-bg-sidebar);
+  border: 1px solid var(--ex-border-subtle);
+  color: var(--ex-text-primary);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+.ex-grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.ex-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--ex-border-subtle);
+}
+
+.ex-settings-row:last-child {
+  border-bottom: none;
+}
+
+/* ── 17. Re-Skin Embedded Engine Panels (Zero Win95 Chrome Bleed) ─────────── */
+.ex-studio-surface {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: var(--ex-bg-canvas) !important;
+  color: var(--ex-text-primary) !important;
+  font-family: var(--ex-font-sans) !important;
+  --w95-gray: var(--ex-bg-sidebar);
+  --w95-light-gray: var(--ex-bg-elevated);
+  --w95-dark-gray: var(--ex-border-strong);
+  --w95-black: var(--ex-text-primary);
+  --w95-white: var(--ex-bg-elevated);
+  --w95-navy: var(--ex-info);
+  --w95-teal: var(--ex-accent);
+  --w95-text-color: var(--ex-text-primary);
+  --w95-sunken-bg: var(--ex-bg-input);
+  --w95-sunken-text: var(--ex-text-primary);
+  --w95-editor-bg: var(--ex-bg-canvas);
+  --w95-editor-text: var(--ex-text-primary);
+  --w95-border-light: var(--ex-border-subtle);
+  --w95-border-dark: var(--ex-border-strong);
+  --w95-border-darkest: var(--ex-border-strong);
+  --w95-font-family: var(--ex-font-sans);
+  --w95-mono: var(--ex-font-mono);
+}
+
+.ex-studio-surface .win95-btn,
+.ex-studio-surface button.win95-btn {
+  background: var(--ex-bg-elevated) !important;
+  color: var(--ex-text-primary) !important;
+  border: 1px solid var(--ex-border-strong) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  font-family: var(--ex-font-sans) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  padding: 5px 11px !important;
+}
+
+.ex-studio-surface .win95-btn:hover:not(:disabled) {
+  background: var(--ex-bg-hover) !important;
+}
+
+.ex-studio-surface .win95-inset,
+.ex-studio-surface .win95-outset,
+.ex-studio-surface .detective-paper-box {
+  background: var(--ex-bg-elevated) !important;
+  color: var(--ex-text-primary) !important;
+  border: 1px solid var(--ex-border-subtle) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  font-family: var(--ex-font-sans) !important;
+}
+
+.ex-studio-surface input,
+.ex-studio-surface select,
+.ex-studio-surface textarea {
+  background: var(--ex-bg-input) !important;
+  color: var(--ex-text-primary) !important;
+  border: 1px solid var(--ex-border-subtle) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  font-family: var(--ex-font-sans) !important;
+}
+
+.ex-studio-surface table {
+  border-collapse: collapse !important;
+}
+
+.ex-studio-surface th {
+  background: var(--ex-bg-sidebar) !important;
+  color: var(--ex-text-muted) !important;
+  border: none !important;
+  border-bottom: 1px solid var(--ex-border-subtle) !important;
+  font-family: var(--ex-font-sans) !important;
+}
+
+.ex-studio-surface td {
+  background: transparent !important;
+  color: var(--ex-text-primary) !important;
+  border: none !important;
+  border-bottom: 1px solid var(--ex-border-subtle) !important;
+  font-family: var(--ex-font-sans) !important;
+}
+
+/* ── 18. Sophisticated SQL Noir Studio Tabs & Surfaces ────────────────────── */
+.ex-noir-tabs {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 20px;
+  background: var(--ex-bg-canvas);
+  border-bottom: 1px solid var(--ex-border-subtle);
+  flex-shrink: 0;
+  overflow-x: auto;
+  user-select: none;
+}
+
+.ex-noir-tab {
+  position: relative;
+  appearance: none;
+  border: none;
+  background: transparent;
+  height: 44px;
+  padding: 0 10px;
+  font-family: var(--ex-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ex-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--ex-dur) var(--ex-ease);
+}
+
+.ex-noir-tab:hover {
+  color: var(--ex-text-primary);
+}
+
+.ex-noir-tab[data-active="true"] {
+  color: var(--ex-text-primary);
+  font-weight: 600;
+}
+
+.ex-noir-tab[data-active="true"]::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ex-accent);
+}
+
+.ex-studio-noir {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--ex-bg-canvas) !important;
+  color: var(--ex-text-primary) !important;
+  font-family: var(--ex-font-sans) !important;
+}
+
+.ex-studio-noir .win95-split-content {
+  background: var(--ex-bg-canvas) !important;
+  color: var(--ex-text-primary) !important;
+  padding: 22px 24px !important;
+}
+
+.ex-studio-noir .win95-button {
+  background: var(--ex-bg-elevated) !important;
+  color: var(--ex-text-primary) !important;
+  border: 1px solid var(--ex-border-strong) !important;
+  border-radius: 7px !important;
+  box-shadow: none !important;
+  font-family: var(--ex-font-sans) !important;
+  font-weight: 500 !important;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.ex-studio-noir .win95-button:hover:not(:disabled) {
+  background: var(--ex-bg-hover) !important;
+}
+
+.ex-studio-noir .win95-button.active,
+.ex-studio-noir .win95-button.pressed {
+  background: var(--ex-bg-selected) !important;
+  border-color: var(--ex-info) !important;
+  color: var(--ex-text-primary) !important;
+}
+
+.ex-studio-noir .win95-dossier-card,
+.ex-studio-noir .win95-panel,
+.ex-studio-noir .win95-sunken {
+  background: var(--ex-bg-elevated) !important;
+  color: var(--ex-text-primary) !important;
+  border: 1px solid var(--ex-border-subtle) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+
+.ex-studio-noir .win95-bureau-heading,
+.ex-studio-noir h1,
+.ex-studio-noir h2,
+.ex-studio-noir h3 {
+  color: var(--ex-text-primary) !important;
+  letter-spacing: -0.015em;
+}
+
+/* ── 19. Override macOS-glass Detective rules in BOTH Dark & Light Studio ─── */
+.ex-studio .ex-studio-noir .detective-card,
+.ex-studio .ex-studio-noir .detective-hero-banner,
+.ex-studio .ex-studio-noir .detective-paper-box {
+  background: var(--ex-bg-elevated) !important;
+  color: var(--ex-text-primary) !important;
+  border: 1px solid var(--ex-border-subtle) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  padding: 16px 18px !important;
+}
+
+.ex-studio .ex-studio-noir .detective-paper-box {
+  background: var(--ex-bg-sidebar) !important;
+  padding: 14px 16px !important;
+}
+
+.ex-studio .ex-studio-noir .detective-card-legend {
+  background: var(--ex-bg-canvas) !important;
+  color: var(--ex-text-muted) !important;
+  border: 1px solid var(--ex-border-subtle) !important;
+  border-radius: 6px !important;
+  padding: 2px 10px !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em !important;
+}
+
+.ex-studio .ex-studio-noir .win95-inset,
+.ex-studio .ex-studio-noir .win95-outset {
+  background: var(--ex-bg-sidebar) !important;
+  color: var(--ex-text-primary) !important;
+  border: 1px solid var(--ex-border-subtle) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+.ex-studio[data-studio-theme="light"] .ex-studio-noir .win95-button.active,
+.ex-studio[data-studio-theme="light"] .ex-studio-noir .win95-button.pressed {
+  background: #eff6ff !important;
+  border-color: #93c5fd !important;
+  color: #1e3a8a !important;
+}

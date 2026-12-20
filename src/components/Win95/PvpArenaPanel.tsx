@@ -45,6 +45,13 @@ import { ALL_DOMAINS, SQLChallenge, loadChallengeById } from '../../data/challen
 import type { Dialect } from '../../engine/parser';
 import { QueryEditor } from '../IDE/QueryEditor';
 import {
+  StudioBadge,
+  StudioButton,
+  StudioCard,
+  StudioDropdown,
+  StudioInput,
+} from '../Studio/ui';
+import {
   PVP_AVATARS,
   PVP_ACCENT_COLORS,
   PvpAvatarBadge,
@@ -71,12 +78,14 @@ export interface PvpArenaPanelProps {
   initialPvpParam?: string | null;
   initialGhostParam?: string | null;
   onActiveRaceChange?: (isRacing: boolean) => void;
+  studioMode?: boolean;
 }
 
 export const PvpArenaPanel: React.FC<PvpArenaPanelProps> = ({
   initialPvpParam,
   initialGhostParam,
   onActiveRaceChange,
+  studioMode = false,
 }) => {
   // Custom player profile
   const [identity, setIdentity] = useState<PvpPlayerIdentity>(() => loadPvpIdentity());
@@ -513,6 +522,311 @@ export const PvpArenaPanel: React.FC<PvpArenaPanelProps> = ({
   // =========================================================================
   if (!match || match.phase === 'lobby') {
     const isHost = !match || match.hostPlayerId === identity.playerId;
+
+    if (studioMode) {
+      return (
+        <div style={{ flex: 1, overflowY: 'auto', padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: 1180, width: '100%', margin: '0 auto' }}>
+          {/* Fighter Identity Card */}
+          <StudioCard style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '18px 20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <PvpAvatarBadge avatarId={identity.avatarId} accentColor={identity.accentColor} size={50} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ex-text-muted)' }}>
+                    Arena Profile
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <StudioInput
+                      data-testid="pvp-name-input"
+                      value={identity.displayName}
+                      maxLength={24}
+                      placeholder="Enter display name…"
+                      onChange={(e) => updateIdentityField({ displayName: e.target.value })}
+                      style={{ width: 220, fontWeight: 600 }}
+                    />
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                      {PVP_ACCENT_COLORS.map((hex) => (
+                        <button
+                          key={hex}
+                          type="button"
+                          title={`Accent color ${hex}`}
+                          onClick={() => updateIdentityField({ accentColor: hex })}
+                          style={{
+                            width: 18,
+                            height: 18,
+                            borderRadius: '50%',
+                            background: hex,
+                            cursor: 'pointer',
+                            border: identity.accentColor === hex ? '2px solid var(--ex-bg-canvas)' : '1px solid transparent',
+                            boxShadow: identity.accentColor === hex ? `0 0 0 2px ${hex}` : 'none',
+                            transition: 'transform 120ms ease',
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <StudioBadge tone={natStatus === 'p2p-ready' ? 'success' : 'warning'}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <WifiStatusIcon size={12} color="currentColor" />
+                  <span>
+                    {natStatus === 'checking'
+                      ? 'Checking WebRTC…'
+                      : natStatus === 'p2p-ready'
+                        ? 'P2P Direct Ready'
+                        : 'Relay / Manual Mode'}
+                  </span>
+                </span>
+              </StudioBadge>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '8px' }}>
+              {PVP_AVATARS.map((av) => {
+                const selected = identity.avatarId === av.id;
+                return (
+                  <button
+                    key={av.id}
+                    type="button"
+                    data-testid={`pvp-avatar-${av.id}`}
+                    onClick={() => updateIdentityField({ avatarId: av.id })}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      cursor: 'pointer',
+                      background: selected ? 'var(--ex-bg-selected)' : 'var(--ex-bg-sidebar)',
+                      border: `1px solid ${selected ? identity.accentColor : 'var(--ex-border-subtle)'}`,
+                      color: selected ? 'var(--ex-text-primary)' : 'var(--ex-text-secondary)',
+                      fontSize: '12px',
+                      fontWeight: selected ? 600 : 500,
+                      textAlign: 'left',
+                      transition: 'background 120ms ease, border-color 120ms ease',
+                    }}
+                  >
+                    <PvpAvatarBadge avatarId={av.id} accentColor={identity.accentColor} size={24} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{av.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </StudioCard>
+
+          {match ? (
+            <StudioCard style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <div style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--ex-text-muted)' }}>
+                    Room Ready
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px' }}>
+                    <span style={{ fontSize: '24px', fontWeight: 700, fontFamily: 'var(--ex-font-mono)', letterSpacing: '0.08em', color: 'var(--ex-text-primary)' }}>
+                      {match.roomCode}
+                    </span>
+                    <StudioButton
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => copyShareUrl(`${window.location.origin}/?pvp=${match.roomCode}`, 'Invite link copied')}
+                    >
+                      {copiedMsg || 'Copy Invite URL'}
+                    </StudioButton>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  {isHost && (
+                    <StudioButton variant="primary" data-testid="btn-start-pvp-room" onClick={handleStartRoomMatch}>
+                      Start Match ({match.players.length})
+                    </StudioButton>
+                  )}
+                  <StudioButton variant="secondary" onClick={() => { transportRef.current?.destroy(); setMatch(null); }}>
+                    Leave Room
+                  </StudioButton>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '10px' }}>
+                {match.players.map((p) => (
+                  <div
+                    key={p.playerId}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '8px',
+                      background: 'var(--ex-bg-sidebar)',
+                      border: '1px solid var(--ex-border-subtle)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                    }}
+                  >
+                    <PvpAvatarBadge avatarId={p.avatarId} accentColor={p.accentColor} size={32} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: '13px', color: 'var(--ex-text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {p.displayName}
+                      </div>
+                      <div style={{ fontSize: '11.5px', color: 'var(--ex-text-muted)' }}>
+                        {p.isHost ? 'Host Referee' : p.ready ? 'Ready' : 'Joined'}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </StudioCard>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 0.85fr)', gap: '16px', alignItems: 'start' }}>
+              <StudioCard style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px', overflow: 'visible' }}>
+                <div>
+                  <div style={{ fontSize: '14.5px', fontWeight: 600, color: 'var(--ex-text-primary)' }}>Create Custom Match</div>
+                  <div style={{ fontSize: '12px', color: 'var(--ex-text-muted)', marginTop: '2px' }}>
+                    Host a zero-server head-to-head room or race against an adaptive SQL bot.
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 500, color: 'var(--ex-text-muted)' }}>Match Format</span>
+                    <StudioDropdown<PvpMatchFormat>
+                      value={format}
+                      onChange={setFormat}
+                      ariaLabel="Match format"
+                      options={[
+                        { value: 'score-race', label: 'Score Race', description: 'Points + First Blood bonus' },
+                        { value: 'sql-sprint', label: 'SQL Sprint', description: 'First to majority wins' },
+                        { value: 'sudden-death', label: 'Sudden Death', description: '1 hard deciding query' },
+                      ]}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 500, color: 'var(--ex-text-muted)' }}>Rounds</span>
+                    <StudioDropdown<1 | 3 | 5>
+                      value={bestOf}
+                      onChange={setBestOf}
+                      ariaLabel="Match rounds"
+                      options={[
+                        { value: 1, label: 'Best of 1' },
+                        { value: 3, label: 'Best of 3', badge: 'Default' },
+                        { value: 5, label: 'Best of 5' },
+                      ]}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 500, color: 'var(--ex-text-muted)' }}>Time / Round</span>
+                    <StudioDropdown<number>
+                      value={timePerRoundSec}
+                      onChange={setTimePerRoundSec}
+                      ariaLabel="Time per round"
+                      options={[
+                        { value: 120, label: '2 min', description: 'Blitz pace' },
+                        { value: 240, label: '4 min', description: 'Standard pace' },
+                        { value: 360, label: '6 min', description: 'Deep problem solving' },
+                      ]}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 500, color: 'var(--ex-text-muted)' }}>Topic Pool</span>
+                    <StudioDropdown<string>
+                      value={topicDomain}
+                      onChange={setTopicDomain}
+                      ariaLabel="Topic pool"
+                      align="right"
+                      menuWidth={240}
+                      options={ALL_DOMAINS.map((d) => ({ value: d, label: d }))}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ height: 1, background: 'var(--ex-border-subtle)' }} />
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                  <StudioButton variant="primary" data-testid="btn-host-pvp-room" onClick={() => handleCreateCustomRoom(false)}>
+                    Create Friend Room
+                  </StudioButton>
+
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                    <StudioDropdown<PvpBotSkill>
+                      compact
+                      align="right"
+                      value={botSkill}
+                      onChange={setBotSkill}
+                      ariaLabel="Rival bot difficulty"
+                      options={[
+                        { value: 'chill', label: 'Chill Bot' },
+                        { value: 'pro', label: 'Pro Bot' },
+                        { value: 'speedrunner', label: 'Speedrunner' },
+                      ]}
+                    />
+                    <StudioButton variant="secondary" data-testid="btn-pvp-rival-bot" onClick={() => handleCreateCustomRoom(true)}>
+                      <BotCircuitIcon size={14} color="currentColor" />
+                      <span>Battle Rival Bot</span>
+                    </StudioButton>
+                  </div>
+                </div>
+              </StudioCard>
+
+              <StudioCard style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div>
+                  <div style={{ fontSize: '14.5px', fontWeight: 600, color: 'var(--ex-text-primary)' }}>Join a Friend&apos;s Room</div>
+                  <div style={{ fontSize: '12px', color: 'var(--ex-text-muted)', marginTop: '2px', lineHeight: 1.5 }}>
+                    Enter the 6-character room code shared by the match host to sync directly over WebRTC.
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <StudioInput
+                    data-testid="pvp-join-code-input"
+                    value={joinCodeInput}
+                    placeholder="e.g. XNH-492"
+                    onChange={(e) => setJoinCodeInput(normalizeRoomCode(e.target.value))}
+                    style={{ flex: 1, fontFamily: 'var(--ex-font-mono)', fontSize: 14, fontWeight: 600, letterSpacing: '0.06em' }}
+                  />
+                  <StudioButton variant="secondary" data-testid="btn-join-pvp-room" onClick={handleJoinRoomByCode}>
+                    Join
+                  </StudioButton>
+                </div>
+
+                <StudioButton size="sm" variant="ghost" style={{ alignSelf: 'flex-start', paddingLeft: 0 }} onClick={() => setShowManualFallback((v) => !v)}>
+                  {showManualFallback ? 'Hide manual relay code' : 'Strict NAT / firewall? Use manual code'}
+                </StudioButton>
+
+                {showManualFallback && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px', borderRadius: '8px', background: 'var(--ex-bg-sidebar)', border: '1px solid var(--ex-border-subtle)' }}>
+                    <StudioInput
+                      value={manualOfferCode}
+                      placeholder="Paste host offer code…"
+                      onChange={(e) => setManualOfferCode(e.target.value)}
+                    />
+                    <StudioButton
+                      size="sm"
+                      variant="secondary"
+                      onClick={async () => {
+                        const t = attachTransport(joinCodeInput || 'MANUAL', false);
+                        const reply = await t.replyToManualHostOffer(manualOfferCode);
+                        if (reply) {
+                          setManualReplyOut(reply.answerCode);
+                          copyShareUrl(reply.answerCode, 'Reply code copied');
+                        }
+                      }}
+                    >
+                      Generate Reply Code
+                    </StudioButton>
+                    {manualReplyOut && <StudioInput readOnly value={manualReplyOut} />}
+                  </div>
+                )}
+
+                {connectionNotice && (
+                  <div style={{ fontSize: '12px', color: 'var(--ex-info)' }}>{connectionNotice}</div>
+                )}
+              </StudioCard>
+            </div>
+          )}
+        </div>
+      );
+    }
 
     return (
       <div style={{ flex: 1, overflowY: 'auto', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
