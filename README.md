@@ -1,26 +1,26 @@
 <p align="center">
-  <img src="public/icon.png" alt="ExNihilo 95 Icon" width="96" height="96" />
-  <h1 align="center">🗄️ ExNihilo 95</h1>
+  <img src="public/icon.png" alt="ExNihilo SQL Studio Icon" width="92" height="92" />
+  <h1 align="center">ExNihilo SQL Studio</h1>
   <p align="center">
-    <strong>The Zero-Config In-Browser SQL IDE & Relational Synthesis Engine</strong>
+    <strong>Zero-Config In-Browser & Desktop SQL IDE with Automatic Relational Synthesis</strong>
   </p>
   <p align="center">
-    <em>"The only SQL database environment in the world with ZERO 'Table not found' errors — Query tables that don't even exist."</em>
+    <em>"The only SQL environment with ZERO 'Table not found' errors — query tables that don't even exist yet. Includes a 1-click Classic Windows 95 Mode."</em>
   </p>
 </p>
 
 <p align="center">
   <a href="https://exnihilo-95.vercel.app">
-    <img src="exnihilo_demo.gif" alt="ExNihilo 95 Interactive Demo" width="900" />
+    <img src="public/screenshots/studio-dark.png" alt="ExNihilo SQL Studio — Calm Neutral Dark" width="920" />
   </a>
 </p>
 
 <p align="center">
-  <a href="https://exnihilo-95.vercel.app"><img src="https://img.shields.io/badge/Live%20Demo-Vercel-008080?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo" /></a>
+  <a href="https://exnihilo-95.vercel.app"><img src="https://img.shields.io/badge/Live%20Demo-Vercel-10b981?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest"><img src="https://img.shields.io/badge/Windows%20.EXE-Tauri%20v2-1d4ed8?style=for-the-badge&logo=windows&logoColor=white" alt="Windows Desktop App .exe" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Build-Passing-2ea44f?style=for-the-badge&logo=githubactions&logoColor=white" alt="Build Status" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Vitest-54%20Suites%20Passed-success?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest Suites" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Unit%20Tests-371%20Passed-brightgreen?style=for-the-badge" alt="Unit Tests" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Vitest-56%20Suites%20Passed-success?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest Suites" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Unit%20Tests-381%20Passed-brightgreen?style=for-the-badge" alt="Unit Tests" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/TypeScript-0%20Errors-3178c6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 0 Errors" /></a>
   <a href="https://sql.js.org/"><img src="https://img.shields.io/badge/WebAssembly-SQLite-8A2BE2?style=for-the-badge&logo=webassembly&logoColor=white" alt="WebAssembly" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Code%20License-MIT-blue?style=for-the-badge" alt="License: MIT" /></a>
@@ -35,9 +35,9 @@
 
 - [💡 Core Architectural Manifesto: Self-Made Engine](#-core-architectural-manifesto-self-made-engine)
 - [💾 Software Distribution Depot: Downloads & Installation](#-software-distribution-depot-downloads--installation)
-- [🖼️ Visual Product Showcase: Real Windows 95 Screenshots](#%EF%B8%8F-visual-product-showcase-real-windows-95-screenshots)
-  - [🖥️ Desktop Workstations (Authentic Windows 95 Shell & SQL Studio)](#%EF%B8%8F-desktop-workstations-authentic-windows-95-shell--sql-studio)
-  - [📱 Mobile Pocket SQL Chat (iMessage + Win95)](#-mobile-pocket-sql-chat-imessage--win95)
+- [Visual Product Showcase: ExNihilo SQL Studio v2.2.0](#-visual-product-showcase-exnihilo-sql-studio-v220)
+  - [Flagship Studio (Dark, Light & Native Desktop Glass Slab)](#-flagship-studio-dark-light--native-desktop-glass-slab)
+  - [Interactive Analytics & Logical Execution Visualizer](#-interactive-analytics--logical-execution-visualizer)
 - [✨ What Makes ExNihilo 95 Revolutionary](#-what-makes-exnihilo-95-revolutionary)
 - [🌟 Flagship Features & Workstations](#-flagship-features--workstations)
   - [1. Zero-Setup Database Engine & Relational Synthesis](#1-zero-setup-database-engine--relational-synthesis)
@@ -92,7 +92,7 @@ ExNihilo 95 is distributed across multiple channels: as a **Native Windows Deskt
   <a href="https://pypi.org/project/exnihilo-95/"><img src="https://img.shields.io/badge/PyPI-v2.1.0-3775A9?style=for-the-badge&logo=pypi&logoColor=white" alt="PyPI Package" /></a>
   <a href="#option-5-docker-container-github-packages-ghcrio"><img src="https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Container" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95/raw/main/public/demo/exnihilo_starter_pack.sql"><img src="https://img.shields.io/badge/SQL%20Kit-Starter%20Pack%20.sql-000080?style=for-the-badge&logo=sqlite&logoColor=white" alt="Download Starter SQL" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases"><img src="https://img.shields.io/badge/Releases-desktop--v2.1.1-blue?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases"><img src="https://img.shields.io/badge/Releases-desktop--v2.2.0-blue?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" /></a>
 </p>
 
 ### 📦 Downloadable Assets & Direct Packages
@@ -188,65 +188,52 @@ print(df.head())
 
 ---
 
-## 🖼️ Visual Product Showcase: Real Windows 95 Screenshots
+## 🖼️ Visual Product Showcase: ExNihilo SQL Studio v2.2.0
 
-Every view in ExNihilo 95 is built with pixel-perfect authenticity. Below is the real product in action across desktop and mobile in our signature **Windows 95 Classic** theme:
+ExNihilo ships with a ground-up flagship workspace — **Calm Neutral Dark** by default, **Clean Light Precision** one click away, and a **20px Curved Refractive Glass Slab** shell for the native Windows `.exe` app. All secondary tools (Challenges, Mock Interview, PvP Duels, Starter Worlds, CSV/JSON Import, Dialect Translator, Snapshots) live inside **`⌘K`**, and the **Classic Windows 95 Desktop** remains intact behind the bottom-right toggle switch.
 
-### 🖥️ Desktop Workstations (Authentic Windows 95 Shell & SQL Studio)
+### ✨ Flagship Studio (Dark, Light & Native Desktop Glass Slab)
 
 <p align="center">
-  <img src="public/screenshots/screenshot-1-desktop.png" alt="ExNihilo 95 Complete Desktop Environment" width="850" style="border: 2px outset #ffffff; box-shadow: 0 12px 30px rgba(0,0,0,0.35);" />
+  <img src="public/screenshots/studio-desktop-frame.png" alt="ExNihilo SQL Studio — 20px Desktop Glass Slab App" width="900" />
 </p>
 <p align="center">
-  <em>The complete Windows 95 desktop operating system with interactive taskbar, start menu, draggable desktop icons, and floating multi-window shell.</em>
+  <em>Native Windows desktop app (Tauri v2 + custom NSIS installer) featuring the 20px curved frame, slim 32px unified titlebar, traffic lights, and auto-updater pill.</em>
 </p>
 
 <table align="center" width="100%">
   <tr>
     <td width="50%" align="center">
-      <strong>💻 SQL Studio & Results Data Grid</strong><br />
-      <img src="public/screenshots/2-sql-studio.png" alt="SQL Studio and Results Grid" width="420" style="border: 2px outset #ffffff; margin-top: 6px;" />
-      <p align="left"><sub>Interactive CodeMirror 6 query editor with dialect switcher, live results data grid, column sorting, and instant 1-click CSV/JSON/XLS exports.</sub></p>
+      <strong>Calm Neutral Dark (Default)</strong><br />
+      <img src="public/screenshots/studio-dark.png" alt="ExNihilo SQL Studio Dark Mode" width="440" />
+      <p align="left"><sub>Single 48px top bar, collapsible chevron + column tree, calm syntax highlighting, borderless summary line, and 42px horizontal-rule result table.</sub></p>
     </td>
     <td width="50%" align="center">
-      <strong>🏆 SQL Challenge Arena (130 Questions)</strong><br />
-      <img src="public/screenshots/3-challenge-arena.png" alt="SQL Challenge Arena" width="420" style="border: 2px outset #ffffff; margin-top: 6px;" />
-      <p align="left"><sub>130 real LeetCode & HackerRank SQL interview problems evaluated live against ephemeral in-browser WebAssembly testbeds with mismatch diffing.</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <strong>🗂️ Interactive SQL Dictionary & Schema Tree</strong><br />
-      <img src="public/screenshots/4-sql-dictionary.png" alt="SQL Dictionary" width="420" style="border: 2px outset #ffffff; margin-top: 6px;" />
-      <p align="left"><sub>Live SQLite schema introspection tree with 2-tier responsive action bar and drag-to-resize database navigator panel.</sub></p>
-    </td>
-    <td width="50%" align="center">
-      <strong>🪟 Authentic Windows 95 Desktop Shell</strong><br />
-      <img src="public/screenshots/1-exnihilo-desktop.png" alt="Windows 95 Shell" width="420" style="border: 2px outset #ffffff; margin-top: 6px;" />
-      <p align="left"><sub>Pixel-perfect 3D beveled borders, tactile system chimes, vintage CRT scanline filters, and retro system properties control panels.</sub></p>
+      <strong>Clean Light Precision (Toggle)</strong><br />
+      <img src="public/screenshots/studio-light.png" alt="ExNihilo SQL Studio Light Mode" width="440" />
+      <p align="left"><sub>Pure white precision canvas, soft blue dialect chip, crisp indigo/purple syntax highlighting, pale-blue insight strip, and tabular right-aligned numbers.</sub></p>
     </td>
   </tr>
 </table>
 
----
+### 📊 Interactive Analytics & Logical Execution Visualizer
 
-### 📱 Mobile Pocket SQL Chat (iMessage + Win95)
+<table align="center" width="100%">
+  <tr>
+    <td width="50%" align="center">
+      <strong>Built-In Chart View</strong><br />
+      <img src="public/screenshots/studio-chart.png" alt="ExNihilo SQL Studio Chart View" width="440" />
+      <p align="left"><sub>Instant zero-config horizontal comparison bars computed directly from query aggregations without external charting libraries.</sub></p>
+    </td>
+    <td width="50%" align="center">
+      <strong>Logical SQL Steps Visualizer</strong><br />
+      <img src="public/screenshots/studio-steps.png" alt="ExNihilo SQL Studio Logical Steps Visualizer" width="440" />
+      <p align="left"><sub>Step through actual SQL evaluation order (<code>FROM + JOIN → WHERE → GROUP BY → SELECT → ORDER BY</code>) with live intermediate tables.</sub></p>
+    </td>
+  </tr>
+</table>
 
-ExNihilo 95 reimagines database engineering for handheld smartphones with **Pocket SQL Chat**, blending the tactile nostalgia of Windows 95 with the fluid, curved minimalism of modern messenger platforms:
-
-<p align="center">
-  <img src="public/screenshots/pocket-sql-mobile.jpg" alt="Pocket SQL Chat Mobile Experience" width="400" style="border-radius: 28px; box-shadow: 0 16px 40px rgba(0,0,0,0.45); border: 4px solid #141416;" />
-</p>
-
-<p align="center">
-  <em><strong>Pocket SQL Chat in live action:</strong> Floating dialect switcher pill, interactive Copilot conversation bubbles, inline expandable Kernel result grids, and one-tap table selector bar.</em>
-</p>
-
-- **Floating Dialect Pill:** Switch between `SSMS`, `MySQL`, `PostgreSQL`, and `SQLite` directly inside the top status pill with zero UI displacement.
-- **Curved iMessage Query Bubbles:** Sent queries, AI Copilot responses, and execution results live in a chronological, conversational stream.
-- **Embedded WebAssembly Kernel Cards:** View live SQL result rows inside compact, expandable Win95 tables with inline sorting and CSV export.
-- **⚡ 1-Tap Error Auto-Repair:** Tapping *Ask AI Copilot to Fix* automatically extracts the failed query, repairs syntax across dialects, and delivers the working query without hallucinations.
-- **Virtual Viewport Lock:** Eliminates mobile keyboard jumping and keeps input elements pinned during typing on Safari, Chrome, and Firefox mobile.
+> Prefer nostalgia? Flip **Classic Win95 Mode** in the bottom-right status bar to launch the classic Windows 95 multi-window desktop with **SQL Noir Case Files**, **130+ SQL Challenge Arena**, **Mock Interview**, **PvP Duels**, **CRT scanlines**, and **6 retro themes**.
 
 ---
 
@@ -469,7 +456,7 @@ flowchart TB
 - **Data Generation:** Faker.js + Omni-Domain Semantic Ontology (OSI 500+, verified across 100+ out-of-context domains).
 - **Multiplayer & AI:** Zero-server WebRTC + relay signaling for Friends PvP; strict live BYOK + rate-guarded Gemini Copilot with active schema memory.
 - **Styling:** Tailwind CSS + Custom 3D Retro Bevel Matrix + 20px Refractive Glass Slab CSS Containment & `ExIcons` custom SVG artifacts.
-- **Quality Assurance:** Vitest (54 suites, 371 unit/stress tests), Playwright E2E, ESLint, TypeScript Strict Mode.
+- **Quality Assurance:** Vitest (56 suites, 381 unit/stress tests), Playwright E2E, ESLint, TypeScript Strict Mode.
 
 ---
 
@@ -525,7 +512,7 @@ npm run desktop:build
 ExNihilo 95 enforces continuous automated test suites to guarantee database engine fidelity and UI integrity:
 
 ```bash
-# Run complete Vitest suite (371 tests across 54 suites)
+# Run complete Vitest suite (381 tests across 56 suites)
 npm test
 
 # Run TypeScript compilation verification (0 errors)
@@ -556,7 +543,7 @@ npm run test:e2e
 | **Detective Forensic Evaluator** | `src/tests/engine/detective_evaluator.test.ts` | 6 | **100% Passed** |
 | **Challenge Arena WASM Evaluator** | `src/tests/engine/challenge_evaluator.test.ts` | 5 | **100% Passed** |
 | **Remaining Core Engines, UI & Utilities** | `src/tests/...` (42 additional files) | 241 | **100% Passed** |
-| **TOTAL VERIFIED TEST SUITE** | **54 Test Suites** | **371** | **🟢 100% PASSED** |
+| **TOTAL VERIFIED TEST SUITE** | **56 Test Suites** | **381** | **🟢 100% PASSED** |
 
 ---
 
