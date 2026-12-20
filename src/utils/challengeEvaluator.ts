@@ -14,6 +14,7 @@ export interface EvaluationResult {
   isCorrect: boolean;
   status: 'ACCEPTED' | 'WRONG_ANSWER' | 'SYNTAX_ERROR' | 'COLUMN_MISMATCH' | 'ROW_COUNT_MISMATCH';
   errorMessage?: string;
+  diagnosis?: string;
   runtimeMs: number;
   userResult?: {
     columns: string[];
@@ -86,6 +87,88 @@ function rowsMatch(rowA: any[], rowB: any[]): boolean {
 }
 
 /**
+ * Deterministic offline Mistake Explainer comparing user SQL + output vs expected output.
+ * Zero LLM calls — catches the most common SQL student errors immediately.
+ */
+export function diagnoseSqlMistake(params: {
+  status: EvaluationResult['status'];
+  userSql: string;
+  canonicalSql?: string;
+  userResult?: { columns: string[]; rows: unknown[][] };
+  expectedOutput: { columns: string[]; rows: unknown[][] };
+}): string | undefined {
+  if (params.status === 'ACCEPTED' || params.status === 'SYNTAX_ERROR') return undefined;
+
+  const userUpper = (params.userSql || '').replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').toUpperCase();
+  const canonUpper = (params.canonicalSql || '').toUpperCase();
+  const userRows = params.userResult?.rows || [];
+  const expRows = params.expectedOutput?.rows || [];
+
+  // 1. Classic SQL NULL comparison pitfall (`= NULL` or `!= NULL` or `<> NULL`)
+  if (/(?:=|!=|<>)\s*NULL\b/.test(userUpper)) {
+    return 'Comparing against NULL with = / != always yields UNKNOWN in SQL. Use IS NULL or IS NOT NULL instead.';
+  }
+
+  // 2. Column mismatch / missing alias
+  if (params.status === 'COLUMN_MISMATCH') {
+    const uCols = params.userResult?.columns || [];
+    const eCols = params.expectedOutput?.columns || [];
+    if (uCols.length !== eCols.length) {
+      return `Your SELECT returns ${uCols.length} column(s) instead of ${eCols.length}. Verify which fields the prompt asks for: [${eCols.join(', ')}].`;
+    }
+    return `Your column names/order differ from [${eCols.join(', ')}]. Use AS aliases to match the required headers.`;
+  }
+
+  // 3. INNER JOIN dropping unmatched rows
+  if (
+    userRows.length < expRows.length &&
+    /\bJOIN\b/.test(userUpper) &&
+    !/\bLEFT\s+(?:OUTER\s+)?JOIN\b/.test(userUpper) &&
+    /\bLEFT\s+(?:OUTER\s+)?JOIN\b/.test(canonUpper)
+  ) {
+    return 'Your INNER JOIN dropped rows with no matching record. Try LEFT JOIN to preserve unmatched rows (e.g., customers with 0 orders or NULLs).';
+  }
+
+  // 4. Duplicate rows needing DISTINCT or GROUP BY
+  if (userRows.length > expRows.length) {
+    const uniqueKeys = new Set(userRows.map((r) => JSON.stringify(r)));
+    if (uniqueKeys.size === expRows.length) {
+      return 'Your query produced duplicate rows matching the expected unique count. Add DISTINCT or refine your GROUP BY.';
+    }
+    if (!/\bWHERE\b/.test(userUpper) && /\bWHERE\b/.test(canonUpper)) {
+      return `Returned ${userRows.length - expRows.length} extra row(s). Double-check your WHERE filter conditions.`;
+    }
+    return `Returned ${userRows.length - expRows.length} extra row(s). Check join cardinality (1-to-many blowup) or add HAVING / DISTINCT.`;
+  }
+
+  // 5. Missing rows diagnosis
+  if (userRows.length < expRows.length) {
+    if (/\bWHERE\b/.test(userUpper) && !/\bIS\s+NULL\b/.test(userUpper) && /\bIS\s+NULL\b/.test(canonUpper)) {
+      return 'Your WHERE clause may be filtering out NULL values accidentally. Check whether you need OR col IS NULL.';
+    }
+    if (/\bHAVING\b/.test(userUpper) && /\bWHERE\b/.test(userUpper)) {
+      return `Missing ${expRows.length - userRows.length} row(s). Ensure pre-aggregation filters stay in WHERE and aggregate conditions stay in HAVING.`;
+    }
+    return `Missing ${expRows.length - userRows.length} expected row(s). Review overly strict WHERE predicates, INNER JOINs, or LIMIT bounds.`;
+  }
+
+  // 6. Same rows, wrong order
+  if (userRows.length === expRows.length && userRows.length > 1) {
+    const sortedKey = (rows: unknown[][]) => rows.map((r) => JSON.stringify(r)).sort().join('|');
+    if (sortedKey(userRows) === sortedKey(expRows)) {
+      return 'Your row values are 100% correct, but the sort order differs. Add or check ORDER BY (ASC / DESC).';
+    }
+  }
+
+  // 7. Aggregation/rounding hint
+  if (/\bROUND\s*\(/.test(canonUpper) && !/\bROUND\s*\(/.test(userUpper)) {
+    return 'Check numeric precision — the reference solution applies ROUND(...) to one or more calculated columns.';
+  }
+
+  return 'Compare the highlighted cells carefully: check join keys, NULL handling (COALESCE/IFNULL), and grouping granularity.';
+}
+
+/**
  * Evaluates a user SQL query submission against a challenge payload
  */
 export async function evaluateChallengeSubmission(
@@ -145,6 +228,15 @@ export async function evaluateChallengeSubmission(
         isCorrect: isExpectedEmpty,
         status: isExpectedEmpty ? 'ACCEPTED' : 'ROW_COUNT_MISMATCH',
         errorMessage: isExpectedEmpty ? undefined : 'Query returned 0 rows.',
+        diagnosis: isExpectedEmpty
+          ? undefined
+          : diagnoseSqlMistake({
+              status: 'ROW_COUNT_MISMATCH',
+              userSql,
+              canonicalSql: challenge.solutionSql,
+              userResult: { columns: challenge.expectedOutput.columns, rows: [] },
+              expectedOutput: challenge.expectedOutput,
+            }),
         runtimeMs,
         userResult: { columns: challenge.expectedOutput.columns, rows: [] },
         expectedOutput: challenge.expectedOutput,
@@ -164,6 +256,13 @@ export async function evaluateChallengeSubmission(
         isCorrect: false,
         status: 'COLUMN_MISMATCH',
         errorMessage: `Column count mismatch: Expected ${expectedCols.length} columns [${expectedCols.join(', ')}], but your query returned ${userColumns.length} columns [${userColumns.join(', ')}].`,
+        diagnosis: diagnoseSqlMistake({
+          status: 'COLUMN_MISMATCH',
+          userSql,
+          canonicalSql: challenge.solutionSql,
+          userResult,
+          expectedOutput: challenge.expectedOutput,
+        }),
         runtimeMs,
         userResult,
         expectedOutput: challenge.expectedOutput,
@@ -176,6 +275,13 @@ export async function evaluateChallengeSubmission(
           isCorrect: false,
           status: 'COLUMN_MISMATCH',
           errorMessage: `Column header mismatch at position ${c + 1}: Expected "${expectedCols[c]}", but query returned "${userColumns[c]}". Use "AS ${expectedCols[c]}" to alias the column.`,
+          diagnosis: diagnoseSqlMistake({
+            status: 'COLUMN_MISMATCH',
+            userSql,
+            canonicalSql: challenge.solutionSql,
+            userResult,
+            expectedOutput: challenge.expectedOutput,
+          }),
           runtimeMs,
           userResult,
           expectedOutput: challenge.expectedOutput,
@@ -189,6 +295,13 @@ export async function evaluateChallengeSubmission(
         isCorrect: false,
         status: 'ROW_COUNT_MISMATCH',
         errorMessage: `Row count mismatch: Expected ${expectedRows.length} rows, but your query returned ${userRows.length} rows.`,
+        diagnosis: diagnoseSqlMistake({
+          status: 'ROW_COUNT_MISMATCH',
+          userSql,
+          canonicalSql: challenge.solutionSql,
+          userResult,
+          expectedOutput: challenge.expectedOutput,
+        }),
         runtimeMs,
         userResult,
         expectedOutput: challenge.expectedOutput,
@@ -229,6 +342,13 @@ export async function evaluateChallengeSubmission(
           isCorrect: false,
           status: 'WRONG_ANSWER',
           errorMessage: `Wrong answer: ${mismatches.length} cell(s) mismatched output expectation (ORDER BY required).`,
+          diagnosis: diagnoseSqlMistake({
+            status: 'WRONG_ANSWER',
+            userSql,
+            canonicalSql: challenge.solutionSql,
+            userResult,
+            expectedOutput: challenge.expectedOutput,
+          }),
           runtimeMs,
           userResult,
           expectedOutput: challenge.expectedOutput,
@@ -256,6 +376,13 @@ export async function evaluateChallengeSubmission(
             isCorrect: false,
             status: 'WRONG_ANSWER',
             errorMessage: `Wrong answer: User row [${uRow.join(', ')}] does not match any expected row in the target set.`,
+            diagnosis: diagnoseSqlMistake({
+              status: 'WRONG_ANSWER',
+              userSql,
+              canonicalSql: challenge.solutionSql,
+              userResult,
+              expectedOutput: challenge.expectedOutput,
+            }),
             runtimeMs,
             userResult,
             expectedOutput: challenge.expectedOutput,

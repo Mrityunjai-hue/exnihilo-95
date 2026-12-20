@@ -25,22 +25,22 @@ export interface ThemeMeta {
 
 export const THEME_PRESETS: ThemeMeta[] = [
   {
+    id: 'macos-glass',
+    name: 'Nihilo Studio (Modern Dark)',
+    badge: 'Flagship Obsidian Glass',
+    desktopBg: 'radial-gradient(circle at 20% 20%, rgba(30, 58, 138, 0.35) 0%, transparent 45%), radial-gradient(circle at 80% 80%, rgba(88, 28, 135, 0.25) 0%, transparent 45%), #0c0d10',
+    windowBg: 'rgba(20, 22, 27, 0.92)',
+    titleGradient: 'linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%)',
+    isDark: true,
+  },
+  {
     id: 'win95-classic',
-    name: 'Windows 95 Classic',
-    badge: '🩵 Teal & Gray',
+    name: 'Windows 95 Classic (Nostalgia)',
+    badge: 'Teal & Classic Gray',
     desktopBg: '#008080',
     windowBg: '#c0c0c0',
     titleGradient: 'linear-gradient(90deg, #000080 0%, #1084d0 100%)',
     isDark: false,
-  },
-  {
-    id: 'macos-glass',
-    name: 'macOS Modern (Nihilo Glass)',
-    badge: '🍎 Acrylic Glass & Aurora',
-    desktopBg: 'radial-gradient(circle at 20% 20%, rgba(30, 58, 138, 0.65) 0%, transparent 40%), radial-gradient(circle at 80% 80%, rgba(88, 28, 135, 0.55) 0%, transparent 45%), radial-gradient(circle at 50% 50%, rgba(15, 118, 110, 0.35) 0%, transparent 50%), #0b0f19',
-    windowBg: 'rgba(18, 24, 38, 0.72)',
-    titleGradient: 'linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%)',
-    isDark: true,
   },
   {
     id: 'win7-aero',
@@ -85,7 +85,7 @@ const TYPOGRAPHY_STORAGE_KEY = 'exnihilo_typography_mode';
 
 export function useTheme() {
   const [activeTheme, setActiveThemeState] = useState<ThemeId>(() => {
-    if (typeof window === 'undefined') return 'win95-classic';
+    if (typeof window === 'undefined') return 'macos-glass';
     try {
       if (window.localStorage) {
         const stored = localStorage.getItem(THEME_STORAGE_KEY) as ThemeId;
@@ -102,11 +102,11 @@ export function useTheme() {
     } catch {
       // Fallback on error
     }
-    return 'win95-classic';
+    return 'macos-glass';
   });
 
   const [typographyMode, setTypographyModeState] = useState<TypographyMode>(() => {
-    if (typeof window === 'undefined') return 'hybrid';
+    if (typeof window === 'undefined') return 'modern';
     try {
       if (typeof document !== 'undefined') {
         const domTypo = document.documentElement.getAttribute('data-typography') as TypographyMode;
@@ -123,7 +123,7 @@ export function useTheme() {
     } catch {
       // Fallback on error
     }
-    return 'hybrid';
+    return 'modern';
   });
 
   const applyThemeToDOM = useCallback((theme: ThemeId) => {

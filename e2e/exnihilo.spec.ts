@@ -12,7 +12,7 @@ import { test, expect, Page } from '@playwright/test';
  */
 
 async function prepareDesktop(page: Page) {
-  await page.goto('/');
+  await page.goto('/?mode=classic');
   await page.waitForTimeout(3000);
 
   // Close WelcomeWindow if visible
@@ -87,7 +87,7 @@ test.describe('ExNihilo 95 v4.0 Master E2E Suite', () => {
 
   test('4. Mobile Pocket SQL Layout Renders at 390x844 Viewport', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
+    await page.goto('/?mode=classic');
     await page.waitForTimeout(3000);
 
     // Pocket SQL shell or mobile landing is displayed

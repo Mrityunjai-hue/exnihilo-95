@@ -427,10 +427,12 @@ function enforcePredicateConstraintsOnRow(
         const maxVal = c.max?.value;
         // Numeric bounds
         if (typeof minVal === 'number' || typeof maxVal === 'number') {
-          const lo = typeof minVal === 'number' ? minVal + (c.min?.inclusive ? 0 : 1) : (typeof maxVal === 'number' ? maxVal - 100 : 1);
-          const hi = typeof maxVal === 'number' ? maxVal - (c.max?.inclusive ? 0 : 1) : lo + 500;
+          const colLower = col.name.toLowerCase();
+          const isAgeCol = colLower === 'age' || colLower.endsWith('_age');
+          const lo = typeof minVal === 'number' ? minVal + (c.min?.inclusive ? 0 : 1) : (typeof maxVal === 'number' ? maxVal - (isAgeCol ? 40 : 100) : 1);
+          const hi = typeof maxVal === 'number' ? maxVal - (c.max?.inclusive ? 0 : 1) : (isAgeCol ? Math.max(lo + 10, 78) : lo + 500);
           const span = Math.max(1, hi - lo);
-          const val = lo + ((rowIndex * 37) % Math.max(1, Math.floor(span))) + (col.logicalType === 'NUMERIC' ? 0.5 : 0);
+          const val = lo + ((rowIndex * (isAgeCol ? 11 : 37)) % Math.max(1, Math.floor(span))) + (col.logicalType === 'NUMERIC' ? 0.5 : 0);
           row[col.name] = col.logicalType === 'INTEGER' ? Math.round(Math.min(hi, Math.max(lo, val))) : Number(Math.min(hi, Math.max(lo, val)).toFixed(2));
         } else if (typeof minVal === 'string' || typeof maxVal === 'string') {
           // ISO Date bounds (e.g. order_date >= '2026-01-01')

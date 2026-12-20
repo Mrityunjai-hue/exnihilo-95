@@ -141,7 +141,7 @@ export default function LandingPage() {
 
   const handleCopyCli = () => {
     if (navigator.clipboard) {
-      navigator.clipboard.writeText('git clone https://github.com/exnihilo-95/exnihilo-95.git && cd exnihilo-95 && npm install && npm run dev');
+      navigator.clipboard.writeText('git clone https://github.com/Mrityunjai-hue/exnihilo-95.git && cd exnihilo-95 && npm install && npm run dev');
       setCopiedCli(true);
       setTimeout(() => setCopiedCli(false), 2000);
     }
@@ -756,7 +756,7 @@ export default function LandingPage() {
                 >
                   <div>
                     <span style={{ color: '#888' }}>$ </span>
-                    <span>git clone https://github.com/exnihilo-95/exnihilo-95.git</span>
+                    <span>git clone https://github.com/Mrityunjai-hue/exnihilo-95.git</span>
                     <span style={{ color: '#aaa', marginLeft: '12px', fontSize: '11px' }}>
                       # Run offline local studio
                     </span>

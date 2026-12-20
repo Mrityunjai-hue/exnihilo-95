@@ -9,7 +9,7 @@ import { test, expect, Page } from '@playwright/test';
  */
 
 async function prepareDesktop(page: Page) {
-  await page.goto('/');
+  await page.goto('/?mode=classic');
 
   // Wait 3.2 seconds for retro boot animation to complete naturally
   await page.waitForTimeout(3200);

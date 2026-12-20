@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 
 async function openChallengeArenaDesktop(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
+  await page.goto('/?mode=classic');
   await page.waitForTimeout(3200);
 
   const welcomeWindow = page.locator('div.win95-window').filter({ hasText: 'Welcome to ExNihilo 95' });

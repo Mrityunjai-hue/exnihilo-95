@@ -12,6 +12,22 @@ export function getVerifiedCompetitivePool(): ChallengeMetadata[] {
   return CHALLENGE_INDEX.filter((c) => c.id < 3000);
 }
 
+/**
+ * Deterministic date-seeded "SQL of the Day" selector (zero server required).
+ * Every user on the same YYYY-MM-DD UTC date receives the exact same challenge.
+ */
+export function getDailyChallengeMeta(dateKey?: string): { challenge: ChallengeMetadata; dateKey: string } {
+  const key = dateKey || new Date().toISOString().slice(0, 10);
+  const pool = getVerifiedCompetitivePool();
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const idx = (hash >>> 0) % Math.max(1, pool.length);
+  return { challenge: pool[idx] || CHALLENGE_INDEX[0], dateKey: key };
+}
+
 /** Deterministic seeded PRNG (Mulberry32) */
 function createSeededRng(seed: number): () => number {
   let state = seed >>> 0;

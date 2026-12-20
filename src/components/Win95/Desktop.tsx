@@ -259,18 +259,9 @@ export const Desktop: React.FC = () => {
   const [cookieConsentVariant, setCookieConsentVariant] = useState<'toast' | 'dialog'>('toast');
   const [legalInitialTab, setLegalInitialTab] = useState<LegalTabId>('terms');
 
-  // Automatically prompt Cookie Consent dialog on first boot
+  // Keep frame 1 focused & uncluttered — Cookies remain accessible via Settings, Start Menu, and Systray
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const consent = getStoredCookiePreferences();
-      if (!consent) {
-        const timer = setTimeout(() => {
-          setCookieConsentVariant('toast');
-          setCookieConsentOpen(true);
-        }, 1200);
-        return () => clearTimeout(timer);
-      }
-    }
+    void getStoredCookiePreferences;
   }, []);
 
   useEffect(() => {
@@ -411,6 +402,15 @@ export const Desktop: React.FC = () => {
         setGhostInviteParam(ghost);
         setShowBootAnimation(false);
         focusWindow('challenges');
+      } else {
+        try {
+          const target = sessionStorage.getItem('exnihilo_classic_open_target');
+          if (target) {
+            sessionStorage.removeItem('exnihilo_classic_open_target');
+            setShowBootAnimation(false);
+            focusWindow(target);
+          }
+        } catch {}
       }
     }
   }, []);
@@ -444,7 +444,7 @@ export const Desktop: React.FC = () => {
   };
 
   // Maximized Windows State (Tracks fullscreen windows)
-  const [maximizedWindows, setMaximizedWindows] = useState<Record<string, boolean>>({});
+  const [maximizedWindows, setMaximizedWindows] = useState<Record<string, boolean>>({ ide: true });
   const handleToggleMaximize = (id: string) => {
     setMaximizedWindows((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -937,35 +937,15 @@ export const Desktop: React.FC = () => {
             zIndex: 1,
           }}
         >
-          {/* Desktop Shortcut Icons for Retro Themes — Unified Calm Squircle App Tiles */}
+          {/* Focused Core Desktop Shortcuts (8 essential tools; utilities live cleanly in Start, Dock & Cmd+K) */}
           <div className="win95-icon-grid" style={{ position: 'relative', zIndex: 2, flexShrink: 0 }}>
-          {/* Admin / Account Control Icon */}
-          <div
-            className="win95-desktop-icon"
-            onDoubleClick={() => focusWindow(isLoggedIn ? 'admin' : 'auth')}
-            onClick={() => focusWindow(isLoggedIn ? 'admin' : 'auth')}
-            title={isLoggedIn ? `Logged in as ${currentUser?.displayName}` : 'Log in or Register User Account'}
-          >
-            <AppIcon id="account" variant="tile" size={38} />
-            <span>{isLoggedIn ? currentUser?.displayName || 'User Account' : 'User Account'}</span>
-          </div>
-
-          <div
-            className="win95-desktop-icon"
-            onDoubleClick={() => focusWindow('welcome')}
-            onClick={() => focusWindow('welcome')}
-          >
-            <AppIcon id="about" variant="tile" size={38} />
-            <span>About ExNihilo</span>
-          </div>
-
           <div
             className="win95-desktop-icon"
             onDoubleClick={() => focusWindow('ide')}
             onClick={() => focusWindow('ide')}
           >
             <AppIcon id="ide" variant="tile" size={38} />
-            <span>ExNihilo SQL IDE</span>
+            <span>SQL Studio</span>
           </div>
 
           <div
@@ -1032,109 +1012,11 @@ export const Desktop: React.FC = () => {
 
           <div
             className="win95-desktop-icon"
-            onDoubleClick={() => focusWindow('sqlDictionary')}
-            onClick={() => focusWindow('sqlDictionary')}
-            title="SQL Dictionary & Dialect Reference"
-          >
-            <AppIcon id="sqlDictionary" variant="tile" size={38} />
-            <span>SQL Dictionary</span>
-          </div>
-
-          <div
-            className="win95-desktop-icon"
-            onDoubleClick={() => focusWindow('help')}
-            onClick={() => focusWindow('help')}
-          >
-            <AppIcon id="help" variant="tile" size={38} />
-            <span>Query Tutorial</span>
-          </div>
-
-          <div
-            className="win95-desktop-icon"
-            onDoubleClick={() => focusWindow('wizard')}
-            onClick={() => focusWindow('wizard')}
-          >
-            <AppIcon id="wizard" variant="tile" size={38} />
-            <span>Setup Wizard</span>
-          </div>
-
-          <div
-            className="win95-desktop-icon"
             onDoubleClick={() => focusWindow('settings')}
             onClick={() => focusWindow('settings')}
           >
             <AppIcon id="settings" variant="tile" size={38} />
-            <span>Options & Config</span>
-          </div>
-
-          <div
-            className="win95-desktop-icon"
-            onClick={handleToggleCrt}
-            title="Toggle Retro CRT Monitor Scanline & Glow Overlay Effect"
-          >
-            <AppIcon id="crt" variant="tile" size={38} />
-            <span>CRT Filter ({crtEnabled ? 'ON' : 'OFF'})</span>
-          </div>
-
-          <div
-            className="win95-desktop-icon"
-            onClick={handleStartGuidedTour}
-          >
-            <AppIcon id="tour" variant="tile" size={38} />
-            <span>Guided Tour</span>
-          </div>
-
-          <div
-            className="win95-desktop-icon"
-            onClick={() => setShowBootAnimation(true)}
-            title="Play Windows 95 Opening Animation"
-          >
-            <AppIcon id="reboot" variant="tile" size={38} />
-            <span>Reboot 95</span>
-          </div>
-
-          <div
-            className="win95-desktop-icon"
-            onClick={() => focusWindow('contributors')}
-          >
-            <AppIcon id="contributors" variant="tile" size={38} />
-            <span>Join the Team</span>
-          </div>
-
-          <div
-            className="win95-desktop-icon"
-            onClick={() => {
-              setLegalInitialTab('terms');
-              focusWindow('legal');
-            }}
-          >
-            <AppIcon id="legal" variant="tile" size={38} />
-            <span>Terms, Privacy &amp; Legal</span>
-          </div>
-
-          <div
-            className="win95-desktop-icon"
-            onClick={() => setCookieConsentOpen(true)}
-          >
-            <AppIcon id="cookies" variant="tile" size={38} />
-            <span>Cookie Settings</span>
-          </div>
-
-          <div
-            className="win95-desktop-icon"
-            onClick={() => setNetworkDialogOpen(true)}
-            title="Dial-Up Networking & Autonomous Offline Status"
-          >
-            <AppIcon id={isOnline ? 'network' : 'network_offline'} variant="tile" size={38} />
-            <span>Dial-Up ({isOnline ? 'Online' : 'Offline'})</span>
-          </div>
-
-          <div
-            className="win95-desktop-icon"
-            onClick={handleResetSession}
-          >
-            <AppIcon id="recycle" variant="tile" size={38} />
-            <span>Recycle Bin (Reset)</span>
+            <span>Settings</span>
           </div>
         </div>
 

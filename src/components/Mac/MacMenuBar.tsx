@@ -9,6 +9,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { StoredUser } from '../../hooks/useAuth';
 import { Dialect } from '../../engine/parser';
 import { ExNihiloLogo } from '../Brand/ExNihiloLogo';
+import { AlertHexIcon, AppIcon } from '../Brand/ExIcons';
 
 interface MacMenuBarProps {
   onOpenWindow: (id: string) => void;
@@ -52,15 +53,13 @@ export const MacMenuBar: React.FC<MacMenuBarProps> = ({
   useEffect(() => {
     const updateTime = () => {
       const d = new Date();
-      const options: Intl.DateTimeFormatOptions = {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-        hour12: true,
-      };
-      setTimeStr(d.toLocaleString('en-US', options).replace(/,/g, ''));
+      setTimeStr(
+        d.toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true,
+        })
+      );
     };
     updateTime();
     const timer = setInterval(updateTime, 1000);
@@ -99,13 +98,16 @@ export const MacMenuBar: React.FC<MacMenuBarProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '0 12px',
-        fontSize: '13px',
+        padding: '0 14px',
+        width: '100%',
+        boxSizing: 'border-box',
+        fontSize: '12.5px',
         fontWeight: 500,
         color: '#f8fafc',
         zIndex: 999999,
         fontFamily: 'var(--w95-font)',
         userSelect: 'none',
+        overflow: 'visible',
       }}
     >
       {/* Left Menu Items */}
@@ -431,45 +433,17 @@ export const MacMenuBar: React.FC<MacMenuBarProps> = ({
         </div>
       </div>
 
-      {/* Right System Tray & Status Items */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        {/* Active Dialect Selector Pill */}
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            background: 'rgba(255, 255, 255, 0.08)',
-            border: '1px solid rgba(255, 255, 255, 0.16)',
-            borderRadius: '12px',
-            padding: '0 8px',
-            height: '24px',
-            boxSizing: 'border-box',
-          }}
-        >
-          <span style={{ color: '#94a3b8', fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap' }}>Dialect:</span>
-          <select
-            className="mac-menubar-select"
-            value={dialect}
-            onChange={(e) => onDialectChange(e.target.value as Dialect)}
-            title="Active SQL Engine Dialect"
-          >
-            <option value="MySQL" style={{ background: '#0f172a', color: '#f8fafc' }}>MySQL</option>
-            <option value="PostgreSQL" style={{ background: '#0f172a', color: '#f8fafc' }}>PostgreSQL</option>
-            <option value="SQLite" style={{ background: '#0f172a', color: '#f8fafc' }}>SQLite</option>
-            <option value="SSMS" style={{ background: '#0f172a', color: '#f8fafc' }}>SSMS (T-SQL)</option>
-          </select>
-        </div>
-
+      {/* Right System Tray & Status Items — Clean, Unclipped */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0, whiteSpace: 'nowrap' }}>
         {/* Security Shield */}
         <span
           title={isSecureContext ? 'WebCrypto PBKDF2 Enabled (HTTPS)' : 'Plain HTTP'}
-          style={{ fontSize: '13px', cursor: 'help', opacity: isSecureContext ? 1 : 0.4 }}
+          style={{ display: 'inline-flex', alignItems: 'center', cursor: 'help', opacity: isSecureContext ? 0.85 : 0.5 }}
         >
-          {isSecureContext ? '🛡️' : '⚠️'}
+          {isSecureContext ? <AppIcon id="account" variant="inline" size={13} color="#34d399" /> : <AlertHexIcon size={13} color="#fbbf24" />}
         </span>
 
-        {/* User Account / Control Center */}
+        {/* User Account */}
         <button
           type="button"
           onClick={() => onOpenWindow(isLoggedIn ? 'admin' : 'auth')}
@@ -479,15 +453,15 @@ export const MacMenuBar: React.FC<MacMenuBarProps> = ({
             border: 'none',
             padding: 0,
             cursor: 'pointer',
-            fontSize: '13px',
-            display: 'flex',
+            color: '#cbd5e1',
+            display: 'inline-flex',
             alignItems: 'center',
           }}
         >
-          {isLoggedIn ? (currentUser?.avatar || '👤') : '🔑'}
+          {isLoggedIn && currentUser?.avatar ? currentUser.avatar : <AppIcon id={isLoggedIn ? 'admin' : 'auth'} variant="inline" size={13} color="#cbd5e1" />}
         </button>
 
-        {/* Control Center Icon */}
+        {/* Control Center / Settings */}
         <button
           type="button"
           onClick={() => onOpenWindow('settings')}
@@ -497,16 +471,17 @@ export const MacMenuBar: React.FC<MacMenuBarProps> = ({
             border: 'none',
             padding: 0,
             cursor: 'pointer',
-            fontSize: '12px',
-            color: '#94a3b8',
+            color: '#cbd5e1',
+            display: 'inline-flex',
+            alignItems: 'center',
           }}
         >
-          🎛️
+          <AppIcon id="settings" variant="inline" size={13} color="#cbd5e1" />
         </button>
 
         {/* Real-time Clock */}
-        <span style={{ fontSize: '12px', fontWeight: 500, color: '#f8fafc', minWidth: '120px', textAlign: 'right' }}>
-          {timeStr || 'Thu Oct 8 11:30 PM'}
+        <span style={{ fontSize: '12px', fontWeight: 500, color: '#f1f5f9', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+          {timeStr || '12:00 PM'}
         </span>
       </div>
     </header>

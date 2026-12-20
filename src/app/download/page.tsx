@@ -9,25 +9,36 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ExNihiloLogo } from '../../components/Brand/ExNihiloLogo';
 import { PWAInstallButton } from '../../components/Win95/PWAInstallButton';
+import {
+  AlertHexIcon,
+  AppIcon,
+  BookGuideIcon,
+  CopySheetsIcon,
+  DownloadPngIcon,
+  GlobeNetIcon,
+  KernelSiliconIcon,
+  SaveDiskIcon,
+  TablesArtifactIcon,
+  VerifiedSealIcon,
+} from '../../components/Brand/ExIcons';
+
+const CLONE_CMD = 'git clone https://github.com/Mrityunjai-hue/exnihilo-95.git && cd exnihilo-95 && npm install && npm run dev';
+
+function detectClientOs(): 'windows' | 'macos' | 'linux' {
+  if (typeof navigator === 'undefined') return 'windows';
+  const ua = navigator.userAgent.toLowerCase();
+  if (ua.includes('mac') || ua.includes('darwin')) return 'macos';
+  if (ua.includes('linux') && !ua.includes('android')) return 'linux';
+  return 'windows';
+}
 
 export default function DownloadPage() {
-  const [detectedOs, setDetectedOs] = useState<'windows' | 'macos' | 'linux'>('windows');
+  const [detectedOs] = useState<'windows' | 'macos' | 'linux'>(detectClientOs);
   const [copiedCli, setCopiedCli] = useState<boolean>(false);
   const [timeStr, setTimeStr] = useState<string>('');
   const [downloadSuccessMsg, setDownloadSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (typeof navigator !== 'undefined') {
-      const ua = navigator.userAgent.toLowerCase();
-      if (ua.includes('mac') || ua.includes('darwin')) {
-        setDetectedOs('macos');
-      } else if (ua.includes('linux') && !ua.includes('android')) {
-        setDetectedOs('linux');
-      } else {
-        setDetectedOs('windows');
-      }
-    }
-
     const updateTime = () => {
       const d = new Date();
       setTimeStr(d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true }));
@@ -39,7 +50,7 @@ export default function DownloadPage() {
 
   const handleCopyCli = () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText('git clone https://github.com/exnihilo-95/exnihilo-95.git && cd exnihilo-95 && npm install && npm run dev');
+      navigator.clipboard.writeText(CLONE_CMD);
       setCopiedCli(true);
       setTimeout(() => setCopiedCli(false), 2000);
     }
@@ -136,11 +147,13 @@ FROM employees e;
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Link href="/landing" className="win95-button" style={{ fontSize: '11px', padding: '2px 8px', textDecoration: 'none', color: '#000' }}>
-            📖 Interactive Showcase
+          <Link href="/landing" className="win95-button" style={{ fontSize: '11px', padding: '2px 8px', textDecoration: 'none', color: '#000', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <BookGuideIcon size={12} />
+            <span>Interactive Showcase</span>
           </Link>
-          <Link href="/" className="win95-button" style={{ fontSize: '11px', padding: '2px 12px', fontWeight: 'bold', background: '#ffffdf', textDecoration: 'none', color: '#000' }}>
-            🚀 Open Web Studio 95
+          <Link href="/" className="win95-button" style={{ fontSize: '11px', padding: '2px 12px', fontWeight: 'bold', background: '#ffffdf', textDecoration: 'none', color: '#000', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <AppIcon id="ide" variant="inline" size={12} />
+            <span>Open Web Studio 95</span>
           </Link>
         </div>
       </header>
@@ -170,7 +183,7 @@ FROM employees e;
           {/* Titlebar */}
           <div className="win95-titlebar">
             <div className="win95-titlebar-text">
-              <span>💾</span>
+              <SaveDiskIcon size={13} />
               <span>ExNihilo 95: Offline Desktop PWA &amp; Starter Depot</span>
             </div>
             <div className="win95-window-controls">
@@ -192,7 +205,7 @@ FROM employees e;
                 alignItems: 'center',
               }}
             >
-              <div style={{ fontSize: '42px' }}>💽</div>
+              <AppIcon id="ide" variant="tile" size={44} />
               <div style={{ flex: 1, fontSize: '11px', lineHeight: '1.45' }}>
                 <h2 style={{ margin: '0 0 4px 0', fontSize: '14px', color: '#000080' }}>
                   Install ExNihilo 95 Offline PWA or Native Desktop App (.exe)
@@ -209,30 +222,48 @@ FROM employees e;
               style={{
                 padding: '12px 14px',
                 display: 'flex',
+                flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '14px',
                 flexWrap: 'wrap',
+                flexShrink: 0,
                 border: '2px solid #1d4ed8',
               }}
             >
-              <div style={{ flex: '1 1 320px', fontSize: '11px', lineHeight: '1.45' }}>
+              <div style={{ flex: '1 1 320px', minWidth: '260px', fontSize: '11px', lineHeight: '1.45' }}>
                 <div style={{ fontWeight: 'bold', fontSize: '13px', color: '#000080', marginBottom: '3px' }}>
                   Native Desktop Application — Windows (.exe, ~15 MB)
                 </div>
                 <div style={{ color: '#333' }}>
                   Curved 20px Glass Slab window, Chrome/Edge offline engine, double-click <code>.sql</code> / <code>.sqlite</code> files, and <code>exnihilo://</code> PvP invite support. Includes full Start Menu &amp; Windows Settings uninstaller. Free &amp; open source via GitHub Releases.
                 </div>
-                <div style={{ fontSize: '10px', color: '#444', marginTop: '4px' }}>
-                  Free code signing provided by{' '}
-                  <a href="https://signpath.io" target="_blank" rel="noopener noreferrer" style={{ color: '#000080', fontWeight: 'bold' }}>
-                    SignPath.io
-                  </a>
-                  , using a certificate by the{' '}
-                  <a href="https://signpath.org" target="_blank" rel="noopener noreferrer" style={{ color: '#000080', fontWeight: 'bold' }}>
-                    SignPath Foundation
-                  </a>
-                  . Prior to signed release promotion, if Windows SmartScreen prompts on first open, click <strong>More info</strong> &rarr; <strong>Run anyway</strong> (or verify SHA-256 checksum).
+                <div
+                  style={{
+                    fontSize: '10px',
+                    color: '#334155',
+                    marginTop: '6px',
+                    padding: '6px 8px',
+                    background: '#f8fafc',
+                    border: '1px solid #cbd5e1',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '6px',
+                  }}
+                >
+                  <AlertHexIcon size={13} color="#b45309" />
+                  <span>
+                    <strong>Unsigned open-source build:</strong> Because this indie <code>.exe</code> is not yet Authenticode-signed, Windows SmartScreen may prompt on first launch — click <strong>More info</strong> &rarr; <strong>Run anyway</strong>, or verify hashes via{' '}
+                    <a
+                      href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: '#000080', fontWeight: 'bold' }}
+                    >
+                      SHA256SUMS.txt
+                    </a>
+                    . Prefer zero warnings? Install the browser <strong>PWA</strong> below.
+                  </span>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -298,7 +329,7 @@ FROM employees e;
                     ★ DETECTED OS
                   </div>
                 )}
-                <span style={{ fontSize: '36px', marginTop: '4px' }}>🪟</span>
+                <div style={{ marginTop: '4px' }}><AppIcon id="ide" variant="tile" size={36} /></div>
                 <strong style={{ fontSize: '12px' }}>Microsoft Windows</strong>
                 <div style={{ fontSize: '10px', color: '#444' }}>Desktop App (PWA)</div>
                 <div style={{ fontSize: '10px', color: '#555', margin: '4px 0', minHeight: '36px' }}>
@@ -339,11 +370,11 @@ FROM employees e;
                     ★ DETECTED OS
                   </div>
                 )}
-                <span style={{ fontSize: '36px', marginTop: '4px' }}>🍏</span>
+                <div style={{ marginTop: '4px' }}><AppIcon id="launchpad" variant="tile" size={36} /></div>
                 <strong style={{ fontSize: '12px' }}>Apple macOS</strong>
                 <div style={{ fontSize: '10px', color: '#444' }}>Native Web App (PWA)</div>
                 <div style={{ fontSize: '10px', color: '#555', margin: '4px 0', minHeight: '36px' }}>
-                  Runs via Chrome/Edge or Safari "Add to Dock", with dedicated icon and offline cache.
+                  Runs via Chrome/Edge or Safari &ldquo;Add to Dock&rdquo;, with dedicated icon and offline cache.
                 </div>
                 <div style={{ marginTop: 'auto', width: '100%' }}>
                   <PWAInstallButton label="Install on macOS" style={{ width: '100%', justifyContent: 'center' }} />
@@ -380,7 +411,7 @@ FROM employees e;
                     ★ DETECTED OS
                   </div>
                 )}
-                <span style={{ fontSize: '36px', marginTop: '4px' }}>🐧</span>
+                <div style={{ marginTop: '4px' }}><GlobeNetIcon size={32} color="#0f766e" /></div>
                 <strong style={{ fontSize: '12px' }}>Linux &amp; ChromeOS</strong>
                 <div style={{ fontSize: '10px', color: '#444' }}>Desktop PWA</div>
                 <div style={{ fontSize: '10px', color: '#555', margin: '4px 0', minHeight: '36px' }}>
@@ -394,8 +425,9 @@ FROM employees e;
 
             {/* Starter Data Packs Download Section */}
             <fieldset style={{ border: '1px solid #808080', padding: '10px', backgroundColor: '#ffffff' }}>
-              <legend style={{ padding: '0 4px', fontSize: '11px', fontWeight: 'bold', color: '#000080' }}>
-                📦 Offline Starter Data Packs (Direct Downloads)
+              <legend style={{ padding: '0 4px', fontSize: '11px', fontWeight: 'bold', color: '#000080', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <TablesArtifactIcon size={12} />
+                <span>Offline Starter Data Packs (Direct Downloads)</span>
               </legend>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -408,10 +440,11 @@ FROM employees e;
                   <button
                     type="button"
                     className="win95-button"
-                    style={{ fontSize: '11px', padding: '3px 8px', alignSelf: 'flex-start', marginTop: '4px' }}
+                    style={{ fontSize: '11px', padding: '3px 8px', alignSelf: 'flex-start', marginTop: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                     onClick={handleDownloadStarterSql}
                   >
-                    📥 Download starter_pack.sql
+                    <DownloadPngIcon size={12} />
+                    <span>Download starter_pack.sql</span>
                   </button>
                 </div>
 
@@ -425,24 +458,27 @@ FROM employees e;
                   <button
                     type="button"
                     className="win95-button"
-                    style={{ fontSize: '11px', padding: '3px 8px', alignSelf: 'flex-start', marginTop: '4px' }}
+                    style={{ fontSize: '11px', padding: '3px 8px', alignSelf: 'flex-start', marginTop: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                     onClick={handleDownloadSampleCsv}
                   >
-                    📥 Download sample_inventory.csv
+                    <DownloadPngIcon size={12} />
+                    <span>Download sample_inventory.csv</span>
                   </button>
                 </div>
               </div>
               {downloadSuccessMsg && (
-                <div style={{ marginTop: '8px', color: '#15803d', fontWeight: 'bold', fontSize: '11px' }}>
-                  ✓ {downloadSuccessMsg}
+                <div style={{ marginTop: '8px', color: '#15803d', fontWeight: 'bold', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <VerifiedSealIcon size={12} color="#15803d" />
+                  <span>{downloadSuccessMsg}</span>
                 </div>
               )}
             </fieldset>
 
             {/* Terminal CLI Command */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <div style={{ fontSize: '11px', fontWeight: 'bold' }}>
-                ⚡ Or run standalone offline locally with Node.js & Next.js:
+              <div style={{ fontSize: '11px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <KernelSiliconIcon size={12} />
+                <span>Or run standalone offline locally with Node.js &amp; Next.js:</span>
               </div>
               <div
                 className="win95-inset"
@@ -459,15 +495,16 @@ FROM employees e;
               >
                 <div>
                   <span style={{ color: '#888' }}>$ </span>
-                  <span>git clone https://github.com/exnihilo-95/exnihilo-95.git</span>
+                  <span>git clone https://github.com/Mrityunjai-hue/exnihilo-95.git</span>
                 </div>
                 <button
                   type="button"
                   className="win95-button"
-                  style={{ fontSize: '10px', padding: '2px 8px', color: '#000' }}
+                  style={{ fontSize: '10px', padding: '2px 8px', color: '#000', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                   onClick={handleCopyCli}
                 >
-                  {copiedCli ? '✓ Copied' : '📋 Copy'}
+                  {copiedCli ? <VerifiedSealIcon size={11} color="#15803d" /> : <CopySheetsIcon size={11} />}
+                  <span>{copiedCli ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
             </div>
@@ -498,9 +535,13 @@ FROM employees e;
                 background: '#ffffdf',
                 textDecoration: 'none',
                 color: '#000',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
               }}
             >
-              🚀 Launch Web Studio 95
+              <AppIcon id="ide" variant="inline" size={13} />
+              <span>Launch Web Studio 95</span>
             </Link>
           </div>
         </div>
@@ -543,14 +584,14 @@ FROM employees e;
             className="win95-task-tab active"
             style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '2px 8px', fontSize: '11px' }}
           >
-            <span>💾</span>
+            <SaveDiskIcon size={12} />
             <span>Software Depot</span>
           </div>
         </div>
 
         <div className="win95-systray" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '2px 6px' }}>
-          <span title="PWA Offline Engine Ready" style={{ fontSize: '11px' }}>
-            ⚡
+          <span title="PWA Offline Engine Ready" style={{ display: 'inline-flex', alignItems: 'center' }}>
+            <KernelSiliconIcon size={12} color="#047857" />
           </span>
           <span style={{ borderLeft: '1px solid #808080', height: '12px' }} />
           <span style={{ fontSize: '11px' }}>{timeStr || '12:00 PM'}</span>

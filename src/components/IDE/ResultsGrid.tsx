@@ -19,6 +19,7 @@ import {
   ColumnType,
 } from '../../engine/sql_exporter';
 import { pickSmartChartColumns } from '../../utils/chartColumnPicker';
+import { summarizeResultStory } from '../../engine/logical_stepper';
 import {
   BoltSelectIcon,
   ChartBarsIcon,
@@ -27,6 +28,7 @@ import {
   JsonBracesIcon,
   RerunCycleIcon,
   SearchLensIcon,
+  SparkIdeaIcon,
   TablesArtifactIcon,
   VerifiedSealIcon,
 } from '../Brand/ExIcons';
@@ -158,6 +160,11 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
   const rawRows = useMemo(() => {
     return currentResult.rows || [];
   }, [currentResult]);
+
+  const resultStory = useMemo(
+    () => summarizeResultStory(columns, rawRows),
+    [columns, rawRows]
+  );
 
   // Calculate memory byte size once when active raw rows change
   const dataSizeFormatted = useMemo(() => {
@@ -406,9 +413,9 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
           gap: '10px',
         }}
       >
-        <div style={{ fontSize: '28px' }}>📋</div>
-        <div style={{ fontSize: '11px', textAlign: 'center', maxWidth: '340px', lineHeight: '1.4' }}>
-          Ready for execution. Highlight any query or press <strong>F5</strong> to synthesize relational data.
+        <TablesArtifactIcon size={32} color={isDark ? '#475569' : '#94a3b8'} />
+        <div style={{ fontSize: '12px', textAlign: 'center', maxWidth: '360px', lineHeight: '1.5', opacity: 0.85 }}>
+          Run any SQL query or press <strong>F5</strong> — ExNihilo automatically synthesizes realistic relational tables in memory.
         </div>
         {onRunSample && (
           <button
@@ -1288,7 +1295,26 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
           </div>
         </div>
       ) : (
-      /* Virtualized Scrollable Grid Table */
+      /* Virtualized Scrollable Grid Table + Offline Result Storyteller */
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
+        {resultStory && (
+          <div
+            style={{
+              padding: '3px 8px',
+              background: isDark ? 'rgba(59, 130, 246, 0.14)' : '#f0f7ff',
+              borderBottom: '1px solid var(--w95-dark-gray, #808080)',
+              color: isDark ? '#cbd5e1' : '#1e3a8a',
+              fontSize: '10.5px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px',
+              flexShrink: 0,
+            }}
+          >
+            <SparkIdeaIcon size={11} color={isDark ? '#60a5fa' : '#2563eb'} />
+            <span><strong>Summary:</strong> {resultStory}</span>
+          </div>
+        )}
       <div
         ref={containerRef}
         onScroll={(e) => setScrollTop((e.target as HTMLDivElement).scrollTop)}
@@ -1399,6 +1425,7 @@ export const ResultsGrid: React.FC<ResultsGridProps> = ({
             )}
           </tbody>
         </table>
+      </div>
       </div>
       )}
 

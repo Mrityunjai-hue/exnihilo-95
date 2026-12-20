@@ -49,6 +49,8 @@ export interface ChallengeStatsProfileV2 {
   interviews: InterviewCompletedRecord[];
   pvpHistory: PvpMatchSummaryRecord[];
   recentQuestionIds: number[];
+  dailyStreak?: number;
+  lastDailySolvedDate?: string;
   updatedAtIso: string;
 }
 
@@ -59,6 +61,8 @@ function emptyStatsV2(): ChallengeStatsProfileV2 {
     interviews: [],
     pvpHistory: [],
     recentQuestionIds: [],
+    dailyStreak: 0,
+    lastDailySolvedDate: undefined,
     updatedAtIso: new Date().toISOString(),
   };
 }
@@ -78,6 +82,8 @@ export function loadChallengeStats(): ChallengeStatsProfileV2 {
           interviews: Array.isArray(parsed.interviews) ? parsed.interviews : [],
           pvpHistory: Array.isArray(parsed.pvpHistory) ? parsed.pvpHistory : [],
           recentQuestionIds: Array.isArray(parsed.recentQuestionIds) ? parsed.recentQuestionIds : [],
+          dailyStreak: typeof parsed.dailyStreak === 'number' && Number.isFinite(parsed.dailyStreak) ? parsed.dailyStreak : 0,
+          lastDailySolvedDate: typeof parsed.lastDailySolvedDate === 'string' ? parsed.lastDailySolvedDate : undefined,
           updatedAtIso: typeof parsed.updatedAtIso === 'string' ? parsed.updatedAtIso : new Date().toISOString(),
         };
       }
@@ -184,6 +190,28 @@ export function recordChallengeAttempt(params: {
 
   saveChallengeStats(profile);
   return profile;
+}
+
+export function recordDailyChallengeSolved(dateKey: string): { streak: number; lastDailySolvedDate: string } {
+  const profile = loadChallengeStats();
+  if (profile.lastDailySolvedDate === dateKey) {
+    return { streak: profile.dailyStreak || 1, lastDailySolvedDate: dateKey };
+  }
+  let nextStreak = 1;
+  if (profile.lastDailySolvedDate) {
+    const prevMs = Date.parse(`${profile.lastDailySolvedDate}T00:00:00Z`);
+    const currMs = Date.parse(`${dateKey}T00:00:00Z`);
+    if (Number.isFinite(prevMs) && Number.isFinite(currMs)) {
+      const diffDays = Math.round((currMs - prevMs) / 86_400_000);
+      if (diffDays === 1) {
+        nextStreak = (profile.dailyStreak || 0) + 1;
+      }
+    }
+  }
+  profile.dailyStreak = nextStreak;
+  profile.lastDailySolvedDate = dateKey;
+  saveChallengeStats(profile);
+  return { streak: nextStreak, lastDailySolvedDate: dateKey };
 }
 
 export function markQuestionsRecentlySeen(ids: number[]): ChallengeStatsProfileV2 {

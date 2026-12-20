@@ -34,7 +34,14 @@ import { formatSql } from '../../utils/sqlFormatter';
 import { DialectTranslateDialog } from './DialectTranslateDialog';
 import { FileTransferDialog, FileDialogMode } from '../Win95/FileTransferDialog';
 import { sqlWorkerClient } from '../../engine/worker/SQLWorkerClient';
-import { parseTabularFile, isSQLiteBinary, ParsedTableDataset } from '../../utils/tabularImporter';
+import {
+  parseTabularFile,
+  isSQLiteBinary,
+  ParsedTableDataset,
+  detectForeignKeys,
+  chunkRows,
+} from '../../utils/tabularImporter';
+import { STARTER_WORLDS, type StarterWorld } from '../../data/starterWorlds';
 import { TableImportModal } from './TableImportModal';
 import { CommandPalette, type CommandPaletteAction } from './CommandPalette';
 import { useCatalog } from '../../hooks/useCatalog';
@@ -300,6 +307,26 @@ export const IDEShell: React.FC<IDEShellProps> = ({
     setIsDraggingFile(false);
   };
 
+  const handleLoadStarterWorld = async (world: StarterWorld) => {
+    setActiveMenu(null);
+    try {
+      for (const tbl of world.tables) {
+        await sqlWorkerClient.importTabular(tbl.tableName, tbl.columns, tbl.rows, 'default');
+      }
+      setRefreshKey((k) => k + 1);
+      handleNewTab(`${world.id}_world.sql`, world.sampleQuery);
+      onRun(world.sampleQuery);
+      const links = detectForeignKeys(world.tables);
+      setDbManagerNotif({
+        msg: `Loaded "${world.label}" (${world.tables.length} tables${links.length > 0 ? `, ${links.length} auto-detected FK link${links.length === 1 ? '' : 's'}` : ''}).`,
+        ok: true,
+      });
+      setTimeout(() => setDbManagerNotif(null), 5000);
+    } catch (err: any) {
+      setDbManagerNotif({ msg: err?.message || 'Failed to load starter world.', ok: false });
+    }
+  };
+
   const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -307,6 +334,60 @@ export const IDEShell: React.FC<IDEShellProps> = ({
 
     const files = e.dataTransfer.files;
     if (!files || files.length === 0) return;
+
+    const tabularFiles = Array.from(files).filter((f) => {
+      const ex = f.name.split('.').pop()?.toLowerCase();
+      return ex === 'csv' || ex === 'tsv' || ex === 'json';
+    });
+
+    // Multi-file batch CSV/TSV/JSON import with auto-FK detection for ERD
+    if (tabularFiles.length > 1) {
+      try {
+        const parsedAll: ParsedTableDataset[] = [];
+        for (const tf of tabularFiles) {
+          const text = await tf.text();
+          parsedAll.push(parseTabularFile(tf.name, text));
+        }
+        for (const ds of parsedAll) {
+          const batches = chunkRows(ds.rows, 250);
+          if (batches.length <= 1) {
+            await sqlWorkerClient.importTabular(ds.tableName, ds.columns, ds.rows, 'default');
+          } else {
+            // Create table schema with first batch, then append remaining chunks safely
+            await sqlWorkerClient.importTabular(ds.tableName, ds.columns, batches[0], 'default');
+            for (let b = 1; b < batches.length; b++) {
+              const colNames = ds.columns.map((c) => `"${c.name.replace(/"/g, '""')}"`).join(', ');
+              const vals = batches[b]
+                .map((row) =>
+                  `(${ds.columns.map((_, ci) => {
+                    const v = row[ci];
+                    if (v === null || v === undefined) return 'NULL';
+                    if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+                    return `'${String(v).replace(/'/g, "''")}'`;
+                  }).join(', ')})`
+                )
+                .join(', ');
+              await sqlWorkerClient.execute(`INSERT INTO "${ds.tableName}" (${colNames}) VALUES ${vals};`, dialect);
+            }
+          }
+        }
+        const links = detectForeignKeys(parsedAll);
+        setRefreshKey((k) => k + 1);
+        const firstJoin = links[0]
+          ? `SELECT *\nFROM "${links[0].fromTable}" a\nJOIN "${links[0].toTable}" b ON a."${links[0].fromColumn}" = b."${links[0].toColumn}"\nLIMIT 50;`
+          : `SELECT * FROM "${parsedAll[0].tableName}" LIMIT 50;`;
+        handleNewTab(`${parsedAll[0].tableName}_batch.sql`, firstJoin);
+        onRun(firstJoin);
+        setDbManagerNotif({
+          msg: `Imported ${parsedAll.length} tables${links.length > 0 ? ` • Detected ${links.length} ERD FK link${links.length === 1 ? '' : 's'}` : ''}.`,
+          ok: true,
+        });
+        setTimeout(() => setDbManagerNotif(null), 5000);
+      } catch (err: any) {
+        setDbManagerNotif({ msg: err?.message || 'Batch import failed.', ok: false });
+      }
+      return;
+    }
 
     const file = files[0];
     const ext = file.name.split('.').pop()?.toLowerCase();
@@ -889,6 +970,7 @@ export const IDEShell: React.FC<IDEShellProps> = ({
     <div
       ref={windowRef}
       id="ide-window"
+      data-maximized={isMaximized ? 'true' : 'false'}
       className="win95-window"
       style={
         isMaximized
@@ -1021,6 +1103,22 @@ export const IDEShell: React.FC<IDEShellProps> = ({
                 <LinkShareIcon size={12} />
                 <span>Share Query Link...</span>
               </div>
+              <div className="win95-dropdown-divider" />
+              <div style={{ padding: '2px 8px', fontSize: '9.5px', fontWeight: 'bold', opacity: 0.65 }}>
+                LOAD STARTER WORLD
+              </div>
+              {STARTER_WORLDS.map((w) => (
+                <div
+                  key={w.id}
+                  className="win95-dropdown-item"
+                  onClick={() => handleLoadStarterWorld(w)}
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                  title={w.summary}
+                >
+                  <SparkIdeaIcon size={11} color="#2563eb" />
+                  <span>{w.label} ({w.tables.length} tbls)</span>
+                </div>
+              ))}
               <div className="win95-dropdown-divider" />
               <div className="win95-dropdown-item" onClick={(e) => handleCloseTab(e, activeTabId)} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <TrashCanIcon size={12} />
@@ -1571,11 +1669,12 @@ export const IDEShell: React.FC<IDEShellProps> = ({
           <button
             type="button"
             className="win95-button"
-            style={{ fontSize: '9px', padding: '0 4px', height: '16px', lineHeight: '14px' }}
+            style={{ fontSize: '10px', padding: '0 6px', height: '18px', lineHeight: '16px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             onClick={() => setShowFormatConfirmDialog(true)}
             title="Format IDE IndexedDB disk (preserves user login/auth session)"
           >
-            💾 Format IDE Disk
+            <SaveDiskIcon size={11} />
+            <span>Reset Disk</span>
           </button>
         </div>
       </div>
@@ -1796,11 +1895,12 @@ export const IDEShell: React.FC<IDEShellProps> = ({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
                 <button
                   className="win95-button"
-                  style={{ fontSize: '10px' }}
+                  style={{ fontSize: '10.5px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                   onClick={() => setQueryHistory([])}
                   disabled={queryHistory.length === 0}
                 >
-                  🗑️ Clear History
+                  <TrashCanIcon size={11} />
+                  <span>Clear History</span>
                 </button>
                 <button className="win95-button" style={{ fontWeight: 'bold' }} onClick={() => setIsHistoryOpen(false)}>
                   Close
@@ -1873,6 +1973,10 @@ export const IDEShell: React.FC<IDEShellProps> = ({
             : ''
         }
         onInsertSql={(sql) => handleInsertTemplate(sql)}
+        onInsertAndRun={(sql) => {
+          handleInsertTemplate(sql);
+          onRun(sql);
+        }}
       />
 
       {/* Power-User Command Palette (Cmd/Ctrl+K) */}
@@ -1895,6 +1999,12 @@ export const IDEShell: React.FC<IDEShellProps> = ({
           { id: 'explain', icon: <SearchLensIcon size={13} />, label: 'View Query Explain Plan', shortcut: 'Ctrl+E', onRun: () => setIsExplainPlanOpen(true) },
           { id: 'newtab', icon: <CopySheetsIcon size={13} />, label: 'Open New Query Tab', onRun: () => handleNewTab() },
           { id: 'history', icon: <HistoryClockIcon size={13} />, label: 'Execution History', onRun: () => setIsHistoryOpen(true) },
+          ...STARTER_WORLDS.map((w) => ({
+            id: `world-${w.id}`,
+            icon: <SparkIdeaIcon size={13} color="#2563eb" />,
+            label: `Load Starter World: ${w.label}`,
+            onRun: () => handleLoadStarterWorld(w),
+          })),
         ] satisfies CommandPaletteAction[]}
       />
 

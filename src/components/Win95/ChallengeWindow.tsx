@@ -13,7 +13,13 @@ import {
   ChallengeDomain,
 } from '../../data/challenges';
 import { evaluateChallengeSubmission, EvaluationResult } from '../../utils/challengeEvaluator';
-import { recordChallengeAttempt } from '../../utils/challengeStatsStore';
+import { getDailyChallengeMeta } from '../../utils/challengePool';
+import {
+  loadChallengeStats,
+  recordChallengeAttempt,
+  recordDailyChallengeSolved,
+} from '../../utils/challengeStatsStore';
+import { renderScorecardToDataUrl } from '../../utils/scorecardCanvas';
 import { WindowControls } from './WindowControls';
 import { QueryEditor } from '../IDE/QueryEditor';
 import { Dialect } from '../../engine/parser';
@@ -23,7 +29,20 @@ import { ExNihiloLogo } from '../Brand/ExNihiloLogo';
 import { loadActiveInterviewSession } from '../../utils/interviewEngine';
 import { InterviewArenaPanel, ArenaStatsPanel } from './InterviewArenaPanel';
 import { PvpArenaPanel } from './PvpArenaPanel';
-import { TrophyCupIcon, TimerClockIcon, SwordsDuelIcon, TablesArtifactIcon, SearchLensIcon } from '../Brand/ExIcons';
+import {
+  AlertHexIcon,
+  AppIcon,
+  ChartBarsIcon,
+  DownloadPngIcon,
+  RunTriangleIcon,
+  SearchLensIcon,
+  SparkIdeaIcon,
+  SwordsDuelIcon,
+  TablesArtifactIcon,
+  TimerClockIcon,
+  TrophyCupIcon,
+  VerifiedSealIcon,
+} from '../Brand/ExIcons';
 
 export type ArenaModeTab = 'practice' | 'interview' | 'pvp' | 'stats';
 
@@ -107,9 +126,39 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
   const [companyFilter, setCompanyFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Accordion Toggles
+  // Accordion Toggles & Daily Challenge
   const [revealedHints, setRevealedHints] = useState<Record<number, boolean>>({});
   const [showSolution, setShowSolution] = useState(false);
+  const dailyMeta = React.useMemo(() => getDailyChallengeMeta(), []);
+  const [dailyStreak, setDailyStreak] = useState<number>(() => {
+    if (typeof window === 'undefined') return 0;
+    return loadChallengeStats().dailyStreak || 0;
+  });
+  const [dailySolvedToday, setDailySolvedToday] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return loadChallengeStats().lastDailySolvedDate === dailyMeta.dateKey;
+  });
+
+  const handleDownloadDailyCard = () => {
+    const dataUrl = renderScorecardToDataUrl({
+      mode: 'interview',
+      title: `SQL of the Day — #${dailyMeta.challenge.id}`,
+      subtitle: `${dailyMeta.challenge.title} (${dailyMeta.challenge.difficulty})`,
+      primaryMetricLabel: 'DAILY STREAK',
+      primaryMetricValue: `${Math.max(1, dailyStreak)}d`,
+      badgeText: dailySolvedToday ? 'SOLVED' : 'ACTIVE',
+      rows: [
+        { label: 'Date', value: dailyMeta.dateKey },
+        { label: 'Domain', value: dailyMeta.challenge.domain },
+        { label: 'Total Solved', value: `${solvedIds.length} / ${CHALLENGE_INDEX.length}` },
+      ],
+    });
+    if (!dataUrl) return;
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `exnihilo-daily-${dailyMeta.dateKey}.png`;
+    a.click();
+  };
 
   // Load progress on mount
   useEffect(() => {
@@ -176,6 +225,11 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
       });
 
       if (res.isCorrect) {
+        if (selectedChallenge.id === dailyMeta.challenge.id) {
+          const streakRes = recordDailyChallengeSolved(dailyMeta.dateKey);
+          setDailyStreak(streakRes.streak);
+          setDailySolvedToday(true);
+        }
         if (!solvedIds.includes(selectedChallenge.id)) {
           const nextSolved = [...solvedIds, selectedChallenge.id];
           setSolvedIds(nextSolved);
@@ -347,6 +401,64 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
 
       {arenaMode === 'practice' && (
       <>
+      {/* Deterministic SQL of the Day & Local Streak Strip */}
+      <div
+        style={{
+          background: 'linear-gradient(90deg, #0f172a 0%, #1e3a8a 100%)',
+          color: '#f8fafc',
+          padding: '5px 10px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          flexWrap: 'wrap',
+          fontSize: '10.5px',
+          borderBottom: '1px solid #0f172a',
+        }}
+      >
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 700, color: '#fde047' }}>
+            <SparkIdeaIcon size={12} color="#fde047" />
+            <span>SQL of the Day ({dailyMeta.dateKey}):</span>
+          </span>
+          <span>
+            <strong>#{dailyMeta.challenge.id} {dailyMeta.challenge.title}</strong> ({dailyMeta.challenge.difficulty})
+          </span>
+          <span
+            style={{
+              background: dailySolvedToday ? '#15803d' : 'rgba(255,255,255,0.16)',
+              padding: '1px 6px',
+              borderRadius: '3px',
+              fontSize: '9.5px',
+              fontWeight: 700,
+            }}
+          >
+            Streak: {dailyStreak}d {dailySolvedToday ? '• Done' : ''}
+          </span>
+        </div>
+        <div style={{ display: 'inline-flex', gap: '6px' }}>
+          <button
+            type="button"
+            className="win95-button"
+            style={{ fontSize: '10px', padding: '1px 8px', fontWeight: 'bold' }}
+            onClick={() => setSelectedId(dailyMeta.challenge.id)}
+          >
+            Open Daily
+          </button>
+          {dailySolvedToday && (
+            <button
+              type="button"
+              className="win95-button"
+              style={{ fontSize: '10px', padding: '1px 8px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+              onClick={handleDownloadDailyCard}
+            >
+              <DownloadPngIcon size={11} />
+              <span>Share Card (PNG)</span>
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Control Strip & Multi-Filters */}
       <div
         style={{
@@ -578,14 +690,14 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
                   {/* Tags */}
                   <div style={{ display: 'flex', gap: '4px', marginTop: '6px', flexWrap: 'wrap' }}>
                     <span style={{ fontSize: '9px', background: '#e0e0e0', padding: '1px 5px', borderRadius: '2px' }}>
-                      🏷️ {selectedChallenge.domain}
+                      {selectedChallenge.domain}
                     </span>
                     {selectedChallenge.companyTags.map((tag) => (
                       <span
                         key={tag}
                         style={{ fontSize: '9px', background: '#d0e0f0', color: '#004080', padding: '1px 5px', borderRadius: '2px', fontWeight: 'bold' }}
                       >
-                        🏢 {tag}
+                        {tag}
                       </span>
                     ))}
                   </div>
@@ -598,7 +710,10 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
 
                 {/* Sample Input Tables */}
                 <div style={{ marginBottom: '12px' }}>
-                  <h4 style={{ margin: '0 0 4px 0', fontSize: '11px', color: '#333' }}>📊 Sample Input Data:</h4>
+                  <h4 style={{ margin: '0 0 4px 0', fontSize: '11px', color: '#333', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <TablesArtifactIcon size={12} />
+                    <span>Sample Input Data:</span>
+                  </h4>
                   {(selectedChallenge.inputTables || []).map((tbl) => (
                     <div key={tbl.tableName} style={{ marginBottom: '8px' }}>
                       <div style={{ fontWeight: 'bold', fontSize: '10px', color: '#000080' }}>
@@ -628,7 +743,10 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
 
                 {/* Expected Output Grid */}
                 <div style={{ marginBottom: '12px' }}>
-                  <h4 style={{ margin: '0 0 4px 0', fontSize: '11px', color: '#333' }}>🎯 Expected Output Table:</h4>
+                  <h4 style={{ margin: '0 0 4px 0', fontSize: '11px', color: '#333', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <ChartBarsIcon size={12} />
+                    <span>Expected Output Table:</span>
+                  </h4>
                   <table className="win95-grid" style={{ width: '100%', fontSize: '10px' }}>
                     <thead>
                       <tr>
@@ -651,7 +769,10 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
 
                 {/* Hints Accordion */}
                 <div style={{ borderTop: '1px solid #c0c0c0', paddingTop: '8px' }}>
-                  <h4 style={{ margin: '0 0 6px 0', fontSize: '11px' }}>💡 Hints & Canonical Solution:</h4>
+                  <h4 style={{ margin: '0 0 6px 0', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <SparkIdeaIcon size={12} color="#b45309" />
+                    <span>Hints &amp; Canonical Solution:</span>
+                  </h4>
                   {(selectedChallenge.hints || []).map((hint, idx) => {
                     const isRevealed = revealedHints[idx];
                     return (
@@ -691,7 +812,7 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
                           style={{ fontSize: '10px', padding: '1px 6px', width: '100%', fontWeight: 'bold' }}
                           onClick={() => setShowSolution((prev) => !prev)}
                         >
-                          {showSolution ? '▲ Hide Canonical Solution' : '🔓 Reveal Canonical Solution SQL (Unlocked)'}
+                          {showSolution ? '▲ Hide Canonical Solution' : 'Reveal Canonical Solution SQL (Unlocked)'}
                         </button>
                         {showSolution && (
                           <pre
@@ -720,7 +841,7 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
                           border: '1px dashed #a0a0a0',
                         }}
                       >
-                        🔒 Solution unlocks after you submit an accepted query!
+                        Solution unlocks after you submit an accepted query.
                       </div>
                     )}
                   </div>
@@ -746,11 +867,12 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
             <div style={{ display: 'flex', gap: '6px' }}>
               <button
                 className="win95-button"
-                style={{ fontWeight: 'bold', padding: '3px 12px', fontSize: '11px', background: '#008000', color: '#ffffff' }}
+                style={{ fontWeight: 'bold', padding: '3px 12px', fontSize: '11px', background: '#008000', color: '#ffffff', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                 onClick={handleRunTest}
                 disabled={isEvaluating}
               >
-                {isEvaluating ? '⌛ Evaluating...' : '🚀 Submit Solution'}
+                <RunTriangleIcon size={11} color="#ffffff" />
+                <span>{isEvaluating ? 'Evaluating...' : 'Submit Solution'}</span>
               </button>
               <button
                 className="win95-button"
@@ -758,18 +880,19 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
                 onClick={handleRunTest}
                 disabled={isEvaluating}
               >
-                ▶ Test Query
+                Test Query
               </button>
             </div>
 
             {onTryInStudio && (
               <button
                 className="win95-button"
-                style={{ padding: '3px 10px', fontSize: '11px' }}
+                style={{ padding: '3px 10px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                 onClick={handleTryInStudioClick}
                 title="Materialize challenge tables and open in main SQL Studio"
               >
-                🗄️ Try in Main Studio
+                <AppIcon id="ide" variant="inline" size={12} />
+                <span>Try in Main Studio</span>
               </button>
             )}
           </div>
@@ -798,13 +921,13 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
           >
             {!evaluation ? (
               <div style={{ color: '#808080', textAlign: 'center', marginTop: '40px' }}>
-                Click <strong>🚀 Submit Solution</strong> to evaluate your query against test cases.
+                Click <strong>Submit Solution</strong> to evaluate your query against test cases.
               </div>
             ) : evaluation.isCorrect ? (
               <div style={{ background: '#d4edda', border: '1px solid #c3e6cb', padding: '10px', borderRadius: '3px' }}>
                 <h3 style={{ margin: 0, color: '#155724', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>🟢 ACCEPTED!</span>
-                  <span>— 100% Match!</span>
+                  <VerifiedSealIcon size={14} color="#155724" />
+                  <span>ACCEPTED — 100% Match</span>
                 </h3>
                 <p style={{ margin: '4px 0 0 0', fontSize: '10px', color: '#155724' }}>
                   Execution Runtime: <strong>{evaluation.runtimeMs.toFixed(1)} ms</strong>
@@ -837,12 +960,34 @@ export const ChallengeWindow: React.FC<ChallengeWindowProps> = ({
               </div>
             ) : (
               <div style={{ background: '#f8d7da', border: '1px solid #f5c6cb', padding: '10px', borderRadius: '3px' }}>
-                <h3 style={{ margin: 0, color: '#721c24', fontSize: '13px' }}>
-                  ❌ {evaluation.status.replace(/_/g, ' ')}
+                <h3 style={{ margin: 0, color: '#721c24', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <AlertHexIcon size={14} color="#721c24" />
+                  <span>{evaluation.status.replace(/_/g, ' ')}</span>
                 </h3>
-                <p style={{ margin: '4px 0 8px 0', fontSize: '11px', color: '#721c24', fontWeight: 'bold' }}>
+                <p style={{ margin: '4px 0 6px 0', fontSize: '11px', color: '#721c24', fontWeight: 'bold' }}>
                   {evaluation.errorMessage}
                 </p>
+                {evaluation.diagnosis && (
+                  <div
+                    style={{
+                      margin: '0 0 8px 0',
+                      padding: '6px 8px',
+                      background: '#fffbeb',
+                      border: '1px solid #f59e0b',
+                      color: '#78350f',
+                      fontSize: '10.5px',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '5px',
+                      borderRadius: '2px',
+                    }}
+                  >
+                    <SparkIdeaIcon size={12} color="#b45309" />
+                    <span>
+                      <strong>Mistake Explainer:</strong> {evaluation.diagnosis}
+                    </span>
+                  </div>
+                )}
 
                 {/* Diff Comparison Grid if user query returned output */}
                 {evaluation.userResult && Array.isArray(evaluation.userResult.columns) && (

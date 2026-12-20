@@ -1,0 +1,1316 @@
+/**
+ * studio.css — ExNihilo SQL Studio Design System Token Sheet & Component Styles
+ *
+ * Strictly isolated under `.ex-studio` with `--ex-*` custom properties.
+ * Zero `.win95-*` bleed. Zero arbitrary inline hex colors inside Studio components.
+ *
+ * Default theme: `data-studio-theme="dark"` (Calm Neutral Dark — Option A).
+ * Alternate theme: `data-studio-theme="light"` (Clean Light Precision — Option B).
+ */
+
+/* ── 1. Design Tokens ─────────────────────────────────────────────────────── */
+.ex-studio,
+.ex-studio[data-studio-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --ex-bg-canvas: #0e0f11;
+  --ex-bg-topbar: #0e0f11;
+  --ex-bg-sidebar: #111215;
+  --ex-bg-elevated: #17191d;
+  --ex-bg-input: #14161a;
+  --ex-bg-hover: rgba(255, 255, 255, 0.045);
+  --ex-bg-active: rgba(255, 255, 255, 0.08);
+  --ex-bg-selected: rgba(56, 189, 248, 0.12);
+  --ex-bg-summary: rgba(56, 189, 248, 0.06);
+
+  /* Hairline Borders */
+  --ex-border-subtle: #1f2227;
+  --ex-border-strong: #2e323a;
+  --ex-border-summary: rgba(56, 189, 248, 0.18);
+  --ex-border-focus: #38bdf8;
+
+  /* Text Hierarchy */
+  --ex-text-primary: #f3f4f6;
+  --ex-text-secondary: #a1a6b3;
+  --ex-text-muted: #6e7482;
+  --ex-text-inverse: #04131c;
+
+  /* Brand & Semantic Accents */
+  --ex-accent: #10b981;
+  --ex-accent-hover: #059669;
+  --ex-accent-ink: #04131c;
+  --ex-info: #38bdf8;
+  --ex-warn: #f59e0b;
+  --ex-danger: #ef4444;
+  --ex-danger-bg: rgba(239, 68, 68, 0.12);
+
+  /* SQL Syntax Colors */
+  --ex-syn-keyword: #7dd3fc;
+  --ex-syn-fn: #6ee7b7;
+  --ex-syn-string: #fda4af;
+  --ex-syn-number: #fcd34d;
+  --ex-syn-operator: #cbd5e1;
+  --ex-syn-comment: #64748b;
+
+  /* Elevation */
+  --ex-shadow-overlay: 0 24px 64px rgba(0, 0, 0, 0.56), 0 0 0 1px var(--ex-border-strong);
+
+  /* Typography */
+  --ex-font-sans: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ex-font-mono: var(--font-mono), 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radii & Spacing Scale */
+  --ex-r-sm: 5px;
+  --ex-r-md: 7px;
+  --ex-r-lg: 10px;
+  --ex-r-pill: 9999px;
+
+  /* Motion */
+  --ex-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ex-dur: 140ms;
+}
+
+.ex-studio[data-studio-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --ex-bg-canvas: #ffffff;
+  --ex-bg-topbar: #fafafa;
+  --ex-bg-sidebar: #f6f7f9;
+  --ex-bg-elevated: #ffffff;
+  --ex-bg-input: #ffffff;
+  --ex-bg-hover: rgba(15, 23, 42, 0.04);
+  --ex-bg-active: rgba(15, 23, 42, 0.07);
+  --ex-bg-selected: rgba(2, 132, 199, 0.09);
+  --ex-bg-summary: #f0f6ff;
+
+  /* Hairline Borders */
+  --ex-border-subtle: #e5e7eb;
+  --ex-border-strong: #d1d5db;
+  --ex-border-summary: #dbeafe;
+  --ex-border-focus: #0284c7;
+
+  /* Text Hierarchy */
+  --ex-text-primary: #111827;
+  --ex-text-secondary: #4b5563;
+  --ex-text-muted: #6b7280;
+  --ex-text-inverse: #ffffff;
+
+  /* Brand & Semantic Accents */
+  --ex-accent: #111827;
+  --ex-accent-hover: #1f2937;
+  --ex-accent-ink: #ffffff;
+  --ex-info: #0284c7;
+  --ex-warn: #b45309;
+  --ex-danger: #dc2626;
+  --ex-danger-bg: #fef2f2;
+
+  /* SQL Syntax Colors */
+  --ex-syn-keyword: #1d4ed8;
+  --ex-syn-fn: #7c3aed;
+  --ex-syn-string: #047857;
+  --ex-syn-number: #b45309;
+  --ex-syn-operator: #334155;
+  --ex-syn-comment: #9ca3af;
+
+  /* Elevation */
+  --ex-shadow-overlay: 0 20px 56px rgba(15, 23, 42, 0.16), 0 0 0 1px var(--ex-border-subtle);
+}
+
+/* ── 2. Root Layout Shell ─────────────────────────────────────────────────── */
+.ex-studio {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--ex-bg-canvas);
+  color: var(--ex-text-primary);
+  font-family: var(--ex-font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+  user-select: text;
+}
+
+.ex-studio *,
+.ex-studio *::before,
+.ex-studio *::after {
+  box-sizing: border-box;
+}
+
+/* Keep Studio flush inside Tauri 20px curved refractive desktop shell */
+html[data-desktop-app="1"] .ex-studio {
+  position: relative;
+  height: 100%;
+}
+
+/* ── 3. Top Header Bar (Single 48px Row) ──────────────────────────────────── */
+.ex-topbar {
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 18px;
+  background: var(--ex-bg-topbar);
+  border-bottom: 1px solid var(--ex-border-subtle);
+  user-select: none;
+}
+
+.ex-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ex-brand-trigger {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 2px 4px 2px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  color: var(--ex-text-primary);
+}
+
+.ex-brand-wordmark {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--ex-text-primary);
+}
+
+.ex-crumb {
+  font-size: 14px;
+  color: var(--ex-text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  padding-left: 4px;
+}
+
+.ex-crumb-sep {
+  opacity: 0.55;
+}
+
+.ex-crumb strong {
+  color: var(--ex-text-primary);
+  font-weight: 500;
+}
+
+.ex-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ex-studio .ex-topbar-btn {
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.ex-studio .ex-run-btn {
+  padding: 0 15px;
+  font-weight: 600;
+}
+
+.ex-studio .ex-dialect-select {
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+  border-radius: 6px !important;
+  padding: 0 28px 0 11px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  background-color: var(--ex-bg-elevated) !important;
+  border-color: var(--ex-border-strong) !important;
+  color: var(--ex-text-secondary) !important;
+}
+
+.ex-studio[data-studio-theme="light"] .ex-dialect-select {
+  background-color: #eff6ff !important;
+  border-color: #dbeafe !important;
+  color: #1d4ed8 !important;
+  border-radius: 6px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231d4ed8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+}
+
+/* ── 4. Primitives: Buttons, Inputs, Selects, Pills, Tabs ─────────────────── */
+.ex-btn {
+  appearance: none;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: var(--ex-r-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ex-text-secondary);
+  font-family: var(--ex-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--ex-dur) var(--ex-ease), color var(--ex-dur) var(--ex-ease), border-color var(--ex-dur) var(--ex-ease), transform var(--ex-dur) var(--ex-ease);
+}
+
+.ex-btn:hover:not(:disabled) {
+  background: var(--ex-bg-hover);
+  color: var(--ex-text-primary);
+}
+
+.ex-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.ex-btn:focus-visible {
+  outline: 2px solid var(--ex-border-focus);
+  outline-offset: 1px;
+}
+
+.ex-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ex-btn-sm {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
+.ex-btn-secondary {
+  background: var(--ex-bg-elevated);
+  border-color: var(--ex-border-subtle);
+  color: var(--ex-text-primary);
+}
+
+.ex-btn-secondary:hover:not(:disabled) {
+  background: var(--ex-bg-hover);
+  border-color: var(--ex-border-strong);
+}
+
+.ex-btn-primary {
+  background: var(--ex-accent);
+  color: var(--ex-accent-ink);
+  border-color: transparent;
+  font-weight: 600;
+  padding: 0 14px;
+}
+
+.ex-btn-primary:hover:not(:disabled) {
+  background: var(--ex-accent-hover);
+  color: var(--ex-accent-ink);
+}
+
+.ex-btn-danger {
+  background: var(--ex-danger);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.ex-btn-danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+  color: #ffffff;
+}
+
+.ex-kbd {
+  font-family: var(--ex-font-mono);
+  font-size: 10.5px;
+  color: var(--ex-text-muted);
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--ex-border-subtle);
+  background: var(--ex-bg-input);
+}
+
+.ex-studio .ex-input,
+.ex-studio .ex-select {
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 10px !important;
+  border-radius: var(--ex-r-md) !important;
+  border: 1px solid var(--ex-border-subtle) !important;
+  background-color: var(--ex-bg-input) !important;
+  color: var(--ex-text-primary) !important;
+  box-shadow: none !important;
+  font-family: var(--ex-font-sans) !important;
+  font-size: 12.5px !important;
+  line-height: normal !important;
+  outline: none !important;
+  transition: border-color var(--ex-dur) var(--ex-ease), background-color var(--ex-dur) var(--ex-ease);
+}
+
+.ex-studio .ex-input::placeholder {
+  color: var(--ex-text-muted) !important;
+}
+
+.ex-studio .ex-input:focus,
+.ex-studio .ex-select:focus {
+  border-color: var(--ex-border-focus) !important;
+}
+
+.ex-studio .ex-select {
+  padding-right: 30px !important;
+  cursor: pointer;
+  appearance: none !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 9px center !important;
+}
+
+.ex-studio .ex-select-compact {
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
+  font-size: 12px !important;
+  padding: 0 28px 0 11px !important;
+  border-radius: var(--ex-r-pill) !important;
+  color: var(--ex-text-secondary) !important;
+}
+
+.ex-studio[data-studio-theme="light"] .ex-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 9px center !important;
+  appearance: none !important;
+}
+
+.ex-studio[data-studio-theme="dark"] .ex-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a1a6b3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 7px center !important;
+  appearance: none !important;
+}
+
+.ex-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--ex-r-pill);
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid var(--ex-border-subtle);
+  background: var(--ex-bg-elevated);
+  color: var(--ex-text-secondary);
+  white-space: nowrap;
+}
+
+.ex-pill-info {
+  background: var(--ex-bg-summary);
+  border-color: var(--ex-border-summary);
+  color: var(--ex-info);
+}
+
+.ex-pill-success {
+  color: var(--ex-accent);
+  border-color: rgba(16, 185, 129, 0.25);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.ex-pill-danger {
+  color: var(--ex-danger);
+  border-color: rgba(239, 68, 68, 0.28);
+  background: var(--ex-danger-bg);
+}
+
+/* ── 4b. Editor File Tab Strip ────────────────────────────────────────────── */
+.ex-file-tabs {
+  height: 42px;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px 14px 0;
+  background: var(--ex-bg-canvas);
+  border-bottom: 1px solid var(--ex-border-subtle);
+  flex-shrink: 0;
+  user-select: none;
+  overflow-x: auto;
+}
+
+.ex-file-tab {
+  position: relative;
+  height: 35px;
+  padding: 0 14px;
+  border-radius: 7px 7px 0 0;
+  border: 1px solid transparent;
+  border-bottom: none;
+  background: transparent;
+  color: var(--ex-text-muted);
+  font-family: var(--ex-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  margin-bottom: -1px;
+  transition: color var(--ex-dur) var(--ex-ease), background var(--ex-dur) var(--ex-ease);
+}
+
+.ex-file-tab:hover {
+  color: var(--ex-text-primary);
+}
+
+.ex-file-tab[data-active="true"] {
+  background: var(--ex-bg-canvas);
+  border-color: var(--ex-border-subtle);
+  color: var(--ex-text-primary);
+  font-weight: 600;
+  padding-bottom: 1px;
+}
+
+.ex-studio[data-studio-theme="dark"] .ex-file-tab[data-active="true"] {
+  background: #14161a;
+  border-color: #242830;
+}
+
+.ex-file-tab-add {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ex-text-muted);
+  font-size: 17px;
+  line-height: 1;
+  width: 30px;
+  height: 34px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin-bottom: 1px;
+}
+
+.ex-file-tab-add:hover {
+  color: var(--ex-text-primary);
+  background: var(--ex-bg-hover);
+}
+
+.ex-tabs {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--ex-border-subtle);
+  flex-shrink: 0;
+  user-select: none;
+  overflow-x: auto;
+}
+
+.ex-tab {
+  appearance: none;
+  position: relative;
+  height: 40px;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: var(--ex-text-muted);
+  font-family: var(--ex-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--ex-dur) var(--ex-ease);
+}
+
+.ex-tab:hover {
+  color: var(--ex-text-primary);
+}
+
+.ex-tab[data-active="true"] {
+  color: var(--ex-text-primary);
+  font-weight: 600;
+}
+
+.ex-tab[data-active="true"]::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ex-text-primary);
+}
+
+.ex-tab-close {
+  border: none;
+  background: transparent;
+  color: var(--ex-text-muted);
+  font-size: 13px;
+  line-height: 1;
+  padding: 1px 3px;
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.ex-tab-close:hover {
+  opacity: 1;
+  background: var(--ex-bg-hover);
+  color: var(--ex-text-primary);
+}
+
+/* ── 5. Workspace & Slim Collapsible Sidebar ──────────────────────────────── */
+.ex-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.ex-sidebar {
+  width: 244px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ex-bg-sidebar);
+  border-right: 1px solid var(--ex-border-subtle);
+  padding: 14px 12px 10px;
+  gap: 12px;
+  user-select: none;
+  overflow: hidden;
+}
+
+.ex-section-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ex-text-muted);
+  padding: 4px 6px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ex-sidebar-empty {
+  padding: 10px 6px;
+  font-size: 12px;
+  color: var(--ex-text-muted);
+  line-height: 1.5;
+}
+
+.ex-tree-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ex-tree-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.ex-tree-item {
+  width: 100%;
+  min-height: 31px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--ex-r-md);
+  background: transparent;
+  color: var(--ex-text-secondary);
+  font-family: var(--ex-font-sans);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition: background var(--ex-dur) var(--ex-ease), color var(--ex-dur) var(--ex-ease);
+}
+
+.ex-tree-item:hover {
+  background: var(--ex-bg-hover);
+  color: var(--ex-text-primary);
+}
+
+.ex-tree-item[data-active="true"] {
+  color: var(--ex-text-primary);
+  font-weight: 500;
+}
+
+.ex-tree-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ex-tree-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  color: var(--ex-text-muted);
+  flex-shrink: 0;
+}
+
+.ex-tree-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-tree-paren {
+  color: var(--ex-text-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-tree-children {
+  margin-left: 20px;
+  padding-left: 10px;
+  border-left: 1px solid var(--ex-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 2px;
+  margin-bottom: 4px;
+}
+
+.ex-tree-col {
+  min-height: 27px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--ex-font-sans);
+  font-size: 12px;
+  color: var(--ex-text-secondary);
+}
+
+.ex-tree-col-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-tree-col-name svg {
+  flex-shrink: 0;
+}
+
+.ex-tree-col-type {
+  color: var(--ex-text-muted);
+  font-size: 11px;
+  font-family: var(--ex-font-mono);
+}
+
+.ex-tree-count {
+  font-family: var(--ex-font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ex-text-muted);
+}
+
+.ex-sidebar-footer {
+  border-top: 1px solid var(--ex-border-subtle);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+}
+
+.ex-sidebar-link {
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--ex-r-md);
+  background: transparent;
+  color: var(--ex-text-secondary);
+  font-family: var(--ex-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  text-align: left;
+  transition: background var(--ex-dur) var(--ex-ease), color var(--ex-dur) var(--ex-ease);
+}
+
+.ex-sidebar-link:hover {
+  background: var(--ex-bg-hover);
+  color: var(--ex-text-primary);
+}
+
+/* ── 6. Main Editor + Results Split ───────────────────────────────────────── */
+.ex-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ex-bg-canvas);
+  overflow: hidden;
+}
+
+.ex-editor-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 120px;
+  overflow: hidden;
+}
+
+.ex-editor-canvas {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ex-bg-canvas);
+}
+
+/* Silent 1px draggable hairline divider */
+.ex-splitter {
+  height: 5px;
+  flex-shrink: 0;
+  position: relative;
+  cursor: row-resize;
+  background: transparent;
+  margin-top: -2px;
+  margin-bottom: -2px;
+  z-index: 5;
+}
+
+.ex-splitter::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 2px;
+  height: 1px;
+  background: var(--ex-border-subtle);
+  transition: background var(--ex-dur) var(--ex-ease), height var(--ex-dur) var(--ex-ease);
+}
+
+.ex-splitter:hover::after {
+  background: var(--ex-border-focus);
+  height: 2px;
+  top: 1.5px;
+}
+
+/* ── 7. Results Area & Borderless Horizontal-Rule Table ───────────────────── */
+.ex-results-pane {
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ex-bg-canvas);
+}
+
+.ex-summary-strip {
+  margin: 12px 20px 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ex-text-secondary);
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ex-studio[data-studio-theme="light"] .ex-summary-strip {
+  padding: 9px 14px;
+  border-radius: 6px;
+  background: #f0f6ff;
+  border: 1px solid #dbeafe;
+  color: #1e40af;
+  font-weight: 500;
+}
+
+.ex-summary-strip strong {
+  color: var(--ex-text-primary);
+  font-weight: 500;
+}
+
+.ex-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 20px;
+}
+
+.ex-studio[data-studio-theme="light"] .ex-table-wrap {
+  padding: 0;
+}
+
+.ex-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ex-studio .ex-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #16181d !important;
+  color: #a1a6b3 !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: none;
+  text-align: left;
+  padding: 10px 14px !important;
+  border: none !important;
+  border-bottom: 1px solid #23272e !important;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ex-studio[data-studio-theme="light"] .ex-table thead th {
+  background: #fafafa !important;
+  color: #6b7280 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase;
+  padding: 10px 20px !important;
+  border-bottom: 1px solid var(--ex-border-subtle) !important;
+}
+
+.ex-studio .ex-table thead th:hover {
+  color: var(--ex-text-primary) !important;
+}
+
+.ex-studio .ex-table tbody tr {
+  background: transparent !important;
+  transition: background 90ms ease;
+}
+
+.ex-studio .ex-table tbody tr:hover {
+  background: var(--ex-bg-hover) !important;
+}
+
+.ex-studio .ex-table tbody td {
+  height: 42px;
+  padding: 0 14px !important;
+  color: var(--ex-text-primary) !important;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid var(--ex-border-subtle) !important;
+  white-space: nowrap;
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ex-studio[data-studio-theme="light"] .ex-table tbody td {
+  padding: 0 20px !important;
+}
+
+.ex-studio .ex-table th.is-num,
+.ex-studio .ex-table td.is-num {
+  text-align: right;
+  font-family: var(--ex-font-sans) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-studio .ex-table td.is-null {
+  color: var(--ex-text-muted) !important;
+  font-style: italic;
+}
+
+/* ── 8. Quiet Status Micro-Bar (34px) ─────────────────────────────────────── */
+.ex-statusbar {
+  height: 34px;
+  flex-shrink: 0;
+  padding: 0 18px;
+  background: var(--ex-bg-topbar);
+  border-top: 1px solid var(--ex-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--ex-text-muted);
+  user-select: none;
+}
+
+.ex-status-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ex-status-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ex-text-secondary);
+}
+
+.ex-status-sep {
+  opacity: 0.55;
+}
+
+.ex-classic-switch {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ex-text-secondary);
+  font-family: var(--ex-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 4px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.ex-classic-switch:hover {
+  color: var(--ex-text-primary);
+}
+
+.ex-switch-track {
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background: #1f2329;
+  border: 1px solid #353a44;
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.ex-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #6b7280;
+  transition: transform 140ms var(--ex-ease), background 140ms var(--ex-ease);
+}
+
+.ex-classic-switch:hover .ex-switch-thumb {
+  background: #9ca3af;
+}
+
+.ex-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ex-accent);
+  display: inline-block;
+}
+
+.ex-status-dot.busy {
+  background: var(--ex-info);
+}
+
+.ex-status-dot.err {
+  background: var(--ex-danger);
+}
+
+.ex-link-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ex-text-muted);
+  font-family: var(--ex-font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: var(--ex-r-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: color var(--ex-dur) var(--ex-ease), background var(--ex-dur) var(--ex-ease);
+}
+
+.ex-link-btn:hover {
+  color: var(--ex-text-primary);
+  background: var(--ex-bg-hover);
+}
+
+/* ── 9. Empty State & Error Callout ───────────────────────────────────────── */
+.ex-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  color: var(--ex-text-muted);
+  text-align: center;
+}
+
+.ex-empty-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ex-text-secondary);
+}
+
+.ex-empty-desc {
+  font-size: 12px;
+  max-width: 380px;
+  color: var(--ex-text-muted);
+  line-height: 1.5;
+}
+
+.ex-error-box {
+  margin: 14px 16px;
+  padding: 12px 14px;
+  border-radius: var(--ex-r-md);
+  background: var(--ex-danger-bg);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  color: var(--ex-danger);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* ── 10. Clean Studio Modal & Menu ────────────────────────────────────────── */
+.ex-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  background: rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ex-modal {
+  width: min(520px, 100%);
+  max-height: min(640px, calc(100vh - 48px));
+  background: var(--ex-bg-elevated);
+  border: 1px solid var(--ex-border-strong);
+  border-radius: var(--ex-r-lg);
+  box-shadow: var(--ex-shadow-overlay);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ex-modal-head {
+  height: 46px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--ex-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ex-text-primary);
+}
+
+.ex-modal-body {
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ex-menu-popover {
+  position: absolute;
+  min-width: 220px;
+  padding: 4px;
+  border-radius: var(--ex-r-lg);
+  background: var(--ex-bg-elevated);
+  border: 1px solid var(--ex-border-strong);
+  box-shadow: var(--ex-shadow-overlay);
+  z-index: 99980;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ex-menu-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--ex-r-sm);
+  color: var(--ex-text-secondary);
+  font-family: var(--ex-font-sans);
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ex-menu-item:hover {
+  background: var(--ex-bg-hover);
+  color: var(--ex-text-primary);
+}
+
+/* ── 11. CodeMirror Seamless Studio Override ──────────────────────────────── */
+.ex-studio .ex-editor-canvas > div,
+.ex-studio .ex-editor-canvas .win95-inset,
+.ex-studio .ex-editor-canvas .cm-editor {
+  height: 100% !important;
+  background: var(--ex-bg-canvas) !important;
+  color: var(--ex-text-primary) !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  font-family: var(--ex-font-mono) !important;
+  font-size: 13.5px !important;
+  line-height: 1.7 !important;
+}
+
+.ex-studio .cm-scroller,
+.ex-studio .cm-content {
+  padding-top: 10px !important;
+  background: var(--ex-bg-canvas) !important;
+  color: var(--ex-text-primary) !important;
+}
+
+.ex-studio .cm-gutters {
+  background: var(--ex-bg-canvas) !important;
+  border-right: none !important;
+  color: var(--ex-text-muted) !important;
+  padding-left: 8px !important;
+  padding-right: 10px !important;
+  opacity: 0.65;
+}
+
+.ex-studio .cm-activeLine {
+  background: var(--ex-bg-hover) !important;
+}
+
+.ex-studio .cm-activeLineGutter {
+  background: transparent !important;
+  color: var(--ex-text-primary) !important;
+}
+
+.ex-studio .cm-cursor {
+  border-left-color: var(--ex-info) !important;
+}
+
+.ex-studio .cm-selectionBackground,
+.ex-studio .cm-content ::selection {
+  background: var(--ex-bg-selected) !important;
+}
+
+/* Hide legacy QueryEditor footer HUD inside clean Studio canvas */
+.ex-studio .cm-query-hud {
+  display: none !important;
+}
+
+/* ── 12. Subtle Scrollbars ────────────────────────────────────────────────── */
+.ex-studio ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.ex-studio ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ex-studio ::-webkit-scrollbar-thumb {
+  background: var(--ex-border-strong);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.ex-studio ::-webkit-scrollbar-thumb:hover {
+  background: var(--ex-text-muted);
+  background-clip: content-box;
+}
+
+/* ── 13. Drag Overlay ─────────────────────────────────────────────────────── */
+.ex-drop-overlay {
+  position: fixed;
+  inset: 12px;
+  z-index: 99999;
+  border-radius: var(--ex-r-lg);
+  border: 2px dashed var(--ex-info);
+  background: rgba(14, 15, 17, 0.82);
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--ex-text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+/* ── 14. Clean Chart Bars ─────────────────────────────────────────────────── */
+.ex-chart-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ex-chart-row {
+  display: grid;
+  grid-template-columns: 160px 1fr 90px;
+  align-items: center;
+  gap: 14px;
+  font-size: 12.5px;
+}
+
+.ex-chart-track {
+  height: 10px;
+  border-radius: var(--ex-r-pill);
+  background: var(--ex-bg-active);
+  overflow: hidden;
+}
+
+.ex-chart-fill {
+  height: 100%;
+  border-radius: var(--ex-r-pill);
+  background: var(--ex-info);
+  transition: width 220ms var(--ex-ease);
+}
+
+/* ── 15. Theme-scoped overrides when Classic dialogs open from Studio ─────── */
+.ex-studio-portal-bridge .win95-window {
+  font-family: var(--ex-font-sans);
+}

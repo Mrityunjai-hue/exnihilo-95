@@ -20,6 +20,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ReadOnlyCatalogAdapter } from '../../engine/worker/catalogAdapter';
 import { sqlWorkerClient } from '../../engine/worker/SQLWorkerClient';
 import { useTheme } from '../../hooks/useTheme';
+import { AppIcon, GlobeNetIcon, TablesArtifactIcon, TrashCanIcon } from '../Brand/ExIcons';
 
 interface SchemaTreeProps {
   catalog:           ReadOnlyCatalogAdapter | any;
@@ -340,7 +341,7 @@ export const SchemaTree: React.FC<SchemaTreeProps> = ({
         }}
       >
         <span style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          <span>🗂️</span>
+          <TablesArtifactIcon size={12} />
           <span>DATABASE NAVIGATOR</span>
         </span>
         {onToggleCollapse && (
@@ -398,7 +399,7 @@ export const SchemaTree: React.FC<SchemaTreeProps> = ({
           onClick={onNewDatabase}
           title="Create new database"
         >
-          <span>🗄️</span>
+          <AppIcon id="ide" variant="inline" size={12} />
           <span>New DB</span>
         </button>
         {onOpenERD && (
@@ -422,7 +423,7 @@ export const SchemaTree: React.FC<SchemaTreeProps> = ({
             onClick={onOpenERD}
             title="Open Entity-Relationship Diagram (ERD) & Relation Visualizer"
           >
-            <span>🌐</span>
+            <GlobeNetIcon size={12} />
             <span>ERD</span>
           </button>
         )}
@@ -500,7 +501,7 @@ export const SchemaTree: React.FC<SchemaTreeProps> = ({
             marginBottom: isMac ? 4 : 0,
           }}
         >
-          <span style={{ fontSize: isMac ? 16 : 13 }}>🖥️</span>
+          <AppIcon id="ide" variant="inline" size={13} />
           <span>ExNihilo Session</span>
         </div>
 
@@ -673,7 +674,7 @@ export const SchemaTree: React.FC<SchemaTreeProps> = ({
                             >
                               {isTableExpanded ? '▼' : '▶'}
                             </span>
-                            <span style={{ fontSize: isMac ? 14 : 12 }}>{entry.isUserDefined ? '📋' : '🗃️'}</span>
+                            <TablesArtifactIcon size={12} />
                             <span
                               style={{
                                 flex: 1,

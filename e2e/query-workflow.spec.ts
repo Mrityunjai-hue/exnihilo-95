@@ -10,7 +10,7 @@ import { test, expect, Page } from '@playwright/test';
  */
 
 async function prepareDesktop(page: Page) {
-  await page.goto('/');
+  await page.goto('/?mode=classic');
 
   // Wait 3.2 seconds for retro boot animation to complete naturally
   await page.waitForTimeout(3200);
@@ -140,7 +140,7 @@ test.describe('Multi-Tab Query & Results Workflow Spec', () => {
 
   test('4. Mobile 390x844 Viewport & Pregnancy Table Synthesis (Zero Slop)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
+    await page.goto('/?mode=classic');
     await page.waitForTimeout(3300);
 
     // Ensure zero horizontal overflow across mobile app-shell

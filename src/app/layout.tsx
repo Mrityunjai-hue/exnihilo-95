@@ -66,7 +66,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" data-theme="win95-classic" data-typography="hybrid" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" data-theme="macos-glass" data-typography="modern" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />

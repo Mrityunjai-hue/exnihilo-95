@@ -251,3 +251,56 @@ export function parseTabularFile(
     format: delimiter === '\t' ? 'tsv' : 'csv',
   };
 }
+
+export interface DetectedForeignKey {
+  fromTable: string;
+  fromColumn: string;
+  toTable: string;
+  toColumn: string;
+}
+
+/**
+ * Infers *_id foreign-key relationships across imported tables (and optional existing tables)
+ * so multi-file CSV/JSON drops immediately illuminate JOIN edges in the ERD Visualizer.
+ */
+export function detectForeignKeys(
+  datasets: Array<{ tableName: string; columns: Array<{ name: string }> }>
+): DetectedForeignKey[] {
+  const byName = new Map(datasets.map((d) => [d.tableName.toLowerCase(), d]));
+  const links: DetectedForeignKey[] = [];
+
+  for (const ds of datasets) {
+    const srcTable = ds.tableName;
+    for (const col of ds.columns) {
+      const colLower = col.name.toLowerCase();
+      if (!colLower.endsWith('_id') || colLower === 'id') continue;
+      const stem = colLower.slice(0, -3);
+      if (!stem) continue;
+
+      const candidates = [stem, `${stem}s`, `${stem}es`, stem.endsWith('y') ? `${stem.slice(0, -1)}ies` : ''].filter(Boolean);
+      const target = candidates.map((c) => byName.get(c)).find((t) => t && t.tableName.toLowerCase() !== srcTable.toLowerCase());
+      if (!target) continue;
+
+      const targetIdCol = target.columns.find((tc) => tc.name.toLowerCase() === 'id' || tc.name.toLowerCase() === colLower);
+      if (targetIdCol) {
+        links.push({
+          fromTable: srcTable,
+          fromColumn: col.name,
+          toTable: target.tableName,
+          toColumn: targetIdCol.name,
+        });
+      }
+    }
+  }
+  return links;
+}
+
+/** Splits rows into fixed-size chunks for smooth UI-friendly SQLite batch inserts */
+export function chunkRows<T>(rows: T[], batchSize: number = 250): T[][] {
+  const size = Math.max(1, Math.floor(batchSize));
+  const out: T[][] = [];
+  for (let i = 0; i < rows.length; i += size) {
+    out.push(rows.slice(i, i + size));
+  }
+  return out;
+}

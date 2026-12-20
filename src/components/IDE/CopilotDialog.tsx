@@ -31,9 +31,19 @@ import {
   CopilotPrismIcon,
   EyeClosedIcon,
   EyeOpenIcon,
+  RunTriangleIcon,
+  TablesArtifactIcon,
   TrashCanIcon,
   VerifiedSealIcon,
 } from '../Brand/ExIcons';
+
+interface CopilotTurn {
+  role: 'user' | 'model';
+  text: string;
+  sql?: string;
+}
+
+const COPILOT_HISTORY_KEY = 'exnihilo_desktop_copilot_history_v1';
 
 interface CopilotDialogProps {
   isOpen: boolean;
@@ -43,6 +53,7 @@ interface CopilotDialogProps {
   activeSql?: string;
   activeResult?: ExecutionSuccess | null;
   onInsertSql: (sql: string) => void;
+  onInsertAndRun?: (sql: string) => void;
 }
 
 export const CopilotDialog: React.FC<CopilotDialogProps> = ({
@@ -53,12 +64,14 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
   activeSql,
   activeResult,
   onInsertSql,
+  onInsertAndRun,
 }) => {
   const { activeTheme } = useTheme();
   const isDark = activeTheme === 'macos-glass' || activeTheme === 'win95-noir';
   const { tables, refresh: refreshCatalog } = useCatalog();
 
   const [prompt, setPrompt] = useState('');
+  const [history, setHistory] = useState<CopilotTurn[]>([]);
   const [apiKey, setApiKey] = useState('');
   const [savedMaskedKey, setSavedMaskedKey] = useState('');
   const [showKey, setShowKey] = useState(false);
@@ -75,8 +88,23 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
       setApiKey(savedKey);
       setSavedMaskedKey(getMaskedApiKey(savedKey));
       setRemainingCalls(remainingSharedCalls());
+      try {
+        const raw = sessionStorage.getItem(COPILOT_HISTORY_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) setHistory(parsed.slice(-12));
+        }
+      } catch {}
     }
   }, [isOpen]);
+
+  const persistHistory = (next: CopilotTurn[]) => {
+    const trimmed = next.slice(-12);
+    setHistory(trimmed);
+    try {
+      sessionStorage.setItem(COPILOT_HISTORY_KEY, JSON.stringify(trimmed));
+    } catch {}
+  };
 
   const handleGenerate = async () => {
     if (!prompt.trim()) return;
@@ -133,6 +161,11 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
             : undefined,
       };
 
+      const payloadHistory = history.slice(-8).map((t) => ({
+        role: t.role,
+        text: t.sql ? `${t.text}\nSQL: ${t.sql}` : t.text,
+      }));
+
       const { status, data } = await callCopilotWithTransport(
         {
           prompt: prompt.trim(),
@@ -141,6 +174,7 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
           ddl: grounded.ddl,
           sampleRows: grounded.sampleRows,
           activeContext,
+          history: payloadHistory,
           userApiKey: effectiveKey || undefined,
         },
         { signal: controller.signal }
@@ -161,9 +195,16 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
           sampleRows: grounded.sampleRows,
           userApiKey: effectiveKey || undefined,
         });
+        const expl = data.explanation || data.text || '';
         setGeneratedSql(verified.sql);
         setVerificationState({ verified: verified.verified, repaired: verified.repaired });
-        setExplanationText(data.explanation || data.text || '');
+        setExplanationText(expl);
+        persistHistory([
+          ...history,
+          { role: 'user', text: prompt.trim() },
+          { role: 'model', text: expl || `Generated ${dialect} query`, sql: verified.sql },
+        ]);
+        setPrompt('');
       } else {
         setErrorMessage(data.message || data.error || 'Failed to generate SQL.');
       }
@@ -192,6 +233,24 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
       onInsertSql(generatedSql);
       onClose();
     }
+  };
+
+  const handleInsertAndRun = () => {
+    if (generatedSql) {
+      if (onInsertAndRun) {
+        onInsertAndRun(generatedSql);
+      } else {
+        onInsertSql(generatedSql);
+      }
+      onClose();
+    }
+  };
+
+  const handleClearHistory = () => {
+    persistHistory([]);
+    setGeneratedSql('');
+    setExplanationText('');
+    setVerificationState(null);
   };
 
   if (!isOpen) return null;
@@ -240,9 +299,72 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
         </div>
 
         <div style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <div style={{ fontSize: '11px', lineHeight: 1.4 }}>
-            Describe what data you want to retrieve or calculate in natural English. Gemini will generate optimized <strong>{dialect}</strong> SQL.
+          <div style={{ fontSize: '11px', lineHeight: 1.4, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span>
+              Describe your query in plain English — follow-ups remember the last {Math.min(history.length, 8)} turns in <strong>{dialect}</strong>.
+            </span>
+            <span
+              className="win95-sunken"
+              style={{
+                fontSize: '9.5px',
+                padding: '1px 6px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                background: 'var(--w95-sunken-bg, #ffffff)',
+                color: isDark ? '#93c5fd' : '#000080',
+              }}
+              title={tables.map((t) => `${t.tableName} (${t.columns.length} cols)`).join(', ') || 'No live tables yet — Copilot can synthesize new tables'}
+            >
+              <TablesArtifactIcon size={10} />
+              <span>
+                {tables.length > 0
+                  ? `Aware of ${tables.length} table${tables.length === 1 ? '' : 's'} (${tables.reduce((acc, t) => acc + t.columns.length, 0)} cols)`
+                  : 'Zero-config mode (0 tables)'}
+              </span>
+            </span>
           </div>
+
+          {history.length > 0 && (
+            <div
+              className="win95-sunken"
+              style={{
+                maxHeight: '110px',
+                overflowY: 'auto',
+                padding: '6px 8px',
+                background: 'var(--w95-sunken-bg, #ffffff)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px',
+                fontSize: '10px',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
+                <span style={{ fontWeight: 'bold', opacity: 0.75 }}>RECENT CONTEXT ({history.length} turn{history.length === 1 ? '' : 's'})</span>
+                <button
+                  type="button"
+                  className="win95-button"
+                  style={{ fontSize: '9px', padding: '0 5px' }}
+                  onClick={handleClearHistory}
+                >
+                  Clear Chat
+                </button>
+              </div>
+              {history.slice(-6).map((turn, idx) => (
+                <div
+                  key={`${turn.role}-${idx}`}
+                  style={{
+                    padding: '3px 6px',
+                    background: turn.role === 'user' ? (isDark ? 'rgba(59,130,246,0.18)' : '#eff6ff') : (isDark ? 'rgba(16,185,129,0.12)' : '#f0fdf4'),
+                    borderLeft: `2px solid ${turn.role === 'user' ? '#2563eb' : '#16a34a'}`,
+                    lineHeight: 1.3,
+                  }}
+                >
+                  <strong>{turn.role === 'user' ? 'You:' : 'Copilot:'}</strong> {turn.text}
+                </div>
+              ))}
+            </div>
+          )}
 
           <div>
             <label style={{ fontSize: '10px', fontWeight: 'bold', display: 'block', marginBottom: '3px' }}>
@@ -419,14 +541,26 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
           }}
         >
           {generatedSql && (
-            <button
-              className="win95-button"
-              style={{ fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-              onClick={handleInsert}
-            >
-              <VerifiedSealIcon size={12} color="#15803d" />
-              <span>Insert into Query Tab</span>
-            </button>
+            <>
+              <button
+                className="win95-button"
+                style={{ fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                onClick={handleInsert}
+              >
+                <VerifiedSealIcon size={12} color="#15803d" />
+                <span>Insert SQL</span>
+              </button>
+              {onInsertAndRun && (
+                <button
+                  className="win95-button"
+                  style={{ fontWeight: 'bold', background: '#15803d', color: '#ffffff', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  onClick={handleInsertAndRun}
+                >
+                  <RunTriangleIcon size={11} color="#ffffff" />
+                  <span>Insert &amp; Run</span>
+                </button>
+              )}
+            </>
           )}
           <button
             className="win95-button"

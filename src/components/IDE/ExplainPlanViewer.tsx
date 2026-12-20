@@ -10,6 +10,10 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Dialect } from '../../engine/parser';
 import { sqlWorkerClient } from '../../engine/worker/SQLWorkerClient';
 import { useTheme } from '../../hooks/useTheme';
+import {
+  runLogicalStepPipeline,
+  type LogicalStepStage,
+} from '../../engine/logical_stepper';
 
 interface ExplainPlanViewerProps {
   isOpen: boolean;
@@ -117,7 +121,11 @@ export const ExplainPlanViewer: React.FC<ExplainPlanViewerProps> = ({
   const { activeTheme } = useTheme();
   const isDark = activeTheme === 'macos-glass' || activeTheme === 'win95-noir';
 
-  const [activeTab, setActiveTab] = useState<'tree' | 'insights' | 'raw'>('tree');
+  const [activeTab, setActiveTab] = useState<'tree' | 'logical' | 'insights' | 'raw'>('logical');
+  const [logicalStages, setLogicalStages] = useState<LogicalStepStage[]>([]);
+  const [logicalReason, setLogicalReason] = useState<string | null>(null);
+  const [logicalIdx, setLogicalIdx] = useState<number>(0);
+  const [isPlayingLogical, setIsPlayingLogical] = useState<boolean>(false);
   const [planRows, setPlanRows] = useState<PlanNode[]>([]);
   const [rawOutput, setRawOutput] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
@@ -172,14 +180,39 @@ export const ExplainPlanViewer: React.FC<ExplainPlanViewerProps> = ({
                 .map((n) => `[ID: ${n.id} -> Parent: ${n.parent}] (Depth: ${n.depth}) ${n.detail}`)
                 .join('\n')
             );
-            setIsLoading(false);
           }
         } else {
           if (isMounted) {
             setPlanRows([]);
             setRawOutput('Query planned with direct scalar evaluation.');
-            setIsLoading(false);
           }
+        }
+
+        // Compute offline Logical SQL Execution Pipeline (FROM -> WHERE -> GROUP -> SELECT -> ORDER)
+        const logicalRes = await runLogicalStepPipeline(cleanQuery, async (sql) => {
+          const stageExec = await sqlWorkerClient.execute(sql, dialect);
+          if (!stageExec || !stageExec.ok) {
+            return { ok: false };
+          }
+          return {
+            ok: true,
+            columns: stageExec.columns || [],
+            rows: stageExec.rows || [],
+            rowCount: stageExec.rowCount ?? (stageExec.rows?.length || 0),
+          };
+        });
+        if (isMounted) {
+          if (logicalRes.ok) {
+            setLogicalStages(logicalRes.stages);
+            setLogicalReason(null);
+            setLogicalIdx(0);
+          } else {
+            setLogicalStages([]);
+            setLogicalReason(logicalRes.reason);
+            setActiveTab('tree');
+          }
+          setIsPlayingLogical(false);
+          setIsLoading(false);
         }
       } catch (err: any) {
         if (isMounted) {
@@ -193,6 +226,20 @@ export const ExplainPlanViewer: React.FC<ExplainPlanViewerProps> = ({
       isMounted = false;
     };
   }, [isOpen, queryText, dialect]);
+
+  useEffect(() => {
+    if (!isPlayingLogical || logicalStages.length <= 1) return;
+    const timer = setInterval(() => {
+      setLogicalIdx((prev) => {
+        if (prev + 1 >= logicalStages.length) {
+          setIsPlayingLogical(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 1400);
+    return () => clearInterval(timer);
+  }, [isPlayingLogical, logicalStages.length]);
 
   // Aggregate execution plan metrics
   const metrics = useMemo(() => {
@@ -498,6 +545,22 @@ export const ExplainPlanViewer: React.FC<ExplainPlanViewerProps> = ({
         {/* View Mode Tabs */}
         <div style={{ display: 'flex', gap: '4px', padding: '6px 12px 0 12px', background: 'var(--w95-gray, #c0c0c0)' }}>
           <button
+            className={`win95-tab ${activeTab === 'logical' ? 'active' : ''}`}
+            onClick={() => setActiveTab('logical')}
+            style={{
+              padding: '4px 12px',
+              fontSize: '11px',
+              fontWeight: activeTab === 'logical' ? 'bold' : 'normal',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+            }}
+          >
+            <span>Logical Steps ({logicalStages.length})</span>
+          </button>
+
+          <button
             className={`win95-tab ${activeTab === 'tree' ? 'active' : ''}`}
             onClick={() => setActiveTab('tree')}
             style={{
@@ -601,6 +664,130 @@ export const ExplainPlanViewer: React.FC<ExplainPlanViewerProps> = ({
                 flexDirection: 'column',
               }}
             >
+              {activeTab === 'logical' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minHeight: 0 }}>
+                  {logicalStages.length === 0 ? (
+                    <div style={{ padding: '18px', textAlign: 'center', opacity: 0.8, fontSize: '11px' }}>
+                      {logicalReason || 'No logical steps available for this statement.'}
+                    </div>
+                  ) : (() => {
+                    const stage = logicalStages[Math.min(logicalIdx, logicalStages.length - 1)];
+                    return (
+                      <>
+                        {/* Stage Navigation Pills */}
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                            {logicalStages.map((s, idx) => (
+                              <button
+                                key={s.id}
+                                type="button"
+                                className="win95-button"
+                                onClick={() => {
+                                  setIsPlayingLogical(false);
+                                  setLogicalIdx(idx);
+                                }}
+                                style={{
+                                  fontSize: '10px',
+                                  padding: '2px 8px',
+                                  fontWeight: idx === logicalIdx ? 'bold' : 'normal',
+                                  background: idx === logicalIdx ? '#1d4ed8' : undefined,
+                                  color: idx === logicalIdx ? '#ffffff' : undefined,
+                                }}
+                              >
+                                {s.label} ({s.rowCount})
+                              </button>
+                            ))}
+                          </div>
+                          <div style={{ display: 'flex', gap: '4px' }}>
+                            <button
+                              type="button"
+                              className="win95-button"
+                              style={{ fontSize: '10px', padding: '2px 8px' }}
+                              disabled={logicalIdx <= 0}
+                              onClick={() => { setIsPlayingLogical(false); setLogicalIdx((i) => Math.max(0, i - 1)); }}
+                            >
+                              Prev
+                            </button>
+                            <button
+                              type="button"
+                              className="win95-button"
+                              style={{ fontSize: '10px', padding: '2px 8px', fontWeight: 'bold' }}
+                              onClick={() => {
+                                if (logicalIdx >= logicalStages.length - 1) setLogicalIdx(0);
+                                setIsPlayingLogical((p) => !p);
+                              }}
+                            >
+                              {isPlayingLogical ? 'Pause' : 'Play'}
+                            </button>
+                            <button
+                              type="button"
+                              className="win95-button"
+                              style={{ fontSize: '10px', padding: '2px 8px' }}
+                              disabled={logicalIdx >= logicalStages.length - 1}
+                              onClick={() => { setIsPlayingLogical(false); setLogicalIdx((i) => Math.min(logicalStages.length - 1, i + 1)); }}
+                            >
+                              Next
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Plain-English Narration Banner */}
+                        <div
+                          style={{
+                            padding: '6px 10px',
+                            background: isDark ? 'rgba(59,130,246,0.16)' : '#eff6ff',
+                            border: '1px solid #93c5fd',
+                            fontSize: '11px',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '8px',
+                          }}
+                        >
+                          <span><strong>{stage.label}:</strong> {stage.narration}</span>
+                          {stage.rowDelta !== null && stage.rowDelta !== 0 && (
+                            <span style={{ fontWeight: 'bold', fontSize: '10px', color: stage.rowDelta < 0 ? '#b91c1c' : '#15803d', whiteSpace: 'nowrap' }}>
+                              {stage.rowDelta > 0 ? `+${stage.rowDelta}` : stage.rowDelta} rows
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Intermediate Result Table Preview (capped at 50 rows) */}
+                        <div style={{ flex: 1, overflow: 'auto', border: '1px solid var(--w95-dark-gray, #808080)' }}>
+                          <table className="win95-grid" style={{ width: '100%', fontSize: '10px', borderCollapse: 'collapse' }}>
+                            <thead>
+                              <tr style={{ position: 'sticky', top: 0, background: 'var(--w95-gray, #c0c0c0)' }}>
+                                {stage.columns.map((col, ci) => (
+                                  <th key={ci} style={{ padding: '3px 6px', textAlign: 'left', whiteSpace: 'nowrap' }}>{col}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {stage.rows.map((r, ri) => (
+                                <tr key={ri}>
+                                  {(Array.isArray(r) ? r : []).map((cell, ci) => (
+                                    <td key={ci} style={{ padding: '2px 6px', whiteSpace: 'nowrap' }}>
+                                      {cell === null || cell === undefined ? <i style={{ opacity: 0.55 }}>NULL</i> : String(cell)}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                              {stage.rows.length === 0 && (
+                                <tr>
+                                  <td colSpan={Math.max(1, stage.columns.length)} style={{ textAlign: 'center', padding: '12px', opacity: 0.7 }}>
+                                    0 rows remaining at this stage.
+                                  </td>
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
+
               {activeTab === 'tree' && (
                 /* Tab 1: Visual Execution Tree with Depth Indentation & Branch Connectors */
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>

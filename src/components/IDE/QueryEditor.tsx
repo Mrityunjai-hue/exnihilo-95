@@ -38,6 +38,7 @@ interface QueryEditorProps {
   schemaTables?:      Record<string, string[]>;
   errorLocation?:     SqlErrorLocation | null;
   wrapLines?:         boolean;
+  studioTheme?:       'dark' | 'light';
 }
 
 // Custom Windows 95 IDE Syntax Theme
@@ -162,6 +163,32 @@ const macModernNeonHighlightStyle = HighlightStyle.define([
   },
 ]);
 
+// Calm Neutral Dark SQL Syntax Theme (ExNihilo SQL Studio Option A)
+const studioDarkHighlightStyle = HighlightStyle.define([
+  { tag: [tags.keyword, tags.controlKeyword, tags.definitionKeyword], color: '#7aa2f7', fontWeight: '500' },
+  { tag: [tags.function(tags.variableName), tags.standard(tags.variableName)], color: '#67e8f9', fontWeight: '500' },
+  { tag: [tags.string, tags.special(tags.string), tags.character], color: '#86efac', fontWeight: '400' },
+  { tag: [tags.number, tags.integer, tags.float], color: '#fcd34d', fontWeight: '400' },
+  { tag: [tags.compareOperator, tags.arithmeticOperator, tags.logicOperator], color: '#94a3b8' },
+  { tag: tags.typeName, color: '#93c5fd', fontWeight: '500' },
+  { tag: [tags.comment, tags.lineComment, tags.blockComment], color: '#64748b', fontStyle: 'italic' },
+  { tag: [tags.punctuation, tags.bracket], color: '#94a3b8' },
+  { tag: [tags.variableName, tags.propertyName], color: '#e5e7eb' },
+]);
+
+// Clean Light Precision SQL Syntax Theme (ExNihilo SQL Studio Option B)
+const studioLightHighlightStyle = HighlightStyle.define([
+  { tag: [tags.keyword, tags.controlKeyword, tags.definitionKeyword], color: '#2563eb', fontWeight: '500' },
+  { tag: [tags.function(tags.variableName), tags.standard(tags.variableName)], color: '#7c3aed', fontWeight: '500' },
+  { tag: [tags.string, tags.special(tags.string), tags.character], color: '#059669', fontWeight: '400' },
+  { tag: [tags.number, tags.integer, tags.float], color: '#b45309', fontWeight: '400' },
+  { tag: [tags.compareOperator, tags.arithmeticOperator, tags.logicOperator], color: '#475569' },
+  { tag: tags.typeName, color: '#1d4ed8', fontWeight: '500' },
+  { tag: [tags.comment, tags.lineComment, tags.blockComment], color: '#9ca3af', fontStyle: 'italic' },
+  { tag: [tags.punctuation, tags.bracket], color: '#64748b' },
+  { tag: [tags.variableName, tags.propertyName], color: '#1f2937' },
+]);
+
 // Custom StateEffect & StateField for rendering inline SQL error squiggles
 const setErrorDecorationEffect = StateEffect.define<SqlErrorLocation | null>();
 
@@ -205,11 +232,12 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
   schemaTables,
   errorLocation,
   wrapLines = false,
+  studioTheme,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const { activeTheme } = useTheme();
-  const isDark = activeTheme === 'macos-glass' || activeTheme === 'win95-noir';
+  const isDark = studioTheme ? studioTheme === 'dark' : activeTheme === 'macos-glass' || activeTheme === 'win95-noir';
   const [selectionPill, setSelectionPill] = useState<{ text: string; lines: number; top: number; left: number } | null>(null);
   const [cursorHud, setCursorHud] = useState<{ line: number; col: number }>({ line: 1, col: 1 });
 
@@ -320,7 +348,15 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
         history(),
         ...(wrapLines ? [EditorView.lineWrapping] : []),
         getSqlDialectExtension(dialect, schemaTables),
-        syntaxHighlighting(isDark ? macModernNeonHighlightStyle : win95SqlHighlightStyle),
+        syntaxHighlighting(
+          studioTheme === 'dark'
+            ? studioDarkHighlightStyle
+            : studioTheme === 'light'
+              ? studioLightHighlightStyle
+              : isDark
+                ? macModernNeonHighlightStyle
+                : win95SqlHighlightStyle
+        ),
         autocompletion({
           override: [createSqlCompletionSource(schemaTables)],
           defaultKeymap: true,
@@ -362,10 +398,10 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
             fontVariantLigatures: 'none',
             fontFeatureSettings: '"liga" 0, "calt" 0',
           },
-          '.cm-content': { caretColor: isDark ? '#00f0ff' : 'var(--w95-editor-text, #000000)' },
-          '.cm-cursor': { borderLeftColor: isDark ? '#00f0ff' : 'var(--w95-editor-text, #000000)', borderLeftWidth: '2px' },
-          '.cm-activeLine': { backgroundColor: isDark ? 'rgba(0, 240, 255, 0.08)' : 'rgba(0, 0, 128, 0.12)' },
-          '.cm-activeLineGutter': { backgroundColor: isDark ? 'rgba(0, 240, 255, 0.18)' : 'var(--w95-gray, #d4d0c8)', color: isDark ? '#00f0ff' : null, fontWeight: 'bold' },
+          '.cm-content': { caretColor: studioTheme ? (studioTheme === 'dark' ? '#e5e7eb' : '#111827') : isDark ? '#00f0ff' : 'var(--w95-editor-text, #000000)' },
+          '.cm-cursor': { borderLeftColor: studioTheme ? (studioTheme === 'dark' ? '#e5e7eb' : '#111827') : isDark ? '#00f0ff' : 'var(--w95-editor-text, #000000)', borderLeftWidth: '2px' },
+          '.cm-activeLine': { backgroundColor: studioTheme ? 'transparent' : isDark ? 'rgba(0, 240, 255, 0.08)' : 'rgba(0, 0, 128, 0.12)' },
+          '.cm-activeLineGutter': { backgroundColor: studioTheme ? 'transparent' : isDark ? 'rgba(0, 240, 255, 0.18)' : 'var(--w95-gray, #d4d0c8)', color: studioTheme ? null : isDark ? '#00f0ff' : null, fontWeight: studioTheme ? '400' : 'bold' },
           '.cm-gutters': { backgroundColor: isDark ? 'rgba(15, 23, 42, 0.75)' : 'var(--w95-gray, #ece9d8)', borderRight: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid var(--w95-dark-gray, #999)', color: isDark ? '#64748b' : 'var(--w95-dark-gray, #555)' },
           '.cm-selectionBackground': { backgroundColor: isDark ? 'rgba(0, 122, 255, 0.4)' : 'rgba(0, 0, 128, 0.25)' },
           '.cm-sql-error-squiggle': { textDecoration: 'underline wavy #d00000 2px', textDecorationSkipInk: 'none', backgroundColor: 'rgba(255, 0, 0, 0.12)' },
@@ -412,7 +448,7 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
       view.destroy();
       viewRef.current = null;
     };
-  }, [dialect, schemaTables, isDark]);
+  }, [dialect, schemaTables, isDark, studioTheme]);
 
   // Sync inline error squiggles on result/error changes
   useEffect(() => {
@@ -449,6 +485,7 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
       />
       {/* Embedded Status HUD Bar */}
       <div
+        className="cm-query-hud"
         style={{
           height: '22px',
           flexShrink: 0,

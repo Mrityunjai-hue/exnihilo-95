@@ -27,15 +27,25 @@ const securityHeaders = [
 
 const isDesktopStatic = process.env.DESKTOP_STATIC_EXPORT === "1";
 
+const webpackClientFallback = (config: { resolve?: { fallback?: Record<string, boolean> } }, ctx: { isServer: boolean }) => {
+  if (!ctx.isServer) {
+    config.resolve = config.resolve || {};
+    config.resolve.fallback = { ...(config.resolve.fallback || {}), fs: false };
+  }
+  return config;
+};
+
 const nextConfig: NextConfig = isDesktopStatic
   ? {
       output: "export",
       images: { unoptimized: true },
       serverExternalPackages: ["sql.js"],
+      webpack: webpackClientFallback,
     }
   : {
       output: process.env.DOCKER_BUILD === "1" ? "standalone" : undefined,
       serverExternalPackages: ["sql.js"],
+      webpack: webpackClientFallback,
       outputFileTracingIncludes: {
         "/api/execute": [
           "./node_modules/sql.js/dist/sql-wasm.wasm",
