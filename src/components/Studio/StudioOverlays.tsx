@@ -487,7 +487,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
       {tab === 'about' && (
         <StudioCard style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ex-text-primary)' }}>
-            ExNihilo SQL Studio v2.3.0
+            ExNihilo SQL Studio v2.3.1
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--ex-text-secondary)', lineHeight: 1.6 }}>
             Zero-config in-browser and desktop SQL IDE powered by SQLite WebAssembly (`sql.js`), AST relational synthesis, and Faker.js. All data stays 100% local in your browser or desktop app.

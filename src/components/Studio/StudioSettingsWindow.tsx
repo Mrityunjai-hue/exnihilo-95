@@ -678,7 +678,7 @@ export const StudioSettingsWindow: React.FC<StudioSettingsWindowProps> = ({
             {section === 'about' && (
               <StudioCard className="ex-settings-card">
                 <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--ex-text-primary)' }}>
-                  ExNihilo SQL Studio v2.3.0
+                  ExNihilo SQL Studio v2.3.1
                 </div>
                 <p className="ex-row-desc" style={{ lineHeight: 1.65, margin: 0 }}>
                   Zero-config in-browser and desktop SQL IDE powered by SQLite WebAssembly (sql.js), AST relational synthesis, cross-table invariant reconciliation, and Faker.js. Designed and built by Mrityunjai (@Mrityunjai-hue).
