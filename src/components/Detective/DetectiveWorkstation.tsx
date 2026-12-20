@@ -1060,21 +1060,26 @@ export const DetectiveWorkstation: React.FC<DetectiveWorkstationProps> = ({ onCl
                 className={`win95-button ${activeCaseId === 'case_blackwood_manor' ? 'active pressed' : ''}`}
                 onClick={() => handleSwitchCase('case_blackwood_manor')}
                 style={{
-                  padding: '6px 16px',
+                  padding: '6px 14px',
                   fontSize: '12px',
-                  fontWeight: 'bold',
+                  fontWeight: studioMode ? 500 : 'bold',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px',
-                  background: activeCaseId === 'case_blackwood_manor' ? 'var(--w95-title-active-bg, #000080)' : undefined,
-                  color: activeCaseId === 'case_blackwood_manor' ? '#ffffff' : undefined,
-                  border: activeCaseId === 'case_blackwood_manor' ? '2px solid var(--w95-accent-color, #000080)' : undefined,
+                  background: !studioMode && activeCaseId === 'case_blackwood_manor' ? 'var(--w95-title-active-bg, #000080)' : undefined,
+                  color: !studioMode && activeCaseId === 'case_blackwood_manor' ? '#ffffff' : undefined,
+                  border: !studioMode && activeCaseId === 'case_blackwood_manor' ? '2px solid var(--w95-accent-color, #000080)' : undefined,
                 }}
               >
-                <span>📁 CASE #1995-CR-0842: Blackwood Manor (Scottish Highlands)</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                  {studioMode ? (
+                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: activeCaseId === 'case_blackwood_manor' ? 'var(--ex-accent)' : 'var(--ex-text-muted)', flexShrink: 0 }} />
+                  ) : '📁'}
+                  <span>{studioMode ? 'Blackwood Manor' : 'CASE #1995-CR-0842: Blackwood Manor (Scottish Highlands)'}</span>
+                </span>
                 {activeCaseId === 'case_blackwood_manor' && (
-                  <span style={{ background: 'var(--w95-accent-color, #ff8000)', color: '#ffffff', fontSize: '9px', padding: '1px 6px', borderRadius: '2px', fontWeight: 'bold' }}>
-                    ACTIVE DOSSIER
+                  <span style={{ background: studioMode ? 'rgba(16, 185, 129, 0.14)' : 'var(--w95-accent-color, #ff8000)', color: studioMode ? 'var(--ex-accent)' : '#ffffff', fontSize: '10px', padding: '1px 7px', borderRadius: studioMode ? '999px' : '2px', fontWeight: 600 }}>
+                    Active
                   </span>
                 )}
               </button>
@@ -1082,21 +1087,26 @@ export const DetectiveWorkstation: React.FC<DetectiveWorkstationProps> = ({ onCl
                 className={`win95-button ${activeCaseId === 'case_clyde_shipyard' ? 'active pressed' : ''}`}
                 onClick={() => handleSwitchCase('case_clyde_shipyard')}
                 style={{
-                  padding: '6px 16px',
+                  padding: '6px 14px',
                   fontSize: '12px',
-                  fontWeight: 'bold',
+                  fontWeight: studioMode ? 500 : 'bold',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px',
-                  background: activeCaseId === 'case_clyde_shipyard' ? 'var(--w95-title-active-bg, #000080)' : undefined,
-                  color: activeCaseId === 'case_clyde_shipyard' ? '#ffffff' : undefined,
-                  border: activeCaseId === 'case_clyde_shipyard' ? '2px solid var(--w95-accent-color, #000080)' : undefined,
+                  background: !studioMode && activeCaseId === 'case_clyde_shipyard' ? 'var(--w95-title-active-bg, #000080)' : undefined,
+                  color: !studioMode && activeCaseId === 'case_clyde_shipyard' ? '#ffffff' : undefined,
+                  border: !studioMode && activeCaseId === 'case_clyde_shipyard' ? '2px solid var(--w95-accent-color, #000080)' : undefined,
                 }}
               >
-                <span>📁 CASE #1995-CR-1042: Clyde Naval Shipyard (Glasgow)</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                  {studioMode ? (
+                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: activeCaseId === 'case_clyde_shipyard' ? 'var(--ex-accent)' : 'var(--ex-text-muted)', flexShrink: 0 }} />
+                  ) : '📁'}
+                  <span>{studioMode ? 'Clyde Naval Shipyard' : 'CASE #1995-CR-1042: Clyde Naval Shipyard (Glasgow)'}</span>
+                </span>
                 {activeCaseId === 'case_clyde_shipyard' && (
-                  <span style={{ background: 'var(--w95-accent-color, #ff8000)', color: '#ffffff', fontSize: '9px', padding: '1px 6px', borderRadius: '2px', fontWeight: 'bold' }}>
-                    ACTIVE DOSSIER
+                  <span style={{ background: studioMode ? 'rgba(16, 185, 129, 0.14)' : 'var(--w95-accent-color, #ff8000)', color: studioMode ? 'var(--ex-accent)' : '#ffffff', fontSize: '10px', padding: '1px 7px', borderRadius: studioMode ? '999px' : '2px', fontWeight: 600 }}>
+                    Active
                   </span>
                 )}
               </button>
@@ -1104,21 +1114,26 @@ export const DetectiveWorkstation: React.FC<DetectiveWorkstationProps> = ({ onCl
                 className={`win95-button ${activeCaseId === 'case_wallstreet_phantom' ? 'active pressed' : ''}`}
                 onClick={() => handleSwitchCase('case_wallstreet_phantom')}
                 style={{
-                  padding: '6px 16px',
+                  padding: '6px 14px',
                   fontSize: '12px',
-                  fontWeight: 'bold',
+                  fontWeight: studioMode ? 500 : 'bold',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px',
-                  background: activeCaseId === 'case_wallstreet_phantom' ? 'var(--w95-title-active-bg, #000080)' : undefined,
-                  color: activeCaseId === 'case_wallstreet_phantom' ? '#ffffff' : undefined,
-                  border: activeCaseId === 'case_wallstreet_phantom' ? '2px solid var(--w95-accent-color, #000080)' : undefined,
+                  background: !studioMode && activeCaseId === 'case_wallstreet_phantom' ? 'var(--w95-title-active-bg, #000080)' : undefined,
+                  color: !studioMode && activeCaseId === 'case_wallstreet_phantom' ? '#ffffff' : undefined,
+                  border: !studioMode && activeCaseId === 'case_wallstreet_phantom' ? '2px solid var(--w95-accent-color, #000080)' : undefined,
                 }}
               >
-                <span>📁 CASE #1995-CR-1104: The Wall Street Phantom (Manhattan)</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                  {studioMode ? (
+                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: activeCaseId === 'case_wallstreet_phantom' ? 'var(--ex-accent)' : 'var(--ex-text-muted)', flexShrink: 0 }} />
+                  ) : '📁'}
+                  <span>{studioMode ? 'Wall Street Phantom' : 'CASE #1995-CR-1104: The Wall Street Phantom (Manhattan)'}</span>
+                </span>
                 {activeCaseId === 'case_wallstreet_phantom' && (
-                  <span style={{ background: 'var(--w95-accent-color, #ff8000)', color: '#ffffff', fontSize: '9px', padding: '1px 6px', borderRadius: '2px', fontWeight: 'bold' }}>
-                    ACTIVE DOSSIER
+                  <span style={{ background: studioMode ? 'rgba(16, 185, 129, 0.14)' : 'var(--w95-accent-color, #ff8000)', color: studioMode ? 'var(--ex-accent)' : '#ffffff', fontSize: '10px', padding: '1px 7px', borderRadius: studioMode ? '999px' : '2px', fontWeight: 600 }}>
+                    Active
                   </span>
                 )}
               </button>
@@ -1172,9 +1187,17 @@ export const DetectiveWorkstation: React.FC<DetectiveWorkstationProps> = ({ onCl
                       setActiveTab('terminal');
                       executeSql(`SELECT * FROM ${tbl};`, `Table: ${tbl}`);
                     }}
-                    style={{ padding: '4px 10px', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '6px' }}
+                    style={{ padding: '5px 11px', fontSize: '11.5px', display: 'inline-flex', alignItems: 'center', gap: '7px' }}
                   >
-                    📁 <span>{tbl}</span> ➔
+                    {studioMode ? (
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.65 }} aria-hidden="true">
+                        <rect x="3" y="3" width="18" height="18" rx="2" />
+                        <line x1="3" y1="9" x2="21" y2="9" />
+                        <line x1="9" y1="21" x2="9" y2="9" />
+                      </svg>
+                    ) : '📁'}
+                    <span style={{ fontFamily: studioMode ? 'var(--ex-font-mono)' : undefined }}>{tbl}</span>
+                    <span style={{ opacity: 0.55 }}>→</span>
                   </button>
                 ))}
               </div>

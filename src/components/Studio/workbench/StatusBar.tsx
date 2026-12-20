@@ -1,0 +1,165 @@
+/**
+ * StatusBar.tsx — VS Code-grade 30px bottom status bar
+ *
+ * Left: Sidebar toggle (Ctrl+B), Diagnostics counter, Query status & timing
+ * Right: Ln/Col, Spaces: 2, UTF-8, Dialect picker (upward popover), Panel toggle,
+ *        Active Theme/Extensions badge, Theme flip, Classic Win95 switch
+ */
+
+'use client';
+
+import React from 'react';
+import type { Dialect } from '../../../engine/parser';
+import { StudioDropdown, StudioSwitch } from '../ui';
+
+const DIALECT_OPTS: { value: Dialect; label: string; badge?: string }[] = [
+  { value: 'PostgreSQL', label: 'PostgreSQL', badge: 'PG' },
+  { value: 'MySQL', label: 'MySQL', badge: '8.0' },
+  { value: 'SQLite', label: 'SQLite', badge: 'WASM' },
+  { value: 'SSMS', label: 'SQL Server', badge: 'T-SQL' },
+];
+
+export interface StatusBarProps {
+  isEditorView: boolean;
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
+  panelOpen: boolean;
+  onTogglePanel: () => void;
+  isRunning: boolean;
+  hasError: boolean;
+  execMs: number | null;
+  tableCount: number;
+  rowsPerTable: number;
+  cursorPos: { line: number; col: number };
+  errorCount: number;
+  warningCount: number;
+  onOpenProblems: () => void;
+  dialect: Dialect;
+  onDialectChange: (d: Dialect) => void;
+  activeThemeLabel: string;
+  activeThemeScheme: 'dark' | 'light';
+  onOpenThemes: () => void;
+  onToggleQuickTheme: () => void;
+  onSwitchToClassic: () => void;
+}
+
+export const StatusBar: React.FC<StatusBarProps> = ({
+  isEditorView,
+  sidebarOpen,
+  onToggleSidebar,
+  panelOpen,
+  onTogglePanel,
+  isRunning,
+  hasError,
+  execMs,
+  tableCount,
+  rowsPerTable,
+  cursorPos,
+  errorCount,
+  warningCount,
+  onOpenProblems,
+  dialect,
+  onDialectChange,
+  activeThemeLabel,
+  activeThemeScheme,
+  onOpenThemes,
+  onToggleQuickTheme,
+  onSwitchToClassic,
+}) => (
+  <footer className="ex-statusbar">
+    <div className="ex-status-group">
+      {isEditorView && (
+        <button
+          type="button"
+          className={`ex-status-btn ex-status-icon-btn ${sidebarOpen ? 'is-active' : ''}`.trim()}
+          onClick={onToggleSidebar}
+          aria-label="Toggle Explorer Sidebar (Ctrl+B)"
+          title="Toggle Explorer Sidebar (Ctrl/Cmd+B)"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <line x1="9" y1="4" x2="9" y2="20" />
+          </svg>
+        </button>
+      )}
+
+      {isEditorView && (
+        <button
+          type="button"
+          className={`ex-status-btn ${errorCount > 0 ? 'has-err' : ''}`.trim()}
+          onClick={onOpenProblems}
+          title="Show SQL Problems & Diagnostics"
+        >
+          <span className="ex-status-diag">⊗ {errorCount}</span>
+          <span className="ex-status-diag">△ {warningCount}</span>
+        </button>
+      )}
+
+      <span className="ex-status-sep">·</span>
+      <span className="ex-status-ready">
+        <span className={`ex-status-dot ${isRunning ? 'busy' : hasError ? 'err' : ''}`.trim()} />
+        <span>{isRunning ? 'Executing…' : hasError ? 'Error' : 'Ready'}</span>
+      </span>
+
+      {execMs !== null && (
+        <>
+          <span className="ex-status-sep">·</span>
+          <span>{execMs.toFixed(0)} ms</span>
+        </>
+      )}
+
+      <span className="ex-status-sep">·</span>
+      <span>{tableCount} {tableCount === 1 ? 'table' : 'tables'}</span>
+      <span className="ex-status-sep">·</span>
+      <span>{rowsPerTable} rows/tbl</span>
+    </div>
+
+    <div className="ex-status-group">
+      {isEditorView && (
+        <>
+          <span className="ex-status-metric">Ln {cursorPos.line}, Col {cursorPos.col}</span>
+          <span className="ex-status-meta">Spaces: 2</span>
+          <span className="ex-status-meta">UTF-8</span>
+          <StudioDropdown<Dialect>
+            value={dialect}
+            options={DIALECT_OPTS}
+            onChange={onDialectChange}
+            placement="top"
+            align="right"
+            compact
+            ariaLabel="SQL dialect"
+            className="ex-status-dialect"
+          />
+          <button
+            type="button"
+            className="ex-status-btn"
+            onClick={onTogglePanel}
+            title="Toggle results panel (Ctrl/Cmd+J)"
+          >
+            {panelOpen ? 'Hide Panel' : 'Show Panel'}
+          </button>
+          <span className="ex-status-sep">·</span>
+        </>
+      )}
+
+      <button
+        type="button"
+        className="ex-status-btn"
+        onClick={onOpenThemes}
+        title="Browse themes & extensions (Ctrl+Shift+X)"
+      >
+        {activeThemeLabel}
+      </button>
+
+      <button type="button" className="ex-link-btn" onClick={onToggleQuickTheme}>
+        {activeThemeScheme === 'dark' ? 'Light' : 'Dark'}
+      </button>
+
+      <StudioSwitch
+        checked={false}
+        onChange={(v) => v && onSwitchToClassic()}
+        label="Classic Win95"
+      />
+    </div>
+  </footer>
+);

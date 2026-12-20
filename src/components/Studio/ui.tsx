@@ -64,10 +64,12 @@ export const StudioPill: React.FC<StudioPillProps> = ({ tone = 'neutral', childr
 export const StudioBadge = StudioPill;
 
 /* ── 3. StudioInput & StudioTextarea ──────────────────────────────────────── */
-export const StudioInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({
-  className = '',
-  ...props
-}) => <input className={`ex-input ${className}`.trim()} {...props} />;
+export const StudioInput = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
+  ({ className = '', ...props }, ref) => (
+    <input ref={ref} className={`ex-input ${className}`.trim()} {...props} />
+  )
+);
+StudioInput.displayName = 'StudioInput';
 
 export const StudioTextarea: React.FC<React.TextareaHTMLAttributes<HTMLTextAreaElement>> = ({
   className = '',
@@ -91,6 +93,7 @@ export interface StudioDropdownProps<T extends string | number = string> {
   tone?: 'default' | 'accent';
   compact?: boolean;
   align?: 'left' | 'right';
+  placement?: 'bottom' | 'top';
   className?: string;
   menuWidth?: number;
 }
@@ -104,6 +107,7 @@ export function StudioDropdown<T extends string | number = string>({
   tone = 'default',
   compact = false,
   align = 'left',
+  placement = 'bottom',
   className = '',
   menuWidth,
 }: StudioDropdownProps<T>) {
@@ -162,7 +166,7 @@ export function StudioDropdown<T extends string | number = string>({
       {open && (
         <div
           role="listbox"
-          className={`ex-dropdown-menu ${align === 'right' ? 'is-right' : ''}`.trim()}
+          className={`ex-dropdown-menu ${align === 'right' ? 'is-right' : ''} ${placement === 'top' ? 'is-top' : ''}`.trim()}
           style={menuWidth ? { minWidth: menuWidth } : undefined}
         >
           {options.map((opt) => {
@@ -467,6 +471,7 @@ export const StudioDrawer: React.FC<StudioDrawerProps> = ({
 export interface StudioRailItemProps {
   active?: boolean;
   label: string;
+  badge?: number;
   onClick: () => void;
   children: React.ReactNode;
 }
@@ -474,6 +479,7 @@ export interface StudioRailItemProps {
 export const StudioRailItem: React.FC<StudioRailItemProps> = ({
   active = false,
   label,
+  badge,
   onClick,
   children,
 }) => (
@@ -486,6 +492,9 @@ export const StudioRailItem: React.FC<StudioRailItemProps> = ({
     onClick={onClick}
   >
     {children}
+    {typeof badge === 'number' && badge > 0 && (
+      <span className="ex-rail-badge" aria-hidden="true">{badge > 99 ? '99+' : badge}</span>
+    )}
   </button>
 );
 
@@ -500,6 +509,131 @@ export const StudioToast: React.FC<StudioToastProps> = ({ message, tone = 'neutr
   return (
     <div className={`ex-toast ex-toast-${tone}`.trim()} role="status">
       {message}
+    </div>
+  );
+};
+
+/* ── 14. StudioAccordionSection (VS Code Explorer Sections) ───────────────── */
+export interface StudioAccordionSectionProps {
+  title: string;
+  count?: number;
+  defaultOpen?: boolean;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}
+
+export const StudioAccordionSection: React.FC<StudioAccordionSectionProps> = ({
+  title,
+  count,
+  defaultOpen = true,
+  actions,
+  children,
+}) => {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className={`ex-accordion ${open ? 'is-open' : ''}`.trim()}>
+      <div className="ex-accordion-head">
+        <button
+          type="button"
+          className="ex-accordion-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 140ms ease' }}
+            aria-hidden="true"
+          >
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+          <span>{title}</span>
+          {typeof count === 'number' && <span className="ex-accordion-count">{count}</span>}
+        </button>
+        {actions && <div className="ex-accordion-actions">{actions}</div>}
+      </div>
+      {open && <div className="ex-accordion-body">{children}</div>}
+    </div>
+  );
+};
+
+/* ── 15. StudioContextMenu (Viewport-Clamped Custom Right-Click Menu) ─────── */
+export interface StudioContextMenuItem {
+  id: string;
+  label: string;
+  shortcut?: string;
+  danger?: boolean;
+  disabled?: boolean;
+  dividerBefore?: boolean;
+  onSelect: () => void;
+}
+
+export interface StudioContextMenuProps {
+  x: number;
+  y: number;
+  items: StudioContextMenuItem[];
+  onClose: () => void;
+}
+
+export const StudioContextMenu: React.FC<StudioContextMenuProps> = ({
+  x,
+  y,
+  items,
+  onClose,
+}) => {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
+
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const left = Math.min(Math.max(8, x), Math.max(8, vw - 220));
+  const top = Math.min(Math.max(8, y), Math.max(8, vh - Math.max(120, items.length * 32 + 20)));
+
+  return (
+    <div
+      ref={ref}
+      role="menu"
+      className="ex-context-menu"
+      style={{ left, top }}
+    >
+      {items.map((item) => (
+        <React.Fragment key={item.id}>
+          {item.dividerBefore && <div className="ex-context-divider" role="separator" />}
+          <button
+            type="button"
+            role="menuitem"
+            disabled={item.disabled}
+            className={`ex-context-item ${item.danger ? 'is-danger' : ''}`.trim()}
+            onClick={() => {
+              item.onSelect();
+              onClose();
+            }}
+          >
+            <span>{item.label}</span>
+            {item.shortcut && <span className="ex-context-kbd">{item.shortcut}</span>}
+          </button>
+        </React.Fragment>
+      ))}
     </div>
   );
 };

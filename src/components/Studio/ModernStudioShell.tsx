@@ -1,17 +1,14 @@
 /**
- * ModernStudioShell.tsx — Unified Flagship ExNihilo SQL Studio
+ * ModernStudioShell.tsx — ExNihilo SQL Studio VS Code / Cursor Workbench & Marketplace
  *
- * Every single screen, dialog, dropdown, drawer, and workflow lives natively inside
- * the Studio Design System (`studio.css` + `ui.tsx`):
- * - SQL Studio (Editor, Schema Tree, Data | Chart | Steps | Explain)
- * - Schema Diagram (Interactive ERD)
- * - Challenge Arena (Practice 130+, Mock Interview, PvP Friends, Stats & Streak)
- * - SQL Noir Case Files (Detective)
- * - SQL Reference & Dictionary
- * - Data, Starter Worlds & Time-Travel Snapshots
- * - AI Copilot Slide-Over Drawer, Dialect Translator, Share Modal, Settings & ⌘K
- * - Custom StudioDropdown everywhere (zero native OS <select> popups)
- * - Classic Windows 95 Desktop stays optional behind the bottom-right toggle switch
+ * Composes focused workbench modules:
+ * - ExplorerPanel (Tables w/ Dark+Light type parity, History, Snippets)
+ * - EditorGroup (1 or 2 side-by-side panes via Ctrl+\, flush 36px tabs, context menu)
+ * - StatusBar (Sidebar toggle, Problems count, Ln/Col, Spaces, UTF-8, Dialect, Theme)
+ * - QuickOpenModal (Ctrl+P files/tables/history/snippets, > commands)
+ * - StudioExtensionsView (Ctrl+Shift+X Marketplace & live-preview Theme Store)
+ *
+ * Leaves `src/engine/` and Classic Windows 95 Mode 100% untouched.
  */
 
 'use client';
@@ -36,6 +33,18 @@ import {
   type LogicalStepStage,
 } from '../../engine/logical_stepper';
 import { STARTER_WORLDS, type StarterWorld } from '../../data/starterWorlds';
+import { useSnippetsStorage } from '../../hooks/useSnippetsStorage';
+import { useExtensionsStore } from '../../extensions/useExtensionsStore';
+import { themeTokensToStyle } from '../../extensions/themeEngine';
+import type { ProSnippetItem } from '../../extensions/packs/snippetsPackPro';
+import type { QueryHistoryEntry } from '../../extensions/types';
+import {
+  appendHistoryEntry,
+  loadWorkbenchState,
+  saveWorkbenchState,
+  DEFAULT_STUDIO_SQL,
+} from '../../utils/workbenchStorage';
+import { analyzeSqlDiagnostics } from '../../utils/sqlDiagnostics';
 import { ExNihiloLogo } from '../Brand/ExNihiloLogo';
 import {
   AlertHexIcon,
@@ -43,16 +52,11 @@ import {
   RunTriangleIcon,
   TablesArtifactIcon,
 } from '../Brand/ExIcons';
-import { QueryEditor } from '../IDE/QueryEditor';
 import {
-  StudioBadge,
   StudioButton,
   StudioDropdown,
   StudioEmptyState,
-  StudioInput,
-  StudioModal,
   StudioRailItem,
-  StudioSwitch,
   StudioTabs,
   StudioToast,
 } from './ui';
@@ -67,27 +71,20 @@ import { StudioChallengesView, type StudioArenaTab } from './views/StudioChallen
 import { StudioDetectiveView } from './views/StudioDetectiveView';
 import { StudioDictionaryView } from './views/StudioDictionaryView';
 import { StudioDataView } from './views/StudioDataView';
+import { StudioExtensionsView } from './views/StudioExtensionsView';
+import { ExplorerPanel } from './workbench/ExplorerPanel';
+import { EditorGroup, type StudioTabView } from './workbench/EditorGroup';
+import { StatusBar } from './workbench/StatusBar';
+import { QuickOpenModal, type QuickOpenItem } from './workbench/QuickOpenModal';
 
-export type StudioThemeMode = 'dark' | 'light';
-export type StudioView = 'editor' | 'erd' | 'challenges' | 'detective' | 'dictionary' | 'data';
-export type StudioResultTab = 'data' | 'chart' | 'steps' | 'explain';
+export type StudioView = 'editor' | 'erd' | 'challenges' | 'detective' | 'dictionary' | 'data' | 'extensions';
+export type StudioResultTab = 'data' | 'chart' | 'steps' | 'explain' | 'problems';
 
-interface StudioQueryTab {
-  id: string;
-  title: string;
-  sql: string;
-  result: ExecutionSuccess | null;
-  error: string | null;
-  execMs: number | null;
+interface GroupState {
+  id: 'left' | 'right';
+  tabs: StudioTabView[];
+  activeTabId: string;
 }
-
-const DEFAULT_SQL = `SELECT c.name, COUNT(o.id) AS orders, ROUND(SUM(o.total_usd), 2) AS revenue
-FROM customers c
-JOIN orders o ON c.id = o.customer_id
-GROUP BY c.name
-ORDER BY revenue DESC;`;
-
-const STUDIO_THEME_KEY = 'exnihilo_studio_theme';
 
 const DIALECT_OPTIONS: { value: Dialect; label: string; badge?: string }[] = [
   { value: 'PostgreSQL', label: 'PostgreSQL', badge: 'PG' },
@@ -103,28 +100,46 @@ export interface ModernStudioShellProps {
 export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   onSwitchToClassic,
 }) => {
-  const [studioTheme, setStudioTheme] = useState<StudioThemeMode>(() => {
-    if (typeof window === 'undefined') return 'dark';
-    return localStorage.getItem(STUDIO_THEME_KEY) === 'light' ? 'light' : 'dark';
-  });
+  const initialWb = useMemo(() => loadWorkbenchState(), []);
+  const extStore = useExtensionsStore();
+  const { snippets } = useSnippetsStorage();
+
   const [activeView, setActiveView] = useState<StudioView>('editor');
+  const [extInitialFilter, setExtInitialFilter] = useState<'all' | 'installed' | 'themes'>('all');
   const [arenaInitialTab, setArenaInitialTab] = useState<StudioArenaTab>('practice');
 
-  const [dialect, setDialect] = useState<Dialect>('PostgreSQL');
-  const [rowsPerTable, setRowsPerTable] = useState<number>(20);
-  const [wrapLines, setWrapLines] = useState<boolean>(false);
-  const [tabs, setTabs] = useState<StudioQueryTab[]>([
-    { id: 'tab_1', title: 'Query 1.sql', sql: DEFAULT_SQL, result: null, error: null, execMs: null },
-  ]);
-  const [activeTabId, setActiveTabId] = useState<string>('tab_1');
+  const [dialect, setDialect] = useState<Dialect>(initialWb.dialect);
+  const [rowsPerTable, setRowsPerTable] = useState<number>(initialWb.rowsPerTable);
+  const [fontSize, setFontSize] = useState<number>(initialWb.fontSize);
+  const [wrapLines, setWrapLines] = useState<boolean>(initialWb.wrapLines);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(initialWb.sidebarOpen);
+  const [sidebarWidth, setSidebarWidth] = useState<number>(initialWb.sidebarWidth);
+  const [panelOpen, setPanelOpen] = useState<boolean>(initialWb.panelOpen);
+  const [editorPct, setEditorPct] = useState<number>(initialWb.editorPct);
+  const [splitPct, setSplitPct] = useState<number>(initialWb.splitPct);
+  const [zenMode, setZenMode] = useState<boolean>(false);
+
+  const [groups, setGroups] = useState<GroupState[]>(() =>
+    initialWb.groups.map((g) => ({
+      id: g.id,
+      activeTabId: g.activeTabId,
+      tabs: g.tabs.map((t) => ({
+        ...t,
+        result: null,
+        error: null,
+        execMs: null,
+      })),
+    }))
+  );
+  const [activeGroupId, setActiveGroupId] = useState<'left' | 'right'>(initialWb.activeGroupId);
+  const [queryHistory, setQueryHistory] = useState<QueryHistoryEntry[]>(initialWb.queryHistory);
   const [resultTab, setResultTab] = useState<StudioResultTab>('data');
 
   const [tables, setTables] = useState<TableEntryDTO[]>([]);
-  const [catalogSnapshot, setCatalogSnapshot] = useState<any>({ tables: [] });
-  const [schemaFilter, setSchemaFilter] = useState<string>('');
+  const [catalogSnapshot, setCatalogSnapshot] = useState<{ tables: TableEntryDTO[] }>({ tables: [] });
   const [expandedTable, setExpandedTable] = useState<string | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
-  const [editorPct, setEditorPct] = useState<number>(37);
+  const [cursorPos, setCursorPos] = useState<{ line: number; col: number }>({ line: 1, col: 1 });
+  const [jumpTarget, setJumpTarget] = useState<{ line: number; col: number; nonce: number } | null>(null);
   const [sortCol, setSortCol] = useState<number | null>(null);
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
@@ -132,15 +147,18 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
   const [toast, setToast] = useState<{ msg: string; tone: 'neutral' | 'success' | 'danger' } | null>(null);
 
-  // Native Studio Overlays
-  const [isCmdOpen, setIsCmdOpen] = useState<boolean>(false);
-  const [cmdQuery, setCmdQuery] = useState<string>('');
+  // Lazy add-on pack data
+  const [extraWorlds, setExtraWorlds] = useState<StarterWorld[]>([]);
+  const [proSnippets, setProSnippets] = useState<ProSnippetItem[]>([]);
+
+  // Overlays
+  const [quickOpen, setQuickOpen] = useState<{ open: boolean; mode: 'files' | 'commands' }>({ open: false, mode: 'files' });
   const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
   const [isTranslateOpen, setIsTranslateOpen] = useState<boolean>(false);
   const [isShareOpen, setIsShareOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
 
-  // Steps & Explain state
+  // Steps & Explain
   const [logicalStages, setLogicalStages] = useState<LogicalStepStage[]>([]);
   const [logicalIdx, setLogicalIdx] = useState<number>(0);
   const [logicalReason, setLogicalReason] = useState<string | null>(null);
@@ -148,24 +166,105 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mainRef = useRef<HTMLElement>(null);
-  const activeTab = useMemo(
-    () => tabs.find((t) => t.id === activeTabId) || tabs[0],
-    [tabs, activeTabId]
+  const splitContainerRef = useRef<HTMLDivElement>(null);
+
+  // Extension feature flags
+  const erdEnabled = extStore.isEnabled('exnihilo.erd');
+  const arenaEnabled = extStore.isEnabled('exnihilo.arena');
+  const noirEnabled = extStore.isEnabled('exnihilo.noir');
+  const dictEnabled = extStore.isEnabled('exnihilo.dictionary');
+  const dataEnabled = extStore.isEnabled('exnihilo.data-worlds');
+  const copilotEnabled = extStore.isEnabled('exnihilo.copilot');
+  const translatorEnabled = extStore.isEnabled('exnihilo.translator');
+  const stepperEnabled = extStore.isEnabled('exnihilo.stepper');
+  const exportPackEnabled = extStore.isEnabled('exnihilo.export-pack');
+  const worldPackPlusEnabled = extStore.isEnabled('exnihilo.world-pack-plus');
+  const snippetsProEnabled = extStore.isEnabled('exnihilo.snippets-pro');
+  const commandCenterOn = extStore.isEnabled('exnihilo.polish-command-center');
+  const sparklinesOn = extStore.isEnabled('exnihilo.polish-sparklines');
+  const glassPolishOn = extStore.isEnabled('exnihilo.polish-glass');
+  const focusDimmerOn = extStore.isEnabled('exnihilo.polish-focus-dimmer');
+  const codeLensOn = extStore.isEnabled('exnihilo.polish-codelens');
+
+  const effectiveTheme = extStore.effectiveTheme;
+  const studioTheme = effectiveTheme.scheme;
+  const themeStyle = useMemo(
+    () => themeTokensToStyle(effectiveTheme.tokens) as React.CSSProperties,
+    [effectiveTheme.tokens]
   );
 
-  const setTheme = useCallback((next: StudioThemeMode) => {
-    setStudioTheme(next);
-    try { localStorage.setItem(STUDIO_THEME_KEY, next); } catch {}
-  }, []);
+  // Active group & active tab
+  const activeGroup = useMemo(
+    () => groups.find((g) => g.id === activeGroupId) || groups[0],
+    [groups, activeGroupId]
+  );
+  const activeTab = useMemo(
+    () => activeGroup.tabs.find((t) => t.id === activeGroup.activeTabId) || activeGroup.tabs[0],
+    [activeGroup]
+  );
 
-  const toggleTheme = useCallback(() => {
-    setTheme(studioTheme === 'dark' ? 'light' : 'dark');
-  }, [studioTheme, setTheme]);
-
+  // Sync theme scheme to document root
   useEffect(() => {
     document.documentElement.setAttribute('data-studio-theme', studioTheme);
     return () => { document.documentElement.removeAttribute('data-studio-theme'); };
   }, [studioTheme]);
+
+  // Lazy-load optional packs ONLY when installed/enabled
+  useEffect(() => {
+    if (!worldPackPlusEnabled) {
+      setExtraWorlds([]);
+      return;
+    }
+    let alive = true;
+    import('../../extensions/packs/worldPackPlus').then((m) => {
+      if (alive) setExtraWorlds(m.EXPANDED_WORLDS as StarterWorld[]);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [worldPackPlusEnabled]);
+
+  useEffect(() => {
+    if (!snippetsProEnabled) {
+      setProSnippets([]);
+      return;
+    }
+    let alive = true;
+    import('../../extensions/packs/snippetsPackPro').then((m) => {
+      if (alive) setProSnippets(m.PRO_SNIPPETS);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [snippetsProEnabled]);
+
+  // Persist workbench layout & SQL text (debounced, never stores raw rows)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      saveWorkbenchState({
+        schemaVersion: 2,
+        dialect,
+        rowsPerTable,
+        fontSize,
+        wrapLines,
+        sidebarOpen,
+        sidebarWidth,
+        panelOpen,
+        editorPct,
+        splitPct,
+        activeGroupId,
+        groups: groups.map((g) => ({
+          id: g.id,
+          activeTabId: g.activeTabId,
+          tabs: g.tabs.map((tab) => ({
+            id: tab.id,
+            title: tab.title,
+            sql: tab.sql,
+            lastRunSql: tab.lastRunSql,
+            pinned: tab.pinned,
+          })),
+        })),
+        queryHistory,
+      });
+    }, 350);
+    return () => clearTimeout(t);
+  }, [dialect, rowsPerTable, fontSize, wrapLines, sidebarOpen, sidebarWidth, panelOpen, editorPct, splitPct, activeGroupId, groups, queryHistory]);
 
   const flashNotice = useCallback((msg: string, tone: 'neutral' | 'success' | 'danger' = 'neutral') => {
     setToast({ msg, tone });
@@ -177,8 +276,8 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   const refreshCatalog = useCallback(() => {
     try {
       const snap = sqlWorkerClient.getCatalogSnapshot();
-      setCatalogSnapshot(snap);
       const list = Array.isArray(snap?.tables) ? snap.tables : [];
+      setCatalogSnapshot({ tables: list });
       setTables(list);
       setExpandedTable((prev) => {
         if (prev && list.some((t: TableEntryDTO) => t.tableName === prev)) return prev;
@@ -192,60 +291,223 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     refreshCatalog();
   }, [refreshCatalog]);
 
-  const updateActiveTab = useCallback(
-    (patch: Partial<StudioQueryTab>) => {
-      setTabs((prev) => prev.map((t) => (t.id === activeTab.id ? { ...t, ...patch } : t)));
+  // Debounced live SQL diagnostics (read-only AST check)
+  const [diagnostics, setDiagnostics] = useState(() => analyzeSqlDiagnostics(activeTab.sql, dialect));
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDiagnostics(analyzeSqlDiagnostics(activeTab.sql, dialect));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [activeTab.sql, dialect]);
+
+  const errorCount = useMemo(() => diagnostics.filter((d) => d.severity === 'error').length, [diagnostics]);
+  const warningCount = useMemo(() => diagnostics.filter((d) => d.severity === 'warning').length, [diagnostics]);
+
+  const updateTabInGroup = useCallback(
+    (groupId: 'left' | 'right', tabId: string, patch: Partial<StudioTabView>) => {
+      setGroups((prev) =>
+        prev.map((g) =>
+          g.id === groupId
+            ? { ...g, tabs: g.tabs.map((t) => (t.id === tabId ? { ...t, ...patch } : t)) }
+            : g
+        )
+      );
     },
-    [activeTab.id]
+    []
+  );
+
+  const updateActiveTab = useCallback(
+    (patch: Partial<StudioTabView>) => {
+      updateTabInGroup(activeGroup.id, activeTab.id, patch);
+    },
+    [activeGroup.id, activeTab.id, updateTabInGroup]
   );
 
   const runQuery = useCallback(
-    async (sqlOverride?: string) => {
-      const targetSql = (sqlOverride ?? activeTab.sql).trim();
+    async (sqlOverride?: string, targetGroupId?: 'left' | 'right', targetTabId?: string) => {
+      const gId = targetGroupId || activeGroup.id;
+      const g = groups.find((x) => x.id === gId) || activeGroup;
+      const tId = targetTabId || g.activeTabId;
+      const tabObj = g.tabs.find((x) => x.id === tId) || g.tabs[0];
+      const targetSql = (sqlOverride ?? tabObj.sql).trim();
       if (!targetSql) return;
+
       setIsRunning(true);
+      setPanelOpen(true);
       setSortCol(null);
+      if (resultTab === 'problems') setResultTab('data');
+
       const t0 = performance.now();
       try {
         const res = await sqlWorkerClient.execute(targetSql, dialect, { rowsPerTable });
         const elapsed = performance.now() - t0;
         if (res.ok) {
-          updateActiveTab({ result: res, error: null, execMs: elapsed });
+          updateTabInGroup(gId, tId, { result: res, error: null, execMs: elapsed, lastRunSql: tabObj.sql });
+          setQueryHistory((prev) =>
+            appendHistoryEntry(prev, { sql: targetSql, dialect, execMs: elapsed, rowCount: res.rowCount, ok: true })
+          );
           refreshCatalog();
           setLogicalStages([]);
           setExplainLines([]);
           setLogicalReason(null);
         } else {
-          updateActiveTab({ result: null, error: res.message || 'Query execution failed.', execMs: elapsed });
+          updateTabInGroup(gId, tId, { result: null, error: res.message || 'Query execution failed.', execMs: elapsed, lastRunSql: tabObj.sql });
+          setQueryHistory((prev) =>
+            appendHistoryEntry(prev, { sql: targetSql, dialect, execMs: elapsed, rowCount: 0, ok: false })
+          );
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        updateActiveTab({ result: null, error: msg, execMs: performance.now() - t0 });
+        updateTabInGroup(gId, tId, { result: null, error: msg, execMs: performance.now() - t0 });
       } finally {
         setIsRunning(false);
       }
     },
-    [activeTab.sql, dialect, rowsPerTable, refreshCatalog, updateActiveTab]
+    [activeGroup, dialect, groups, refreshCatalog, resultTab, rowsPerTable, updateTabInGroup]
   );
 
   const openQueryInStudio = useCallback(
     (sql: string, title?: string, autoRun = true) => {
-      const id = `tab_${Date.now()}`;
-      setTabs((prev) => [...prev, { id, title: title || `Query ${prev.length + 1}.sql`, sql, result: null, error: null, execMs: null }]);
-      setActiveTabId(id);
+      const id = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+      const gId = activeGroup.id;
+      setGroups((prev) =>
+        prev.map((g) =>
+          g.id === gId
+            ? {
+                ...g,
+                activeTabId: id,
+                tabs: [
+                  ...g.tabs,
+                  { id, title: title || `Query ${g.tabs.length + 1}.sql`, sql, result: null, error: null, execMs: null },
+                ],
+              }
+            : g
+        )
+      );
       setActiveView('editor');
       setResultTab('data');
       if (autoRun) {
-        setTimeout(() => runQuery(sql), 20);
+        setPanelOpen(true);
+        setTimeout(() => runQuery(sql, gId, id), 25);
       }
     },
-    [runQuery]
+    [activeGroup.id, runQuery]
   );
 
-  // Lazy-compute Logical Steps & Explain Plan only when those tabs are opened
+  const handleNewTab = useCallback((groupId: 'left' | 'right') => {
+    const id = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+    setGroups((prev) =>
+      prev.map((g) =>
+        g.id === groupId
+          ? {
+              ...g,
+              activeTabId: id,
+              tabs: [...g.tabs, { id, title: `Query ${g.tabs.length + 1}.sql`, sql: '', result: null, error: null, execMs: null }],
+            }
+          : g
+      )
+    );
+    setActiveGroupId(groupId);
+  }, []);
+
+  const handleCloseTab = useCallback((groupId: 'left' | 'right', tabId: string) => {
+    setGroups((prev) => {
+      const g = prev.find((x) => x.id === groupId);
+      if (!g) return prev;
+      const nextTabs = g.tabs.filter((t) => t.id !== tabId);
+      if (nextTabs.length === 0) {
+        if (prev.length <= 1) return prev;
+        const remaining = prev.filter((x) => x.id !== groupId);
+        setActiveGroupId(remaining[0].id);
+        return remaining;
+      }
+      const nextActive = g.activeTabId === tabId ? nextTabs[nextTabs.length - 1].id : g.activeTabId;
+      return prev.map((x) => (x.id === groupId ? { ...x, tabs: nextTabs, activeTabId: nextActive } : x));
+    });
+  }, []);
+
+  const handleCloseOthers = useCallback((groupId: 'left' | 'right', keepId: string) => {
+    setGroups((prev) =>
+      prev.map((g) =>
+        g.id === groupId
+          ? { ...g, activeTabId: keepId, tabs: g.tabs.filter((t) => t.id === keepId || t.pinned) }
+          : g
+      )
+    );
+  }, []);
+
+  const handleCloseRight = useCallback((groupId: 'left' | 'right', fromId: string) => {
+    setGroups((prev) =>
+      prev.map((g) => {
+        if (g.id !== groupId) return g;
+        const ordered = [...g.tabs].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+        const idx = ordered.findIndex((t) => t.id === fromId);
+        const kept = ordered.filter((t, i) => i <= idx || t.pinned);
+        const nextActive = kept.some((t) => t.id === g.activeTabId) ? g.activeTabId : kept[kept.length - 1].id;
+        return { ...g, tabs: kept, activeTabId: nextActive };
+      })
+    );
+  }, []);
+
+  const handleDuplicateTab = useCallback((groupId: 'left' | 'right', tabId: string) => {
+    setGroups((prev) =>
+      prev.map((g) => {
+        if (g.id !== groupId) return g;
+        const src = g.tabs.find((t) => t.id === tabId);
+        if (!src) return g;
+        const id = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        return {
+          ...g,
+          activeTabId: id,
+          tabs: [...g.tabs, { ...src, id, pinned: false, title: `${src.title.replace(/\.sql$/i, '')} copy.sql` }],
+        };
+      })
+    );
+  }, []);
+
+  const handleReorderTabs = useCallback((groupId: 'left' | 'right', fromId: string, toId: string) => {
+    setGroups((prev) =>
+      prev.map((g) => {
+        if (g.id !== groupId) return g;
+        const arr = [...g.tabs];
+        const fromIdx = arr.findIndex((t) => t.id === fromId);
+        const toIdx = arr.findIndex((t) => t.id === toId);
+        if (fromIdx === -1 || toIdx === -1) return g;
+        const [moved] = arr.splice(fromIdx, 1);
+        arr.splice(toIdx, 0, moved);
+        return { ...g, tabs: arr };
+      })
+    );
+  }, []);
+
+  const handleSplitRight = useCallback(() => {
+    if (groups.length >= 2) {
+      setActiveGroupId('right');
+      return;
+    }
+    const copyId = `tab_${Date.now()}_r`;
+    const copyTab: StudioTabView = {
+      ...activeTab,
+      id: copyId,
+      pinned: false,
+      title: activeTab.title,
+    };
+    setGroups((prev) => [...prev, { id: 'right', tabs: [copyTab], activeTabId: copyId }]);
+    setActiveGroupId('right');
+    if (typeof window !== 'undefined' && window.innerWidth < 1180) {
+      setSidebarOpen(false);
+    }
+  }, [activeTab, groups.length]);
+
+  const handleCloseSplitGroup = useCallback(() => {
+    setGroups((prev) => prev.slice(0, 1));
+    setActiveGroupId('left');
+  }, []);
+
+  // Lazy-compute Logical Steps & Explain Plan only when visible
   useEffect(() => {
     if (activeView !== 'editor') return;
-    if (resultTab === 'steps' && activeTab.sql.trim() && logicalStages.length === 0 && !logicalReason) {
+    if (resultTab === 'steps' && stepperEnabled && activeTab.sql.trim() && logicalStages.length === 0 && !logicalReason) {
       let alive = true;
       runLogicalStepPipeline(activeTab.sql, async (stageSql) => {
         const exec = await sqlWorkerClient.execute(stageSql, dialect);
@@ -278,20 +540,61 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
       });
       return () => { alive = false; };
     }
-  }, [activeView, resultTab, activeTab.sql, dialect, logicalStages.length, logicalReason, explainLines.length]);
+  }, [activeView, resultTab, stepperEnabled, activeTab.sql, dialect, logicalStages.length, logicalReason, explainLines.length]);
 
-  // Global shortcuts
+  const openDisabledNotice = useCallback((name: string) => {
+    flashNotice(`${name} is disabled — re-enable it in Extensions (Ctrl+Shift+X).`, 'neutral');
+  }, [flashNotice]);
+
+  // Global IDE keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+
+      if (e.key === 'Escape' && zenMode) {
+        setZenMode(false);
+        return;
+      }
+      if (mod && key === 'k') {
         e.preventDefault();
-        setIsCmdOpen((v) => !v);
-        setCmdQuery('');
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
+        setQuickOpen((v) => ({ open: !v.open, mode: 'commands' }));
+      } else if (mod && e.shiftKey && key === 'p') {
         e.preventDefault();
-        setIsCopilotOpen((v) => !v);
-      } else if (activeView === 'editor' && (e.key === 'F5' || ((e.metaKey || e.ctrlKey) && e.key === 'Enter'))) {
-        if (!isCmdOpen && !isCopilotOpen && !isSettingsOpen && !isTranslateOpen && !isShareOpen) {
+        setQuickOpen({ open: true, mode: 'commands' });
+      } else if (mod && key === 'p') {
+        e.preventDefault();
+        setQuickOpen({ open: true, mode: 'files' });
+      } else if (mod && e.shiftKey && key === 'x') {
+        e.preventDefault();
+        setActiveView('extensions');
+      } else if (mod && key === 'i') {
+        e.preventDefault();
+        if (copilotEnabled) setIsCopilotOpen((v) => !v);
+        else openDisabledNotice('AI Copilot');
+      } else if (mod && e.key === '\\') {
+        if (activeView === 'editor') {
+          e.preventDefault();
+          if (groups.length < 2) handleSplitRight();
+          else handleCloseSplitGroup();
+        }
+      } else if (mod && e.altKey && key === 'z') {
+        e.preventDefault();
+        setZenMode((v) => !v);
+      } else if (mod && key === 'j' && activeView === 'editor') {
+        e.preventDefault();
+        setPanelOpen((v) => !v);
+      } else if (mod && key === 'b' && activeView === 'editor') {
+        e.preventDefault();
+        setSidebarOpen((v) => !v);
+      } else if (mod && (e.key === '=' || e.key === '+')) {
+        e.preventDefault();
+        setFontSize((s) => Math.min(20, s + 1));
+      } else if (mod && e.key === '-') {
+        e.preventDefault();
+        setFontSize((s) => Math.max(11, s - 1));
+      } else if (activeView === 'editor' && (e.key === 'F5' || (mod && e.key === 'Enter'))) {
+        if (!quickOpen.open && !isCopilotOpen && !isSettingsOpen && !isTranslateOpen && !isShareOpen) {
           e.preventDefault();
           runQuery();
         }
@@ -299,22 +602,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeView, isCmdOpen, isCopilotOpen, isSettingsOpen, isTranslateOpen, isShareOpen, runQuery]);
-
-  const handleNewTab = (title?: string, sql = '') => {
-    const newId = `tab_${Date.now()}`;
-    setTabs((prev) => [...prev, { id: newId, title: title || `Query ${prev.length + 1}.sql`, sql, result: null, error: null, execMs: null }]);
-    setActiveTabId(newId);
-    setResultTab('data');
-  };
-
-  const handleCloseTab = (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
-    if (tabs.length <= 1) return;
-    const next = tabs.filter((t) => t.id !== id);
-    setTabs(next);
-    if (activeTabId === id) setActiveTabId(next[next.length - 1].id);
-  };
+  }, [activeView, copilotEnabled, groups.length, handleCloseSplitGroup, handleSplitRight, isCopilotOpen, isSettingsOpen, isShareOpen, isTranslateOpen, openDisabledNotice, quickOpen.open, runQuery, zenMode]);
 
   const handleLoadWorld = async (world: StarterWorld) => {
     try {
@@ -333,8 +621,8 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     try {
       await sqlWorkerClient.reset();
       refreshCatalog();
-      setTabs([{ id: 'tab_1', title: 'Query 1.sql', sql: DEFAULT_SQL, result: null, error: null, execMs: null }]);
-      setActiveTabId('tab_1');
+      setGroups([{ id: 'left', activeTabId: 'tab_1', tabs: [{ id: 'tab_1', title: 'Query 1.sql', sql: DEFAULT_STUDIO_SQL, result: null, error: null, execMs: null }] }]);
+      setActiveGroupId('left');
       setLogicalStages([]);
       setExplainLines([]);
       setIsSettingsOpen(false);
@@ -395,14 +683,30 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     }
   };
 
-  const handleSplitterMouseDown = (e: React.MouseEvent) => {
+  const handleExportPro = async (format: 'md' | 'sql' | 'jsonl' | 'html') => {
+    if (!activeTab.result) return;
+    const mod = await import('../../extensions/packs/exportPack');
+    const cols = activeTab.result.columns;
+    const rows = activeTab.result.rows;
+    const base = activeTab.title.replace(/\.sql$/i, '') || 'results';
+    if (format === 'md') {
+      mod.downloadTextFile(`${base}.md`, mod.formatAsMarkdown(cols, rows), 'text/markdown');
+    } else if (format === 'sql') {
+      mod.downloadTextFile(`${base}_inserts.sql`, mod.formatAsSqlInserts(cols, rows, base), 'text/sql');
+    } else if (format === 'jsonl') {
+      mod.downloadTextFile(`${base}.jsonl`, mod.formatAsJsonLines(cols, rows), 'application/x-ndjson');
+    } else {
+      mod.downloadTextFile(`${base}.html`, mod.formatAsHtmlReport(cols, rows, activeTab.title), 'text/html');
+    }
+    flashNotice(`Exported ${base}.${format}`, 'success');
+  };
+
+  const handleSidebarResizeMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
-    const container = mainRef.current;
-    if (!container) return;
-    const rect = container.getBoundingClientRect();
+    const startX = e.clientX;
+    const startW = sidebarWidth;
     const onMove = (ev: MouseEvent) => {
-      const pct = ((ev.clientY - rect.top) / Math.max(1, rect.height)) * 100;
-      setEditorPct(Math.max(22, Math.min(72, pct)));
+      setSidebarWidth(Math.max(184, Math.min(420, startW + (ev.clientX - startX))));
     };
     const onUp = () => {
       window.removeEventListener('mousemove', onMove);
@@ -412,18 +716,53 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     window.addEventListener('mouseup', onUp);
   };
 
-  const filteredTables = useMemo(() => {
-    const q = schemaFilter.trim().toLowerCase();
-    if (!q) return tables;
-    return tables.filter(
-      (t) =>
-        t.tableName.toLowerCase().includes(q) ||
-        t.columns.some((c) => c.name.toLowerCase().includes(q))
-    );
-  }, [tables, schemaFilter]);
+  const handleSplitResizeMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const rect = splitContainerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const onMove = (ev: MouseEvent) => {
+      const pct = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 100;
+      setSplitPct(Math.max(25, Math.min(75, pct)));
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  const handleSplitterMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const rect = mainRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const onMove = (ev: MouseEvent) => {
+      const pct = ((ev.clientY - rect.top) / Math.max(1, rect.height)) * 100;
+      setEditorPct(Math.max(22, Math.min(74, pct)));
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
 
   const resultCols = useMemo(() => activeTab.result?.columns || [], [activeTab.result]);
   const rawRows = useMemo(() => activeTab.result?.rows || [], [activeTab.result]);
+
+  const numericMaxByCol = useMemo(() => {
+    const map: Record<number, number> = {};
+    if (!sparklinesOn || rawRows.length === 0) return map;
+    resultCols.forEach((col, i) => {
+      if (col.toLowerCase().endsWith('id')) return;
+      const sample = rawRows.slice(0, 20).map((r) => r[i]).filter((v) => v !== null && v !== undefined);
+      if (sample.length > 0 && sample.every((v) => typeof v !== 'boolean' && Number.isFinite(Number(v)))) {
+        map[i] = Math.max(...rawRows.map((r) => Math.abs(Number(r[i]) || 0)), 1);
+      }
+    });
+    return map;
+  }, [sparklinesOn, resultCols, rawRows]);
 
   const displayRows = useMemo(() => {
     if (sortCol === null) return rawRows;
@@ -440,10 +779,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     });
   }, [rawRows, sortCol, sortDir]);
 
-  const summaryLine = useMemo(
-    () => summarizeResultStory(resultCols, rawRows),
-    [resultCols, rawRows]
-  );
+  const summaryLine = useMemo(() => summarizeResultStory(resultCols, rawRows), [resultCols, rawRows]);
 
   const chartData = useMemo(() => {
     if (!resultCols.length || !rawRows.length) return null;
@@ -470,34 +806,110 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     return map;
   }, [tables]);
 
-  const commands = useMemo(
-    () => [
-      { id: 'view-editor', label: 'Go to SQL Studio', hint: 'View', action: () => { setActiveView('editor'); setIsCmdOpen(false); } },
-      { id: 'view-erd', label: 'Go to Schema Diagram (ERD)', hint: 'View', action: () => { setActiveView('erd'); setIsCmdOpen(false); } },
-      { id: 'view-challenges', label: 'Go to SQL Challenge Arena (130+ Problems)', hint: 'Arena', action: () => { setArenaInitialTab('practice'); setActiveView('challenges'); setIsCmdOpen(false); } },
-      { id: 'view-interview', label: 'Start Mock SQL Interview', hint: 'Arena', action: () => { setArenaInitialTab('interview'); setActiveView('challenges'); setIsCmdOpen(false); } },
-      { id: 'view-pvp', label: 'Open Friend PvP Duel Arena', hint: 'Arena', action: () => { setArenaInitialTab('pvp'); setActiveView('challenges'); setIsCmdOpen(false); } },
-      { id: 'view-detective', label: 'Go to SQL Noir Case Files', hint: 'Cases', action: () => { setActiveView('detective'); setIsCmdOpen(false); } },
-      { id: 'view-dict', label: 'Go to SQL Dictionary & Reference', hint: 'Docs', action: () => { setActiveView('dictionary'); setIsCmdOpen(false); } },
-      { id: 'view-data', label: 'Go to Data, Starter Worlds & Snapshots', hint: 'Data', action: () => { setActiveView('data'); setIsCmdOpen(false); } },
-      { id: 'run', label: 'Run Query', hint: 'F5', action: () => { setActiveView('editor'); setIsCmdOpen(false); runQuery(); } },
-      { id: 'format', label: 'Format SQL', hint: 'Beautify', action: () => { updateActiveTab({ sql: formatSql(activeTab.sql) }); setIsCmdOpen(false); } },
-      { id: 'copilot', label: 'Open AI Copilot Drawer', hint: '⌘I', action: () => { setIsCmdOpen(false); setIsCopilotOpen(true); } },
-      { id: 'translate', label: 'Translate SQL Dialect', hint: dialect, action: () => { setIsCmdOpen(false); setIsTranslateOpen(true); } },
-      { id: 'share', label: 'Share Query Link', hint: 'URL', action: () => { setIsCmdOpen(false); setIsShareOpen(true); } },
-      { id: 'import', label: 'Import CSV / TSV / JSON / SQLite', hint: 'Local', action: () => { setIsCmdOpen(false); fileInputRef.current?.click(); } },
-      { id: 'settings', label: 'Open Settings & API Keys', hint: 'Config', action: () => { setIsCmdOpen(false); setIsSettingsOpen(true); } },
-      { id: 'theme', label: `Switch to ${studioTheme === 'dark' ? 'Light' : 'Dark'} Mode`, hint: 'Theme', action: () => { toggleTheme(); setIsCmdOpen(false); } },
-      { id: 'classic', label: 'Switch to Classic Windows 95 Desktop', hint: 'Legacy', action: () => { setIsCmdOpen(false); onSwitchToClassic(); } },
-    ],
-    [activeTab.sql, dialect, onSwitchToClassic, runQuery, studioTheme, toggleTheme, updateActiveTab]
+  const tableNames = useMemo(() => tables.map((t) => t.tableName), [tables]);
+
+  const syntaxColors = useMemo(
+    () => ({
+      keyword: effectiveTheme.tokens.synKeyword,
+      fn: effectiveTheme.tokens.synFn,
+      string: effectiveTheme.tokens.synString,
+      number: effectiveTheme.tokens.synNumber,
+      operator: effectiveTheme.tokens.synOperator,
+      comment: effectiveTheme.tokens.synComment,
+    }),
+    [effectiveTheme.tokens]
   );
 
-  const filteredCommands = useMemo(() => {
-    const q = cmdQuery.trim().toLowerCase();
-    if (!q) return commands;
-    return commands.filter((c) => c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q));
-  }, [commands, cmdQuery]);
+  const quickOpenItems = useMemo<QuickOpenItem[]>(() => {
+    const list: QuickOpenItem[] = [];
+    // Open tabs
+    groups.forEach((g) =>
+      g.tabs.forEach((t) => {
+        list.push({
+          id: `tab:${g.id}:${t.id}`,
+          label: t.title,
+          detail: g.id === 'right' ? 'Right split pane' : 'Active workspace tab',
+          badge: 'Tab',
+          kind: 'tab',
+          action: () => {
+            setActiveView('editor');
+            setActiveGroupId(g.id);
+            setGroups((prev) => prev.map((x) => (x.id === g.id ? { ...x, activeTabId: t.id } : x)));
+          },
+        });
+      })
+    );
+    // Tables
+    tables.forEach((t) => {
+      list.push({
+        id: `tbl:${t.tableName}`,
+        label: t.tableName,
+        detail: `${t.columns.length} columns`,
+        badge: 'Table',
+        kind: 'table',
+        action: () => openQueryInStudio(`SELECT * FROM "${t.tableName}" LIMIT 50;`, `${t.tableName}.sql`, true),
+      });
+    });
+    // History
+    queryHistory.slice(0, 15).forEach((h) => {
+      list.push({
+        id: `hist:${h.id}`,
+        label: h.sql.replace(/\s+/g, ' ').slice(0, 64),
+        detail: `${h.dialect} · ${h.rowCount} rows`,
+        badge: 'History',
+        kind: 'history',
+        action: () => openQueryInStudio(h.sql, 'history.sql', false),
+      });
+    });
+    // Snippets
+    [...snippets.map((s) => ({ id: s.id, name: s.name, sql: s.sql })), ...proSnippets.map((p) => ({ id: p.id, name: p.name, sql: p.sql }))].forEach((s) => {
+      list.push({
+        id: `snip:${s.id}`,
+        label: s.name,
+        badge: 'Snippet',
+        kind: 'snippet',
+        action: () => openQueryInStudio(s.sql, `${s.name.slice(0, 20).toLowerCase().replace(/\s+/g, '_')}.sql`, false),
+      });
+    });
+    // Commands
+    list.push(
+      { id: 'cmd:editor', label: 'Go to SQL Studio', badge: 'View', kind: 'command', action: () => setActiveView('editor') },
+      { id: 'cmd:ext', label: 'Open Extensions & Theme Marketplace', badge: 'Ctrl+Shift+X', kind: 'command', action: () => { setExtInitialFilter('all'); setActiveView('extensions'); } },
+      { id: 'cmd:themes', label: 'Browse Color Themes', badge: 'Store', kind: 'command', action: () => { setExtInitialFilter('themes'); setActiveView('extensions'); } },
+      ...(erdEnabled ? [{ id: 'cmd:erd', label: 'Go to Schema Diagram (ERD)', badge: 'View', kind: 'command' as const, action: () => setActiveView('erd') }] : []),
+      ...(arenaEnabled ? [{ id: 'cmd:arena', label: 'Go to SQL Challenge Arena', badge: 'Arena', kind: 'command' as const, action: () => { setArenaInitialTab('practice'); setActiveView('challenges'); } }] : []),
+      ...(arenaEnabled ? [{ id: 'cmd:pvp', label: 'Open Friend PvP Duel Arena', badge: 'Arena', kind: 'command' as const, action: () => { setArenaInitialTab('pvp'); setActiveView('challenges'); } }] : []),
+      ...(noirEnabled ? [{ id: 'cmd:noir', label: 'Go to SQL Noir Case Files', badge: 'Cases', kind: 'command' as const, action: () => setActiveView('detective') }] : []),
+      ...(dictEnabled ? [{ id: 'cmd:dict', label: 'Go to SQL Dictionary & Reference', badge: 'Docs', kind: 'command' as const, action: () => setActiveView('dictionary') }] : []),
+      ...(dataEnabled ? [{ id: 'cmd:data', label: 'Go to Data, Starter Worlds & Snapshots', badge: 'Data', kind: 'command' as const, action: () => setActiveView('data') }] : []),
+      { id: 'cmd:run', label: 'Run Query', badge: 'F5', kind: 'command', action: () => { setActiveView('editor'); runQuery(); } },
+      { id: 'cmd:split', label: groups.length < 2 ? 'Split Editor Right' : 'Close Split Editor', badge: 'Ctrl+\\', kind: 'command', action: () => { setActiveView('editor'); if (groups.length < 2) handleSplitRight(); else handleCloseSplitGroup(); } },
+      { id: 'cmd:format', label: 'Format SQL Document', badge: 'Shift+Alt+F', kind: 'command', action: () => updateActiveTab({ sql: formatSql(activeTab.sql) }) },
+      { id: 'cmd:zen', label: zenMode ? 'Exit Zen Mode' : 'Enter Zen Mode', badge: 'Ctrl+Alt+Z', kind: 'command', action: () => setZenMode((v) => !v) },
+      { id: 'cmd:sidebar', label: sidebarOpen ? 'Hide Explorer Sidebar' : 'Show Explorer Sidebar', badge: 'Ctrl+B', kind: 'command', action: () => setSidebarOpen((v) => !v) },
+      { id: 'cmd:panel', label: panelOpen ? 'Hide Results Panel' : 'Show Results Panel', badge: 'Ctrl+J', kind: 'command', action: () => setPanelOpen((v) => !v) },
+      { id: 'cmd:problems', label: 'Show SQL Problems & Diagnostics', badge: `${errorCount}E`, kind: 'command', action: () => { setActiveView('editor'); setPanelOpen(true); setResultTab('problems'); } },
+      ...(copilotEnabled ? [{ id: 'cmd:copilot', label: 'Open AI Copilot Drawer', badge: 'Ctrl+I', kind: 'command' as const, action: () => setIsCopilotOpen(true) }] : []),
+      ...(translatorEnabled ? [{ id: 'cmd:trans', label: 'Translate SQL Dialect', badge: dialect, kind: 'command' as const, action: () => setIsTranslateOpen(true) }] : []),
+      { id: 'cmd:share', label: 'Share Query Link', badge: 'URL', kind: 'command', action: () => setIsShareOpen(true) },
+      { id: 'cmd:import', label: 'Import CSV / TSV / JSON / SQLite', badge: 'Local', kind: 'command', action: () => fileInputRef.current?.click() },
+      { id: 'cmd:settings', label: 'Open Settings & Preferences', badge: 'Config', kind: 'command', action: () => setIsSettingsOpen(true) },
+      { id: 'cmd:theme', label: `Switch to ${studioTheme === 'dark' ? 'Light' : 'Dark'} Base Theme`, badge: 'Theme', kind: 'command', action: () => extStore.setActiveThemeId(studioTheme === 'dark' ? 'exnihilo.theme-clean-light' : 'exnihilo.theme-calm-dark') },
+      { id: 'cmd:classic', label: 'Switch to Classic Windows 95 Desktop', badge: 'Legacy', kind: 'command', action: () => onSwitchToClassic() }
+    );
+    return list;
+  }, [activeTab.sql, arenaEnabled, copilotEnabled, dataEnabled, dialect, dictEnabled, erdEnabled, errorCount, extStore, groups, handleCloseSplitGroup, handleSplitRight, noirEnabled, onSwitchToClassic, openQueryInStudio, panelOpen, proSnippets, queryHistory, runQuery, sidebarOpen, snippets, studioTheme, tables, translatorEnabled, updateActiveTab, zenMode]);
+
+  const resultTabItems = useMemo(
+    () => [
+      { id: 'data', label: 'Data' },
+      { id: 'chart', label: 'Chart' },
+      ...(stepperEnabled ? [{ id: 'steps', label: 'Steps' }] : []),
+      { id: 'explain', label: 'Explain' },
+      { id: 'problems', label: errorCount > 0 ? `Problems (${errorCount})` : warningCount > 0 ? `Problems (${warningCount})` : 'Problems' },
+    ],
+    [errorCount, stepperEnabled, warningCount]
+  );
 
   const viewLabel =
     activeView === 'editor'
@@ -510,12 +922,15 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
             ? 'Case Files'
             : activeView === 'dictionary'
               ? 'SQL Dictionary'
-              : 'Data & Worlds';
+              : activeView === 'extensions'
+                ? 'Extensions'
+                : 'Data & Worlds';
 
   return (
     <div
-      className="ex-studio"
+      className={`ex-studio ${glassPolishOn ? 'ex-glass-polish' : ''} ${zenMode ? 'is-zen' : ''}`.trim()}
       data-studio-theme={studioTheme}
+      style={themeStyle}
       onDragOver={(e) => { e.preventDefault(); setIsDraggingFile(true); }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setIsDraggingFile(false); }}
       onDrop={(e) => { e.preventDefault(); setIsDraggingFile(false); handleFiles(e.dataTransfer.files); }}
@@ -536,146 +951,190 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
         </div>
       )}
 
-      {/* ── Single 48px Unified Top Bar ───────────────────────────────────── */}
-      <header className="ex-topbar">
-        <div className="ex-brand">
-          <button
-            type="button"
-            className="ex-brand-trigger"
-            onClick={() => {
-              if (activeView === 'editor') setSidebarOpen((v) => !v);
-              else setActiveView('editor');
-            }}
-            title={activeView === 'editor' ? 'Toggle schema sidebar' : 'Return to SQL Studio'}
-            aria-label={activeView === 'editor' ? 'Toggle schema sidebar' : 'Return to SQL Studio'}
-          >
-            <ExNihiloLogo size={22} showText={false} />
-            <span className="ex-brand-wordmark">ExNihilo</span>
-          </button>
-          <span className="ex-crumb">
-            {activeView === 'editor' ? (
-              <>
-                <span>Workspace</span>
-                <span className="ex-crumb-sep">/</span>
-                <strong>default</strong>
-              </>
-            ) : (
-              <strong>{viewLabel}</strong>
-            )}
-          </span>
-          <StudioDropdown<Dialect>
-            compact
-            tone="accent"
-            ariaLabel="SQL Dialect"
-            value={dialect}
-            options={DIALECT_OPTIONS}
-            onChange={(d) => { setDialect(d); flashNotice(`Dialect set to ${d}`); }}
-          />
-        </div>
-
-        <div className="ex-topbar-actions">
-          {activeView === 'editor' && (
-            <>
-              <StudioButton variant="ghost" className="ex-topbar-btn" onClick={() => setIsTranslateOpen(true)}>
-                Translate
-              </StudioButton>
-              <StudioButton variant="ghost" className="ex-topbar-btn" onClick={() => setIsShareOpen(true)}>
-                Share
-              </StudioButton>
-            </>
-          )}
-          <StudioButton
-            variant="secondary"
-            className="ex-topbar-btn"
-            aria-label="Command palette"
-            onClick={() => { setIsCmdOpen(true); setCmdQuery(''); }}
-          >
-            <span>⌘K</span>
-          </StudioButton>
-          <StudioButton
-            variant="secondary"
-            className="ex-topbar-btn"
-            onClick={() => setIsCopilotOpen(true)}
-          >
-            <span>Copilot</span>
-          </StudioButton>
-          {activeView === 'editor' && (
-            <StudioButton
-              variant="primary"
-              className="ex-topbar-btn ex-run-btn"
-              onClick={() => runQuery()}
-              disabled={isRunning}
+      {/* ── Unified 48px Top Bar ──────────────────────────────────────────── */}
+      {!zenMode && (
+        <header className="ex-topbar">
+          <div className="ex-brand">
+            <button
+              type="button"
+              className="ex-brand-trigger"
+              onClick={() => {
+                if (activeView === 'editor') setSidebarOpen((v) => !v);
+                else setActiveView('editor');
+              }}
+              title={activeView === 'editor' ? 'Toggle Explorer sidebar (Ctrl+B)' : 'Return to SQL Studio'}
+              aria-label={activeView === 'editor' ? 'Toggle Explorer sidebar' : 'Return to SQL Studio'}
             >
-              {studioTheme === 'light' && <RunTriangleIcon size={10} color="currentColor" />}
-              <span>{isRunning ? 'Running…' : 'Run'}</span>
-            </StudioButton>
-          )}
-        </div>
-      </header>
+              <ExNihiloLogo size={22} showText={false} />
+              <span className="ex-brand-wordmark">ExNihilo</span>
+            </button>
+            <span className="ex-crumb">
+              {activeView === 'editor' ? (
+                <>
+                  <span>Workspace</span>
+                  <span className="ex-crumb-sep">/</span>
+                  <strong>default</strong>
+                </>
+              ) : (
+                <strong>{viewLabel}</strong>
+              )}
+            </span>
+            <StudioDropdown<Dialect>
+              compact
+              tone="accent"
+              ariaLabel="SQL Dialect"
+              value={dialect}
+              options={DIALECT_OPTIONS}
+              onChange={(d) => { setDialect(d); flashNotice(`Dialect set to ${d}`); }}
+            />
+          </div>
 
-      {/* ── Main Shell: 48px Activity Rail + Active Studio Screen ─────────── */}
-      <div className="ex-workspace">
-        <nav className="ex-rail" aria-label="Workspace navigation">
-          <div className="ex-rail-group">
-            <StudioRailItem active={activeView === 'editor'} label="SQL Studio" onClick={() => setActiveView('editor')}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="4 17 10 11 4 5" />
-                <line x1="12" y1="19" x2="20" y2="19" />
-              </svg>
-            </StudioRailItem>
-            <StudioRailItem active={activeView === 'erd'} label="Schema Diagram (ERD)" onClick={() => setActiveView('erd')}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="3" width="6" height="6" rx="1" />
-                <rect x="15" y="15" width="6" height="6" rx="1" />
-                <rect x="15" y="3" width="6" height="6" rx="1" />
-                <path d="M9 6h6" />
-                <path d="M6 9v6a3 3 0 0 0 3 3h6" />
-              </svg>
-            </StudioRailItem>
-            <StudioRailItem active={activeView === 'challenges'} label="Challenge Arena · Interview · PvP" onClick={() => setActiveView('challenges')}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-                <path d="M4 22h16" />
-                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-              </svg>
-            </StudioRailItem>
-            <StudioRailItem active={activeView === 'detective'} label="SQL Noir Case Files" onClick={() => setActiveView('detective')}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          {commandCenterOn && (
+            <button
+              type="button"
+              className="ex-command-center"
+              onClick={() => setQuickOpen({ open: true, mode: 'files' })}
+              aria-label="Open Quick Search"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="11" cy="11" r="8" />
                 <path d="m21 21-4.3-4.3" />
               </svg>
-            </StudioRailItem>
-            <StudioRailItem active={activeView === 'dictionary'} label="SQL Dictionary" onClick={() => setActiveView('dictionary')}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
-              </svg>
-            </StudioRailItem>
-            <StudioRailItem active={activeView === 'data'} label="Data, Starter Worlds & Snapshots" onClick={() => setActiveView('data')}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <ellipse cx="12" cy="5" rx="9" ry="3" />
-                <path d="M3 5v14a9 3 0 0 0 18 0V5" />
-                <path d="M3 12a9 3 0 0 0 18 0" />
-              </svg>
-            </StudioRailItem>
-          </div>
+              <span>Search tables, queries, commands…</span>
+              <span className="ex-kbd">⌘P</span>
+            </button>
+          )}
 
-          <div className="ex-rail-group">
-            <StudioRailItem active={isCopilotOpen} label="AI Copilot (⌘I)" onClick={() => setIsCopilotOpen(true)}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
-              </svg>
-            </StudioRailItem>
-            <StudioRailItem active={isSettingsOpen} label="Settings & Preferences" onClick={() => setIsSettingsOpen(true)}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
-              </svg>
-            </StudioRailItem>
+          <div className="ex-topbar-actions">
+            {activeView === 'editor' && (
+              <>
+                {translatorEnabled && (
+                  <StudioButton variant="ghost" className="ex-topbar-btn" onClick={() => setIsTranslateOpen(true)}>
+                    Translate
+                  </StudioButton>
+                )}
+                <StudioButton variant="ghost" className="ex-topbar-btn" onClick={() => setIsShareOpen(true)}>
+                  Share
+                </StudioButton>
+              </>
+            )}
+            <StudioButton
+              variant="secondary"
+              className="ex-topbar-btn"
+              aria-label="Command palette"
+              onClick={() => setQuickOpen({ open: true, mode: 'commands' })}
+            >
+              <span>⌘K</span>
+            </StudioButton>
+            {copilotEnabled && (
+              <StudioButton variant="secondary" className="ex-topbar-btn" onClick={() => setIsCopilotOpen(true)}>
+                <span>Copilot</span>
+              </StudioButton>
+            )}
+            {activeView === 'editor' && (
+              <StudioButton
+                variant="primary"
+                className="ex-topbar-btn ex-run-btn"
+                onClick={() => runQuery()}
+                disabled={isRunning}
+              >
+                {studioTheme === 'light' && <RunTriangleIcon size={10} color="currentColor" />}
+                <span>{isRunning ? 'Running…' : 'Run'}</span>
+              </StudioButton>
+            )}
           </div>
-        </nav>
+        </header>
+      )}
+
+      {/* ── Main Shell: 48px Activity Rail + Active Screen ────────────────── */}
+      <div className="ex-workspace">
+        {!zenMode && (
+          <nav className="ex-rail" aria-label="Workspace navigation">
+            <div className="ex-rail-group">
+              <StudioRailItem active={activeView === 'editor'} label="SQL Studio" onClick={() => setActiveView('editor')}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="4 17 10 11 4 5" />
+                  <line x1="12" y1="19" x2="20" y2="19" />
+                </svg>
+              </StudioRailItem>
+              {erdEnabled && (
+                <StudioRailItem active={activeView === 'erd'} label="Schema Diagram (ERD)" onClick={() => setActiveView('erd')}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="3" width="6" height="6" rx="1" />
+                    <rect x="15" y="15" width="6" height="6" rx="1" />
+                    <rect x="15" y="3" width="6" height="6" rx="1" />
+                    <path d="M9 6h6" />
+                    <path d="M6 9v6a3 3 0 0 0 3 3h6" />
+                  </svg>
+                </StudioRailItem>
+              )}
+              {arenaEnabled && (
+                <StudioRailItem active={activeView === 'challenges'} label="Challenge Arena · Interview · PvP" onClick={() => setActiveView('challenges')}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                    <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                    <path d="M4 22h16" />
+                    <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                    <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                    <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                  </svg>
+                </StudioRailItem>
+              )}
+              {noirEnabled && (
+                <StudioRailItem active={activeView === 'detective'} label="SQL Noir Case Files" onClick={() => setActiveView('detective')}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.3-4.3" />
+                  </svg>
+                </StudioRailItem>
+              )}
+              {dictEnabled && (
+                <StudioRailItem active={activeView === 'dictionary'} label="SQL Dictionary" onClick={() => setActiveView('dictionary')}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+                  </svg>
+                </StudioRailItem>
+              )}
+              {dataEnabled && (
+                <StudioRailItem active={activeView === 'data'} label="Data, Starter Worlds & Snapshots" onClick={() => setActiveView('data')}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <ellipse cx="12" cy="5" rx="9" ry="3" />
+                    <path d="M3 5v14a9 3 0 0 0 18 0V5" />
+                    <path d="M3 12a9 3 0 0 0 18 0" />
+                  </svg>
+                </StudioRailItem>
+              )}
+              <StudioRailItem
+                active={activeView === 'extensions'}
+                label="Extensions & Themes (Ctrl+Shift+X)"
+                onClick={() => { setExtInitialFilter('all'); setActiveView('extensions'); }}
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1.2" />
+                  <rect x="14" y="3" width="7" height="7" rx="1.2" />
+                  <rect x="3" y="14" width="7" height="7" rx="1.2" />
+                  <rect x="14" y="14" width="7" height="7" rx="1.2" />
+                </svg>
+              </StudioRailItem>
+            </div>
+
+            <div className="ex-rail-group">
+              {copilotEnabled && (
+                <StudioRailItem active={isCopilotOpen} label="AI Copilot (Ctrl+I)" onClick={() => setIsCopilotOpen(true)}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+                  </svg>
+                </StudioRailItem>
+              )}
+              <StudioRailItem active={isSettingsOpen} label="Settings & Preferences" onClick={() => setIsSettingsOpen(true)}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+                </svg>
+              </StudioRailItem>
+            </div>
+          </nav>
+        )}
 
         {/* Active View Content */}
         {activeView === 'erd' ? (
@@ -699,375 +1158,384 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
         ) : activeView === 'data' ? (
           <StudioDataView
             tables={tables}
+            extraWorlds={extraWorlds}
             onLoadWorld={handleLoadWorld}
             onTriggerImport={() => fileInputRef.current?.click()}
             onQueryTable={(name) => openQueryInStudio(`SELECT * FROM "${name}" LIMIT 50;`, `${name}.sql`, true)}
             onRefreshCatalog={refreshCatalog}
             onNotice={(msg) => flashNotice(msg, 'success')}
           />
+        ) : activeView === 'extensions' ? (
+          <StudioExtensionsView
+            installedMap={extStore.state.installed}
+            activeThemeId={extStore.state.activeThemeId}
+            previewThemeId={extStore.previewThemeId}
+            customThemes={extStore.state.customThemes}
+            initialFilter={extInitialFilter}
+            onPreviewTheme={extStore.setPreviewThemeId}
+            onActivateTheme={extStore.setActiveThemeId}
+            onInstall={extStore.installExtension}
+            onUninstall={(id) => { extStore.uninstallExtension(id); }}
+            onToggleEnabled={extStore.setExtensionEnabled}
+            onImportCustomTheme={extStore.installCustomTheme}
+            onNotice={flashNotice}
+          />
         ) : (
           <div style={{ flex: 1, minWidth: 0, display: 'flex', overflow: 'hidden' }}>
-            {sidebarOpen && (
-              <aside className="ex-sidebar">
-                <StudioInput
-                  placeholder="Filter schema..."
-                  value={schemaFilter}
-                  onChange={(e) => setSchemaFilter(e.target.value)}
-                  aria-label="Filter schema"
+            {!zenMode && sidebarOpen && (
+              <>
+                <ExplorerPanel
+                  width={sidebarWidth}
+                  tables={tables}
+                  expandedTable={expandedTable}
+                  onToggleTable={setExpandedTable}
+                  onQueryTable={(name) => {
+                    const q = `SELECT * FROM "${name}" LIMIT 50;`;
+                    updateActiveTab({ sql: q });
+                    runQuery(q);
+                  }}
+                  onOpenErd={() => setActiveView('erd')}
+                  erdEnabled={erdEnabled}
+                  history={queryHistory}
+                  onOpenHistoryQuery={(h, autoRun) => openQueryInStudio(h.sql, 'history.sql', autoRun)}
+                  onTogglePinHistory={(id) =>
+                    setQueryHistory((prev) => prev.map((h) => (h.id === id ? { ...h, pinned: !h.pinned } : h)))
+                  }
+                  onClearHistory={() => setQueryHistory((prev) => prev.filter((h) => h.pinned))}
+                  snippets={snippets}
+                  proSnippets={proSnippets}
+                  onOpenSnippet={(sql, title) => openQueryInStudio(sql, title, false)}
+                  onOpenMarketplaceSnippets={() => { setExtInitialFilter('all'); setActiveView('extensions'); }}
                 />
-                <div className="ex-section-label">
-                  <span>Tables</span>
-                </div>
-                <div className="ex-tree-scroll">
-                  {filteredTables.length === 0 ? (
-                    <div className="ex-sidebar-empty">
-                      Run any query and ExNihilo synthesizes matching tables here automatically.
-                    </div>
-                  ) : (
-                    filteredTables.map((t) => {
-                      const isOpen = expandedTable === t.tableName;
-                      const count = t.rowCount ?? t.columns.length;
-                      return (
-                        <div key={t.tableName} className="ex-tree-group">
-                          <button
-                            type="button"
-                            className="ex-tree-item"
-                            data-active={isOpen ? 'true' : 'false'}
-                            onClick={() => setExpandedTable(isOpen ? null : t.tableName)}
-                            onDoubleClick={() => {
-                              const q = `SELECT * FROM "${t.tableName}" LIMIT 50;`;
-                              updateActiveTab({ sql: q });
-                              runQuery(q);
-                            }}
-                          >
-                            <span className="ex-tree-label">
-                              <span className="ex-tree-chevron" aria-hidden="true">
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                                  {isOpen ? <path d="m6 9 6 6 6-6" /> : <path d="m9 6 6 6-6 6" />}
-                                </svg>
-                              </span>
-                              <TablesArtifactIcon size={13} />
-                              <span className="ex-tree-name">
-                                {t.tableName} <span className="ex-tree-paren">({count})</span>
-                              </span>
-                            </span>
-                          </button>
-                          {isOpen && (
-                            <div className="ex-tree-children">
-                              {t.columns.map((c) => (
-                                <div key={c.name} className="ex-tree-col">
-                                  <span className="ex-tree-col-name">
-                                    {studioTheme === 'dark' && <TablesArtifactIcon size={11} color="var(--ex-text-muted)" />}
-                                    <span>{c.name}</span>
-                                    {studioTheme === 'dark' && (
-                                      <span className="ex-tree-col-type">
-                                        [{(c.logicalType || c.sqliteType || 'text').toLowerCase()}]
-                                      </span>
-                                    )}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-                <div className="ex-sidebar-footer">
-                  <button type="button" className="ex-sidebar-link" onClick={() => setActiveView('erd')}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <rect x="3" y="3" width="6" height="6" rx="1" />
-                      <rect x="15" y="15" width="6" height="6" rx="1" />
-                      <rect x="15" y="3" width="6" height="6" rx="1" />
-                      <path d="M9 6h6" />
-                      <path d="M6 9v6a3 3 0 0 0 3 3h6" />
-                    </svg>
-                    <span>{studioTheme === 'light' ? 'Schema Diagram' : 'Visual ERD'}</span>
-                  </button>
-                </div>
-              </aside>
+                <div
+                  className="ex-sidebar-resizer"
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Resize explorer sidebar"
+                  title="Drag to resize · Double-click to reset"
+                  onMouseDown={handleSidebarResizeMouseDown}
+                  onDoubleClick={() => setSidebarWidth(256)}
+                />
+              </>
             )}
 
             <main ref={mainRef} className="ex-main">
-              <section className="ex-editor-pane" style={{ height: `${editorPct}%` }}>
-                <div className="ex-file-tabs" role="tablist">
-                  {tabs.map((tab) => (
-                    <div
-                      key={tab.id}
-                      role="tab"
-                      aria-selected={tab.id === activeTab.id}
-                      className="ex-file-tab"
-                      data-active={tab.id === activeTab.id ? 'true' : 'false'}
-                      onClick={() => setActiveTabId(tab.id)}
-                    >
-                      <span>{tab.title}</span>
-                      {tabs.length > 1 && (
-                        <button
-                          type="button"
-                          className="ex-tab-close"
-                          aria-label={`Close ${tab.title}`}
-                          onClick={(e) => handleCloseTab(e, tab.id)}
-                        >
-                          ×
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    className="ex-file-tab-add"
-                    onClick={() => handleNewTab()}
-                    aria-label="New query tab"
-                  >
-                    +
-                  </button>
-                </div>
+              {zenMode && (
+                <button type="button" className="ex-zen-exit" onClick={() => setZenMode(false)}>
+                  Exit Zen Mode (Esc)
+                </button>
+              )}
 
-                <div className="ex-editor-canvas">
-                  <QueryEditor
-                    value={activeTab.sql}
-                    onChange={(val) => updateActiveTab({ sql: val })}
-                    onRun={(sel) => runQuery(sel)}
-                    dialect={dialect}
-                    schemaTables={schemaMap}
-                    wrapLines={wrapLines}
-                    studioTheme={studioTheme}
-                  />
-                </div>
+              <section
+                ref={splitContainerRef}
+                className={`ex-editor-pane ex-split-container ${groups.length > 1 ? 'is-split' : ''}`.trim()}
+                style={{ height: !zenMode && panelOpen ? `${editorPct}%` : '100%' }}
+              >
+                {groups.map((g, gi) => (
+                  <React.Fragment key={g.id}>
+                    {gi === 1 && (
+                      <div
+                        className="ex-split-divider"
+                        role="separator"
+                        aria-orientation="vertical"
+                        aria-label="Resize split editors"
+                        onMouseDown={handleSplitResizeMouseDown}
+                        onDoubleClick={() => setSplitPct(50)}
+                      />
+                    )}
+                    <div
+                      className="ex-split-pane"
+                      style={groups.length > 1 ? { width: gi === 0 ? `${splitPct}%` : `${100 - splitPct}%` } : { width: '100%' }}
+                    >
+                      <EditorGroup
+                        groupId={g.id}
+                        isActiveGroup={g.id === activeGroup.id}
+                        isSplit={groups.length > 1}
+                        tabs={g.tabs}
+                        activeTabId={g.activeTabId}
+                        dialect={dialect}
+                        schemaTables={schemaMap}
+                        tableNames={tableNames}
+                        studioTheme={studioTheme}
+                        syntaxColors={syntaxColors}
+                        fontSize={fontSize}
+                        wrapLines={wrapLines}
+                        focusDimmer={focusDimmerOn}
+                        codeLens={codeLensOn}
+                        isRunning={isRunning}
+                        jumpTarget={jumpTarget}
+                        errorLocation={
+                          g.id === activeGroup.id && diagnostics[0]?.severity === 'error'
+                            ? { line: diagnostics[0].line, col: diagnostics[0].col, message: diagnostics[0].message }
+                            : null
+                        }
+                        onFocusGroup={() => setActiveGroupId(g.id)}
+                        onSelectTab={(tabId) => {
+                          setActiveGroupId(g.id);
+                          setGroups((prev) => prev.map((x) => (x.id === g.id ? { ...x, activeTabId: tabId } : x)));
+                        }}
+                        onNewTab={() => handleNewTab(g.id)}
+                        onCloseTab={(tabId) => handleCloseTab(g.id, tabId)}
+                        onCloseOthers={(tabId) => handleCloseOthers(g.id, tabId)}
+                        onCloseRight={(tabId) => handleCloseRight(g.id, tabId)}
+                        onRenameTab={(tabId, title) => updateTabInGroup(g.id, tabId, { title })}
+                        onTogglePinTab={(tabId) => {
+                          const found = g.tabs.find((t) => t.id === tabId);
+                          updateTabInGroup(g.id, tabId, { pinned: !found?.pinned });
+                        }}
+                        onDuplicateTab={(tabId) => handleDuplicateTab(g.id, tabId)}
+                        onReorderTabs={(fromId, toId) => handleReorderTabs(g.id, fromId, toId)}
+                        onSplitRight={handleSplitRight}
+                        onCloseGroup={groups.length > 1 ? handleCloseSplitGroup : undefined}
+                        onChangeSql={(sql) => updateTabInGroup(g.id, g.activeTabId, { sql })}
+                        onRun={(sel) => runQuery(sel, g.id, g.activeTabId)}
+                        onFormat={() => {
+                          const current = g.tabs.find((t) => t.id === g.activeTabId);
+                          if (current) updateTabInGroup(g.id, current.id, { sql: formatSql(current.sql) });
+                        }}
+                        onCursorChange={(line, col) => {
+                          if (g.id === activeGroup.id) setCursorPos({ line, col });
+                        }}
+                      />
+                    </div>
+                  </React.Fragment>
+                ))}
               </section>
 
-              <div className="ex-splitter" onMouseDown={handleSplitterMouseDown} role="separator" aria-orientation="horizontal" />
-
-              <section className="ex-results-pane">
-                <StudioTabs<StudioResultTab>
-                  activeId={resultTab}
-                  onChange={setResultTab}
-                  items={[
-                    { id: 'data', label: 'Data' },
-                    { id: 'chart', label: 'Chart' },
-                    { id: 'steps', label: 'Steps' },
-                    { id: 'explain', label: 'Explain' },
-                  ]}
-                />
-
-                {activeTab.error ? (
-                  <div className="ex-error-box">
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
-                      <AlertHexIcon size={14} color="var(--ex-danger)" />
-                      <span>Query Error</span>
-                    </span>
-                    <div style={{ marginTop: 4 }}>{activeTab.error}</div>
-                  </div>
-                ) : resultTab === 'data' ? (
-                  rawRows.length === 0 ? (
-                    <StudioEmptyState
-                      icon={<TablesArtifactIcon size={24} color="var(--ex-text-muted)" />}
-                      title="Ready to run"
-                      description="Press Run or Ctrl/Cmd+Enter — missing tables and realistic relational rows are synthesized automatically in memory."
-                      action={
-                        <StudioButton variant="secondary" size="sm" onClick={() => runQuery()}>
-                          <RunTriangleIcon size={10} />
-                          <span>Run Sample Query</span>
-                        </StudioButton>
+              {!zenMode && panelOpen && (
+                <>
+                  <div className="ex-splitter" onMouseDown={handleSplitterMouseDown} role="separator" aria-orientation="horizontal" />
+                  <section className="ex-results-pane">
+                    <StudioTabs
+                      activeId={resultTab}
+                      onChange={(id) => setResultTab(id as StudioResultTab)}
+                      items={resultTabItems}
+                      trailing={
+                        resultTab === 'data' && exportPackEnabled && activeTab.result ? (
+                          <div className="ex-export-bar">
+                            <button type="button" className="ex-export-btn" onClick={() => handleExportPro('md')}>MD</button>
+                            <button type="button" className="ex-export-btn" onClick={() => handleExportPro('sql')}>SQL</button>
+                            <button type="button" className="ex-export-btn" onClick={() => handleExportPro('jsonl')}>JSONL</button>
+                            <button type="button" className="ex-export-btn" onClick={() => handleExportPro('html')}>HTML</button>
+                          </div>
+                        ) : undefined
                       }
                     />
-                  ) : (
-                    <>
-                      {summaryLine && (
-                        <div className="ex-summary-strip">
-                          <span>{summaryLine}</span>
+
+                    {resultTab === 'problems' ? (
+                      <div className="ex-problems-list">
+                        {diagnostics.length === 0 ? (
+                          <StudioEmptyState
+                            icon={<TablesArtifactIcon size={20} color="var(--ex-accent)" />}
+                            title="No problems detected"
+                            description={`Syntax checks run locally offline for ${dialect}.`}
+                          />
+                        ) : (
+                          diagnostics.map((d) => (
+                            <button
+                              key={d.id}
+                              type="button"
+                              className={`ex-problem-row is-${d.severity}`}
+                              onClick={() => setJumpTarget({ line: d.line, col: d.col, nonce: Date.now() })}
+                            >
+                              <span className="ex-problem-icon">{d.severity === 'error' ? '⊗' : '△'}</span>
+                              <span className="ex-problem-msg">{d.message}</span>
+                              <span className="ex-problem-loc">Ln {d.line}, Col {d.col}</span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    ) : activeTab.error ? (
+                      <div style={{ padding: 20 }}>
+                        <div className="ex-error-banner">
+                          <AlertHexIcon size={16} color="var(--ex-danger)" />
+                          <span style={{ whiteSpace: 'pre-wrap' }}>{activeTab.error}</span>
                         </div>
-                      )}
-                      <div className="ex-table-wrap">
-                        <table className="ex-table">
-                          <thead>
-                            <tr>
-                              {resultCols.map((col, idx) => {
-                                const sampleVal = rawRows.find((r) => r[idx] !== null && r[idx] !== undefined)?.[idx];
-                                const isNum = typeof sampleVal === 'number';
-                                return (
-                                  <th
-                                    key={col}
-                                    className={isNum ? 'is-num' : ''}
-                                    onClick={() => {
-                                      if (sortCol === idx) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-                                      else { setSortCol(idx); setSortDir('desc'); }
-                                    }}
-                                  >
-                                    {col}
-                                    {sortCol === idx ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}
-                                  </th>
-                                );
-                              })}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {displayRows.map((row, ri) => (
-                              <tr key={ri}>
-                                {row.map((cell, ci) => {
-                                  const isNull = cell === null || cell === undefined;
-                                  const isNum = !isNull && typeof cell === 'number';
+                      </div>
+                    ) : !activeTab.result ? (
+                      <StudioEmptyState
+                        icon={<TablesArtifactIcon size={22} color="var(--ex-text-muted)" />}
+                        title="Ready to run"
+                        description="Press Run or Ctrl/Cmd+Enter — missing tables and realistic relational rows are synthesized automatically in memory."
+                        action={
+                          <StudioButton variant="secondary" size="sm" onClick={() => runQuery()}>
+                            <RunTriangleIcon size={10} color="currentColor" />
+                            <span>Run Sample Query</span>
+                          </StudioButton>
+                        }
+                      />
+                    ) : resultTab === 'data' ? (
+                      <>
+                        {summaryLine && (
+                          <div className="ex-summary-wrap">
+                            <div className="ex-summary-bar">
+                              <span>{summaryLine}</span>
+                            </div>
+                          </div>
+                        )}
+                        <div className="ex-table-scroll">
+                          <table className="ex-table">
+                            <thead>
+                              <tr>
+                                {resultCols.map((col, ci) => {
+                                  const isNumCol = Boolean(numericMaxByCol[ci]) || rawRows.slice(0, 6).some((r) => typeof r[ci] === 'number');
                                   return (
-                                    <td
-                                      key={ci}
-                                      className={`${isNum ? 'is-num' : ''} ${isNull ? 'is-null' : ''}`.trim()}
-                                      title="Click to copy"
+                                    <th
+                                      key={col + ci}
+                                      className={isNumCol ? 'is-num' : ''}
                                       onClick={() => {
-                                        if (!isNull && navigator.clipboard) {
-                                          navigator.clipboard.writeText(String(cell));
-                                          flashNotice(`Copied "${String(cell).slice(0, 24)}"`);
-                                        }
+                                        if (sortCol === ci) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+                                        else { setSortCol(ci); setSortDir('desc'); }
                                       }}
                                     >
-                                      {isNull ? 'NULL' : String(cell)}
-                                    </td>
+                                      <span>{col}{sortCol === ci ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}</span>
+                                    </th>
                                   );
                                 })}
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </>
-                  )
-                ) : resultTab === 'chart' ? (
-                  !chartData ? (
-                    <StudioEmptyState
-                      title="No numeric metric to chart"
-                      description="Run an aggregation query like SUM() or COUNT() to render a clean visual comparison."
-                    />
-                  ) : (
-                    <div className="ex-chart-list">
-                      <div className="ex-section-label" style={{ padding: 0 }}>
-                        <span>{chartData.metric}</span>
-                        <span>Top {chartData.rows.length}</span>
-                      </div>
-                      {chartData.rows.map((row, i) => (
-                        <div key={`${row.label}-${i}`} className="ex-chart-row">
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--ex-text-primary)' }}>
-                            {row.label}
-                          </span>
-                          <div className="ex-chart-track">
-                            <div className="ex-chart-fill" style={{ width: `${Math.max(2, (Math.abs(row.value) / chartData.max) * 100)}%` }} />
-                          </div>
-                          <span className="ex-tree-count" style={{ textAlign: 'right', color: 'var(--ex-text-secondary)' }}>
-                            {row.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )
-                ) : resultTab === 'steps' ? (
-                  logicalStages.length === 0 ? (
-                    <StudioEmptyState
-                      title="Logical SQL Steps"
-                      description={logicalReason || 'Computing FROM → WHERE → GROUP BY → SELECT → ORDER BY stages...'}
-                    />
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '10px 20px' }}>
-                        {logicalStages.map((s, idx) => (
-                          <StudioButton
-                            key={s.id}
-                            size="sm"
-                            variant={idx === logicalIdx ? 'secondary' : 'ghost'}
-                            onClick={() => setLogicalIdx(idx)}
-                          >
-                            {s.label} ({s.rowCount})
-                          </StudioButton>
-                        ))}
-                      </div>
-                      {logicalStages[logicalIdx] && (
-                        <>
-                          <div className="ex-summary-strip" style={{ marginTop: 0 }}>
-                            <span>{logicalStages[logicalIdx].narration}</span>
-                          </div>
-                          <div className="ex-table-wrap">
-                            <table className="ex-table">
-                              <thead>
-                                <tr>{logicalStages[logicalIdx].columns.map((c) => <th key={c}>{c}</th>)}</tr>
-                              </thead>
-                              <tbody>
-                                {logicalStages[logicalIdx].rows.map((r, ri) => (
-                                  <tr key={ri}>
-                                    {(Array.isArray(r) ? r : []).map((cell, ci) => (
-                                      <td key={ci} className={cell === null ? 'is-null' : ''}>
-                                        {cell === null ? 'NULL' : String(cell)}
+                            </thead>
+                            <tbody>
+                              {displayRows.map((row, ri) => (
+                                <tr key={ri}>
+                                  {resultCols.map((col, ci) => {
+                                    const val = row[ci];
+                                    const isNull = val === null || val === undefined;
+                                    const isNum = !isNull && typeof val === 'number';
+                                    const maxVal = numericMaxByCol[ci];
+                                    const pct = isNum && maxVal ? Math.min(100, Math.round((Math.abs(val) / maxVal) * 100)) : 0;
+                                    return (
+                                      <td
+                                        key={ci}
+                                        className={`${isNull ? 'is-null' : isNum ? 'is-num' : ''} ${pct > 0 ? 'has-spark' : ''}`.trim()}
+                                      >
+                                        {pct > 0 && <span className="ex-spark-bar" style={{ width: `${pct}%` }} aria-hidden="true" />}
+                                        <span className="ex-cell-text">
+                                          {isNull ? 'NULL' : isNum ? String(val) : String(val)}
+                                        </span>
                                       </td>
-                                    ))}
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
+                                    );
+                                  })}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    ) : resultTab === 'chart' ? (
+                      !chartData ? (
+                        <StudioEmptyState
+                          title="No numeric metric found"
+                          description="Run a query returning at least one numeric column (e.g., COUNT, SUM, AVG) to plot a bar chart."
+                        />
+                      ) : (
+                        <div className="ex-chart-list">
+                          {chartData.rows.map((r, i) => (
+                            <div key={i} className="ex-chart-row">
+                              <span style={{ color: 'var(--ex-text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.label}</span>
+                              <div className="ex-chart-track">
+                                <div className="ex-chart-fill" style={{ width: `${Math.max(2, (Math.abs(r.value) / chartData.max) * 100)}%` }} />
+                              </div>
+                              <span style={{ textAlign: 'right', fontFamily: 'var(--ex-font-mono)', fontVariantNumeric: 'tabular-nums', color: 'var(--ex-text-primary)' }}>
+                                {r.value.toLocaleString()}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )
+                    ) : resultTab === 'steps' ? (
+                      logicalReason ? (
+                        <StudioEmptyState title="Step preview unavailable" description={logicalReason} />
+                      ) : logicalStages.length === 0 ? (
+                        <StudioEmptyState title="Tracing logical stages…" description="Evaluating FROM, JOIN, WHERE, GROUP BY, and ORDER BY in memory." />
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px', borderBottom: '1px solid var(--ex-border-subtle)', overflowX: 'auto' }}>
+                            {logicalStages.map((s, i) => (
+                              <StudioButton key={s.id} size="sm" variant={i === logicalIdx ? 'primary' : 'secondary'} onClick={() => setLogicalIdx(i)}>
+                                {i + 1}. {s.label} ({s.rowCount})
+                              </StudioButton>
+                            ))}
                           </div>
-                        </>
-                      )}
-                    </div>
-                  )
-                ) : (
-                  <div style={{ padding: 20, overflowY: 'auto', fontFamily: 'var(--ex-font-mono)', fontSize: 12, color: 'var(--ex-text-secondary)', lineHeight: 1.8 }}>
-                    {explainLines.length === 0 ? 'Loading execution plan...' : explainLines.map((line, i) => <div key={i}>{line}</div>)}
-                  </div>
-                )}
-              </section>
+                          {logicalStages[logicalIdx] && (
+                            <>
+                              <div style={{ padding: '10px 20px', fontSize: 12.5, color: 'var(--ex-text-secondary)' }}>
+                                {logicalStages[logicalIdx].narration}
+                              </div>
+                              <div className="ex-table-scroll">
+                                <table className="ex-table">
+                                  <thead>
+                                    <tr>
+                                      {logicalStages[logicalIdx].columns.map((c) => <th key={c}>{c}</th>)}
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {logicalStages[logicalIdx].rows.map((r, ri) => (
+                                      <tr key={ri}>
+                                        {(Array.isArray(r) ? r : []).map((cell, ci) => (
+                                          <td key={ci} className={cell === null ? 'is-null' : ''}>
+                                            {cell === null ? 'NULL' : String(cell)}
+                                          </td>
+                                        ))}
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )
+                    ) : (
+                      <div style={{ padding: 20, overflowY: 'auto', fontFamily: 'var(--ex-font-mono)', fontSize: 12, color: 'var(--ex-text-secondary)', lineHeight: 1.8 }}>
+                        {explainLines.length === 0 ? 'Loading execution plan...' : explainLines.map((line, i) => <div key={i}>{line}</div>)}
+                      </div>
+                    )}
+                  </section>
+                </>
+              )}
             </main>
           </div>
         )}
       </div>
 
-      {/* ── Unified 34px Status Bar Across All Studio Screens ─────────────── */}
-      <footer className="ex-statusbar">
-        <div className="ex-status-group">
-          <span className="ex-status-ready">
-            {studioTheme === 'dark' && (
-              <span className={`ex-status-dot ${isRunning ? 'busy' : activeTab.error ? 'err' : ''}`.trim()} />
-            )}
-            <span>{isRunning ? 'Executing…' : activeTab.error ? 'Error' : 'Ready'}</span>
-          </span>
-          {activeTab.execMs !== null && (
-            <>
-              <span className="ex-status-sep">·</span>
-              <span>{activeTab.execMs.toFixed(0)} ms</span>
-            </>
-          )}
-          <span className="ex-status-sep">·</span>
-          <span>{tables.length} {tables.length === 1 ? 'table' : 'tables'} synthesized</span>
-          <span className="ex-status-sep">·</span>
-          <span>{rowsPerTable} rows/tbl</span>
-        </div>
-
-        <div className="ex-status-group">
-          <button type="button" className="ex-link-btn" onClick={toggleTheme}>
-            {studioTheme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-          </button>
-          <StudioSwitch
-            checked={false}
-            onChange={(v) => v && onSwitchToClassic()}
-            label={studioTheme === 'light' ? 'Switch to Win95 Mode' : 'Classic Win95 Mode'}
-          />
-        </div>
-      </footer>
-
-      {/* ── Native Studio Command Palette (⌘K) ────────────────────────────── */}
-      <StudioModal isOpen={isCmdOpen} title="Command Palette" subtitle="Jump to any Studio view, action, or setting" onClose={() => setIsCmdOpen(false)} width={500}>
-        <StudioInput
-          autoFocus
-          placeholder="Search views, commands, tools…"
-          value={cmdQuery}
-          onChange={(e) => setCmdQuery(e.target.value)}
+      {/* ── Upgraded Bottom Status Bar ────────────────────────────────────── */}
+      {!zenMode && (
+        <StatusBar
+          isEditorView={activeView === 'editor'}
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={() => setSidebarOpen((v) => !v)}
+          panelOpen={panelOpen}
+          onTogglePanel={() => setPanelOpen((v) => !v)}
+          isRunning={isRunning}
+          hasError={Boolean(activeTab.error)}
+          execMs={activeTab.execMs}
+          tableCount={tables.length}
+          rowsPerTable={rowsPerTable}
+          cursorPos={cursorPos}
+          errorCount={errorCount}
+          warningCount={warningCount}
+          onOpenProblems={() => { setPanelOpen(true); setResultTab('problems'); }}
+          dialect={dialect}
+          onDialectChange={(d) => { setDialect(d); flashNotice(`Dialect set to ${d}`); }}
+          activeThemeLabel={effectiveTheme.label}
+          activeThemeScheme={studioTheme}
+          onOpenThemes={() => { setExtInitialFilter('themes'); setActiveView('extensions'); }}
+          onToggleQuickTheme={() =>
+            extStore.setActiveThemeId(studioTheme === 'dark' ? 'exnihilo.theme-clean-light' : 'exnihilo.theme-calm-dark')
+          }
+          onSwitchToClassic={() => onSwitchToClassic()}
         />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 360, overflowY: 'auto' }}>
-          {filteredCommands.map((cmd) => (
-            <button key={cmd.id} type="button" className="ex-menu-item" onClick={cmd.action}>
-              <span>{cmd.label}</span>
-              <StudioBadge>{cmd.hint}</StudioBadge>
-            </button>
-          ))}
-        </div>
-      </StudioModal>
+      )}
 
-      {/* ── Native Studio AI Copilot Drawer ───────────────────────────────── */}
+      {/* ── Unified Quick Open (Ctrl+P) & Command Palette (>) ─────────────── */}
+      <QuickOpenModal
+        isOpen={quickOpen.open}
+        initialMode={quickOpen.mode}
+        items={quickOpenItems}
+        onClose={() => setQuickOpen((v) => ({ ...v, open: false }))}
+      />
+
+      {/* ── AI Copilot Drawer ─────────────────────────────────────────────── */}
       <StudioCopilotDrawer
         isOpen={isCopilotOpen}
         onClose={() => setIsCopilotOpen(false)}
@@ -1078,7 +1546,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
         onInsertAndRun={(sql) => { setActiveView('editor'); updateActiveTab({ sql }); setTimeout(() => runQuery(sql), 20); }}
       />
 
-      {/* ── Native Studio Modals (Zero .win95-window Bleed) ───────────────── */}
+      {/* ── Native Studio Modals ──────────────────────────────────────────── */}
       <StudioTranslateModal
         isOpen={isTranslateOpen}
         onClose={() => setIsTranslateOpen(false)}
@@ -1099,7 +1567,17 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         studioTheme={studioTheme}
-        onThemeChange={setTheme}
+        onThemeChange={(next) =>
+          extStore.setActiveThemeId(next === 'dark' ? 'exnihilo.theme-calm-dark' : 'exnihilo.theme-clean-light')
+        }
+        activeThemeLabel={effectiveTheme.label}
+        onOpenMarketplaceThemes={() => {
+          setIsSettingsOpen(false);
+          setExtInitialFilter('themes');
+          setActiveView('extensions');
+        }}
+        fontSize={fontSize}
+        onFontSizeChange={setFontSize}
         dialect={dialect}
         onDialectChange={setDialect}
         rowsPerTable={rowsPerTable}

@@ -25,6 +25,7 @@ import {
 
 export interface StudioDataViewProps {
   tables: TableEntryDTO[];
+  extraWorlds?: StarterWorld[];
   onLoadWorld: (world: StarterWorld) => void;
   onTriggerImport: () => void;
   onQueryTable: (tableName: string) => void;
@@ -34,6 +35,7 @@ export interface StudioDataViewProps {
 
 export const StudioDataView: React.FC<StudioDataViewProps> = ({
   tables,
+  extraWorlds = [],
   onLoadWorld,
   onTriggerImport,
   onQueryTable,
@@ -136,7 +138,7 @@ export const StudioDataView: React.FC<StudioDataViewProps> = ({
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ex-text-primary)' }}>Starter Worlds</div>
           <div className="ex-grid-cards">
-            {STARTER_WORLDS.map((w) => (
+            {[...STARTER_WORLDS, ...extraWorlds].map((w) => (
               <StudioCard key={w.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ex-text-primary)' }}>{w.label}</span>

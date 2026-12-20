@@ -28,7 +28,10 @@ function resolveInitialMode(): 'studio' | 'classic' {
   const params = new URLSearchParams(window.location.search);
   const queryMode = params.get('shell') || params.get('mode');
   if (queryMode === 'classic' || queryMode === 'win95' || queryMode === 'safe') return 'classic';
-  if (queryMode === 'studio') return 'studio';
+  if (queryMode === 'studio') {
+    try { localStorage.setItem(SHELL_MODE_KEY, 'studio'); } catch {}
+    return 'studio';
+  }
   if (params.get('pvp') || params.get('ghost')) return 'classic';
   if (window.location.hash.includes('share=')) return 'classic';
 

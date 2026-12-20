@@ -10,7 +10,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { EditorState, StateEffect, StateField } from '@codemirror/state';
+import { EditorState, StateEffect, StateField, Compartment } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightActiveLine, Decoration, DecorationSet } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { sql, MySQL, PostgreSQL, SQLite, MSSQL } from '@codemirror/lang-sql';
@@ -28,6 +28,15 @@ export interface SqlErrorLocation {
   message: string;
 }
 
+export interface StudioSyntaxColors {
+  keyword: string;
+  fn: string;
+  string: string;
+  number: string;
+  operator: string;
+  comment: string;
+}
+
 interface QueryEditorProps {
   value:              string;
   onChange:           (value: string) => void;
@@ -39,6 +48,22 @@ interface QueryEditorProps {
   errorLocation?:     SqlErrorLocation | null;
   wrapLines?:         boolean;
   studioTheme?:       'dark' | 'light';
+  syntaxColors?:      StudioSyntaxColors;
+  fontSize?:          number;
+  focusDimmer?:       boolean;
+  onFormat?:          () => void;
+  jumpTarget?:        { line: number; col: number; nonce: number } | null;
+}
+
+function buildDynamicHighlightStyle(c: StudioSyntaxColors) {
+  return HighlightStyle.define([
+    { tag: [tags.string, tags.special(tags.string), tags.character], color: c.string },
+    { tag: [tags.number, tags.integer, tags.float], color: c.number },
+    { tag: [tags.compareOperator, tags.arithmeticOperator, tags.logicOperator, tags.operator], color: c.operator },
+    { tag: [tags.keyword, tags.definitionKeyword, tags.controlKeyword, tags.modifier], color: c.keyword, fontWeight: '500' },
+    { tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.standard(tags.name)], color: c.fn },
+    { tag: [tags.comment, tags.lineComment, tags.blockComment], color: c.comment, fontStyle: 'italic' },
+  ]);
 }
 
 // Custom Windows 95 IDE Syntax Theme
@@ -233,9 +258,16 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
   errorLocation,
   wrapLines = false,
   studioTheme,
+  syntaxColors,
+  fontSize,
+  focusDimmer = false,
+  onFormat,
+  jumpTarget,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const syntaxCompRef = useRef(new Compartment());
+  const fontCompRef = useRef(new Compartment());
   const { activeTheme } = useTheme();
   const isDark = studioTheme ? studioTheme === 'dark' : activeTheme === 'macos-glass' || activeTheme === 'win95-noir';
   const [selectionPill, setSelectionPill] = useState<{ text: string; lines: number; top: number; left: number } | null>(null);
@@ -250,6 +282,12 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
   onSelectionChangeRef.current = onSelectionChange;
   const onCursorChangeRef = useRef(onCursorChange);
   onCursorChangeRef.current = onCursorChange;
+  const onFormatRef = useRef(onFormat);
+  onFormatRef.current = onFormat;
+  const syntaxColorsRef = useRef(syntaxColors);
+  syntaxColorsRef.current = syntaxColors;
+  const fontSizeRef = useRef(fontSize);
+  fontSizeRef.current = fontSize;
 
   const getSqlDialectExtension = (d: string, schema?: Record<string, string[]>) => {
     const config = schema && Object.keys(schema).length > 0 ? { schema } : {};
@@ -303,6 +341,7 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
       { key: 'Shift-Ctrl-Enter', run: runCurrentStatementCommand },
       { key: 'Ctrl-Enter', run: runCommand },
       { key: 'Mod-Enter', run: runCommand },
+      { key: 'Shift-Alt-f', run: () => { if (onFormatRef.current) { onFormatRef.current(); return true; } return false; } },
       { key: 'F5', run: runCommand },
       ...defaultKeymap,
       ...historyKeymap,
@@ -348,14 +387,23 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
         history(),
         ...(wrapLines ? [EditorView.lineWrapping] : []),
         getSqlDialectExtension(dialect, schemaTables),
-        syntaxHighlighting(
-          studioTheme === 'dark'
-            ? studioDarkHighlightStyle
-            : studioTheme === 'light'
-              ? studioLightHighlightStyle
-              : isDark
-                ? macModernNeonHighlightStyle
-                : win95SqlHighlightStyle
+        syntaxCompRef.current.of(
+          syntaxHighlighting(
+            syntaxColorsRef.current
+              ? buildDynamicHighlightStyle(syntaxColorsRef.current)
+              : studioTheme === 'dark'
+                ? studioDarkHighlightStyle
+                : studioTheme === 'light'
+                  ? studioLightHighlightStyle
+                  : isDark
+                    ? macModernNeonHighlightStyle
+                    : win95SqlHighlightStyle
+          )
+        ),
+        fontCompRef.current.of(
+          EditorView.theme({
+            '.cm-scroller': { fontSize: `${fontSizeRef.current || 13}px` },
+          })
         ),
         autocompletion({
           override: [createSqlCompletionSource(schemaTables)],
@@ -400,8 +448,26 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
           },
           '.cm-content': { caretColor: studioTheme ? (studioTheme === 'dark' ? '#e5e7eb' : '#111827') : isDark ? '#00f0ff' : 'var(--w95-editor-text, #000000)' },
           '.cm-cursor': { borderLeftColor: studioTheme ? (studioTheme === 'dark' ? '#e5e7eb' : '#111827') : isDark ? '#00f0ff' : 'var(--w95-editor-text, #000000)', borderLeftWidth: '2px' },
-          '.cm-activeLine': { backgroundColor: studioTheme ? 'transparent' : isDark ? 'rgba(0, 240, 255, 0.08)' : 'rgba(0, 0, 128, 0.12)' },
-          '.cm-activeLineGutter': { backgroundColor: studioTheme ? 'transparent' : isDark ? 'rgba(0, 240, 255, 0.18)' : 'var(--w95-gray, #d4d0c8)', color: studioTheme ? null : isDark ? '#00f0ff' : null, fontWeight: studioTheme ? '400' : 'bold' },
+          '.cm-activeLine': {
+            backgroundColor: studioTheme
+              ? studioTheme === 'dark'
+                ? 'rgba(255, 255, 255, 0.035)'
+                : 'rgba(15, 23, 42, 0.032)'
+              : isDark
+                ? 'rgba(0, 240, 255, 0.08)'
+                : 'rgba(0, 0, 128, 0.12)',
+          },
+          '.cm-activeLineGutter': {
+            backgroundColor: 'transparent',
+            color: studioTheme
+              ? studioTheme === 'dark'
+                ? '#e5e7eb'
+                : '#111827'
+              : isDark
+                ? '#00f0ff'
+                : null,
+            fontWeight: studioTheme ? '600' : 'bold',
+          },
           '.cm-gutters': { backgroundColor: isDark ? 'rgba(15, 23, 42, 0.75)' : 'var(--w95-gray, #ece9d8)', borderRight: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid var(--w95-dark-gray, #999)', color: isDark ? '#64748b' : 'var(--w95-dark-gray, #555)' },
           '.cm-selectionBackground': { backgroundColor: isDark ? 'rgba(0, 122, 255, 0.4)' : 'rgba(0, 0, 128, 0.25)' },
           '.cm-sql-error-squiggle': { textDecoration: 'underline wavy #d00000 2px', textDecorationSkipInk: 'none', backgroundColor: 'rgba(255, 0, 0, 0.12)' },
@@ -450,6 +516,50 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
     };
   }, [dialect, schemaTables, isDark, studioTheme]);
 
+  // Reconfigure dynamic syntax highlight live without remounting CodeMirror
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const style = syntaxColors
+      ? buildDynamicHighlightStyle(syntaxColors)
+      : studioTheme === 'dark'
+        ? studioDarkHighlightStyle
+        : studioTheme === 'light'
+          ? studioLightHighlightStyle
+          : isDark
+            ? macModernNeonHighlightStyle
+            : win95SqlHighlightStyle;
+    view.dispatch({
+      effects: syntaxCompRef.current.reconfigure(syntaxHighlighting(style)),
+    });
+  }, [syntaxColors, studioTheme, isDark]);
+
+  // Reconfigure font size live without remounting CodeMirror
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !fontSize) return;
+    view.dispatch({
+      effects: fontCompRef.current.reconfigure(
+        EditorView.theme({ '.cm-scroller': { fontSize: `${fontSize}px` } })
+      ),
+    });
+  }, [fontSize]);
+
+  // Jump cursor to diagnostic target (e.g. clicking an item in Problems tab)
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !jumpTarget) return;
+    const doc = view.state.doc;
+    const lineNum = Math.min(doc.lines, Math.max(1, jumpTarget.line));
+    const lineObj = doc.line(lineNum);
+    const pos = Math.min(lineObj.to, lineObj.from + Math.max(0, jumpTarget.col - 1));
+    view.dispatch({
+      selection: { anchor: pos },
+      scrollIntoView: true,
+    });
+    view.focus();
+  }, [jumpTarget]);
+
   // Sync inline error squiggles on result/error changes
   useEffect(() => {
     const view = viewRef.current;
@@ -474,7 +584,7 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
     <div style={{ position: 'relative', width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
       <div
         ref={containerRef}
-        className="win95-inset"
+        className={`win95-inset ${focusDimmer ? 'ex-focus-dimmer' : ''}`.trim()}
         style={{
           width: '100%',
           flex: 1,

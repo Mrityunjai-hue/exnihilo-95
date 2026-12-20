@@ -233,6 +233,10 @@ export interface StudioSettingsModalProps {
   onClose: () => void;
   studioTheme: 'dark' | 'light';
   onThemeChange: (next: 'dark' | 'light') => void;
+  activeThemeLabel?: string;
+  onOpenMarketplaceThemes?: () => void;
+  fontSize?: number;
+  onFontSizeChange?: (next: number) => void;
   dialect: Dialect;
   onDialectChange: (next: Dialect) => void;
   rowsPerTable: number;
@@ -250,6 +254,10 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
   onClose,
   studioTheme,
   onThemeChange,
+  activeThemeLabel,
+  onOpenMarketplaceThemes,
+  fontSize = 13.5,
+  onFontSizeChange,
   dialect,
   onDialectChange,
   rowsPerTable,
@@ -314,17 +322,49 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
           <div className="ex-settings-row">
             <div>
               <div style={{ fontWeight: 500, color: 'var(--ex-text-primary)' }}>Appearance</div>
-              <div style={{ fontSize: 12, color: 'var(--ex-text-muted)' }}>Switch between Calm Neutral Dark and Clean Light Precision.</div>
+              <div style={{ fontSize: 12, color: 'var(--ex-text-muted)' }}>
+                {activeThemeLabel ? `Active: ${activeThemeLabel}. ` : ''}Switch base mode or browse Marketplace themes.
+              </div>
             </div>
-            <StudioSegmented<'dark' | 'light'>
-              activeId={studioTheme}
-              onChange={onThemeChange}
-              items={[
-                { id: 'dark', label: 'Dark' },
-                { id: 'light', label: 'Light' },
-              ]}
-            />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <StudioSegmented<'dark' | 'light'>
+                activeId={studioTheme}
+                onChange={onThemeChange}
+                items={[
+                  { id: 'dark', label: 'Dark' },
+                  { id: 'light', label: 'Light' },
+                ]}
+              />
+              {onOpenMarketplaceThemes && (
+                <StudioButton size="sm" variant="secondary" onClick={onOpenMarketplaceThemes}>
+                  More Themes…
+                </StudioButton>
+              )}
+            </div>
           </div>
+
+          {onFontSizeChange && (
+            <div className="ex-settings-row">
+              <div>
+                <div style={{ fontWeight: 500, color: 'var(--ex-text-primary)' }}>Editor Font Size</div>
+                <div style={{ fontSize: 12, color: 'var(--ex-text-muted)' }}>Use Ctrl+= / Ctrl+- anytime to zoom the SQL editor.</div>
+              </div>
+              <StudioDropdown<number>
+                align="right"
+                value={Math.round(fontSize)}
+                onChange={(v) => onFontSizeChange(v)}
+                ariaLabel="Editor font size"
+                options={[
+                  { value: 12, label: '12 px' },
+                  { value: 13, label: '13 px' },
+                  { value: 14, label: '14 px' },
+                  { value: 15, label: '15 px' },
+                  { value: 16, label: '16 px' },
+                  { value: 18, label: '18 px' },
+                ]}
+              />
+            </div>
+          )}
 
           <div className="ex-settings-row">
             <div>
@@ -424,10 +464,17 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {[
             ['Run Query / Selection', 'Ctrl/Cmd + Enter · F5'],
-            ['Command Palette', 'Ctrl/Cmd + K'],
+            ['Quick Open (Tabs, Tables, History)', 'Ctrl/Cmd + P'],
+            ['Command Palette', 'Ctrl/Cmd + K · Ctrl + Shift + P'],
+            ['Extensions & Theme Store', 'Ctrl/Cmd + Shift + X'],
+            ['Split Editor Right', 'Ctrl/Cmd + \\'],
+            ['Toggle Explorer Sidebar', 'Ctrl/Cmd + B'],
+            ['Toggle Results Panel', 'Ctrl/Cmd + J'],
+            ['Format SQL Document', 'Shift + Alt + F'],
+            ['Toggle Zen Mode', 'Ctrl/Cmd + Alt + Z'],
             ['AI Copilot Drawer', 'Ctrl/Cmd + I'],
             ['Autocomplete Suggest', 'Ctrl + Space'],
-            ['Close Modal / Drawer', 'Escape'],
+            ['Close Modal / Exit Zen', 'Escape'],
           ].map(([label, keys]) => (
             <div key={label} className="ex-settings-row">
               <span style={{ color: 'var(--ex-text-primary)', fontSize: 13 }}>{label}</span>
@@ -440,7 +487,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
       {tab === 'about' && (
         <StudioCard style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ex-text-primary)' }}>
-            ExNihilo SQL Studio v2.2.1
+            ExNihilo SQL Studio v2.3.0
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--ex-text-secondary)', lineHeight: 1.6 }}>
             Zero-config in-browser and desktop SQL IDE powered by SQLite WebAssembly (`sql.js`), AST relational synthesis, and Faker.js. All data stays 100% local in your browser or desktop app.
