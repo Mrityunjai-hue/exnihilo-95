@@ -13,6 +13,15 @@ function formatTimestampLike(sourceStr: string, date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
+function deterministicOffset(seedStr: string, max: number): number {
+  let h = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (Math.abs(h) % max) + 1;
+}
+
 export function correlateRow(row: Record<string, any>, _tableName = ''): Record<string, any> {
   const keys = Object.keys(row);
   const keyMap = new Map<string, string>();
@@ -76,18 +85,43 @@ export function correlateRow(row: Record<string, any>, _tableName = ''): Record<
   // Subtotal + Tax = Total
   const subtotalKey = keyMap.get('subtotal');
   const taxKey = keyMap.get('tax') || keyMap.get('tax_amount');
+  const discountKey = keyMap.get('discount') || keyMap.get('discount_amount');
   const grandTotalKey = keyMap.get('total') || keyMap.get('grand_total') || keyMap.get('total_amount');
+
+  if (subtotalKey && discountKey) {
+    const sub = Number(row[subtotalKey]);
+    const disc = Number(row[discountKey]);
+    if (!isNaN(sub) && !isNaN(disc) && sub > 0 && disc > sub * 0.5) {
+      row[discountKey] = parseFloat((sub * 0.1).toFixed(2));
+    }
+  }
 
   if (subtotalKey && taxKey && grandTotalKey && subtotalKey !== grandTotalKey) {
     const sub = Number(row[subtotalKey]);
     if (!isNaN(sub) && sub > 0) {
-      const taxVal = parseFloat((sub * 0.08).toFixed(2));
+      const disc = discountKey ? Math.max(0, Number(row[discountKey]) || 0) : 0;
+      const taxable = Math.max(0, sub - Math.min(sub, disc));
+      const taxVal = parseFloat((taxable * 0.08).toFixed(2));
       row[taxKey] = taxVal;
-      row[grandTotalKey] = parseFloat((sub + taxVal).toFixed(2));
+      row[grandTotalKey] = parseFloat((taxable + taxVal).toFixed(2));
     }
   }
 
-  // ── 4. Temporal Integrity (created_at <= updated_at) ──────────────────────────
+  // Align synonym monetary totals within the same row (e.g. total_usd <-> total_amount <-> order_total)
+  const moneyTotalAliases = ['total_usd', 'total_amount', 'order_total', 'grand_total', 'net_total', 'total']
+    .map((alias) => keyMap.get(alias))
+    .filter((k): k is string => Boolean(k));
+  if (moneyTotalAliases.length > 1) {
+    const anchorKey = moneyTotalAliases.find((k) => Number.isFinite(Number(row[k])) && Number(row[k]) > 0);
+    if (anchorKey) {
+      const anchorVal = parseFloat(Number(row[anchorKey]).toFixed(2));
+      for (const aliasKey of moneyTotalAliases) {
+        if (aliasKey !== anchorKey) row[aliasKey] = anchorVal;
+      }
+    }
+  }
+
+  // ── 4. Temporal Integrity (100% deterministic — zero Math.random()) ──────────
   const createdKey = keyMap.get('created_at') || keyMap.get('creation_date') || keyMap.get('registered_at');
   const updatedKey = keyMap.get('updated_at') || keyMap.get('last_modified');
 
@@ -95,8 +129,8 @@ export function correlateRow(row: Record<string, any>, _tableName = ''): Record<
     const createdMs = new Date(row[createdKey]).getTime();
     const updatedMs = new Date(row[updatedKey]).getTime();
     if (!isNaN(createdMs) && !isNaN(updatedMs) && updatedMs < createdMs) {
-      // Advance updated_at by 1-72 hours after created_at
-      const advanced = new Date(createdMs + (Math.floor(Math.random() * 72) + 1) * 3600 * 1000);
+      const hrs = deterministicOffset(`${_tableName}:${row[createdKey]}:upd`, 72);
+      const advanced = new Date(createdMs + hrs * 3600 * 1000);
       row[updatedKey] = formatTimestampLike(String(row[createdKey]), advanced);
     }
   }
@@ -109,11 +143,36 @@ export function correlateRow(row: Record<string, any>, _tableName = ''): Record<
     const startMs = new Date(row[startKey]).getTime();
     const endMs = new Date(row[endKey]).getTime();
     if (!isNaN(startMs) && !isNaN(endMs) && endMs < startMs) {
-      // Advance end date by 1-14 days
-      const advanced = new Date(startMs + (Math.floor(Math.random() * 14) + 1) * 86400 * 1000);
-      row[endKey] = row[startKey].includes(':')
+      const days = deterministicOffset(`${_tableName}:${row[startKey]}:end`, 14);
+      const advanced = new Date(startMs + days * 86400 * 1000);
+      row[endKey] = String(row[startKey]).includes(':')
         ? formatTimestampLike(String(row[startKey]), advanced)
         : formatTimestampLike(String(row[startKey]), advanced).split(' ')[0];
+    }
+  }
+
+  // order_date <= shipped_at <= delivered_at
+  const orderDateKey = keyMap.get('order_date') || keyMap.get('placed_at');
+  const shippedDateKey = keyMap.get('shipped_at') || keyMap.get('shipped_date');
+  const deliveredDateKey = keyMap.get('delivered_at') || keyMap.get('delivered_date');
+  if (orderDateKey && shippedDateKey && row[orderDateKey] && row[shippedDateKey]) {
+    const oMs = new Date(row[orderDateKey]).getTime();
+    const sMs = new Date(row[shippedDateKey]).getTime();
+    if (!isNaN(oMs) && !isNaN(sMs) && sMs < oMs) {
+      const adv = new Date(oMs + deterministicOffset(`${row[orderDateKey]}:shp`, 3) * 86400 * 1000);
+      row[shippedDateKey] = String(row[shippedDateKey]).includes(':')
+        ? formatTimestampLike(String(row[shippedDateKey]), adv)
+        : formatTimestampLike(String(row[shippedDateKey]), adv).split(' ')[0];
+    }
+  }
+  if (shippedDateKey && deliveredDateKey && row[shippedDateKey] && row[deliveredDateKey]) {
+    const sMs = new Date(row[shippedDateKey]).getTime();
+    const dMs = new Date(row[deliveredDateKey]).getTime();
+    if (!isNaN(sMs) && !isNaN(dMs) && dMs < sMs) {
+      const adv = new Date(sMs + deterministicOffset(`${row[shippedDateKey]}:dlv`, 5) * 86400 * 1000);
+      row[deliveredDateKey] = String(row[deliveredDateKey]).includes(':')
+        ? formatTimestampLike(String(row[deliveredDateKey]), adv)
+        : formatTimestampLike(String(row[deliveredDateKey]), adv).split(' ')[0];
     }
   }
 
@@ -164,4 +223,104 @@ export function correlateRow(row: Record<string, any>, _tableName = ''): Record<
   }
 
   return row;
+}
+
+/**
+ * Cross-Table Invariant Solver (Layer 5)
+ * Enforces deterministic temporal ordering, refund <= payment caps,
+ * and parent order total reconciliation after all tables are generated.
+ */
+export function reconcileCrossTableInvariants(
+  rowsByTable: Map<string, Record<string, any>[]>,
+  relationships: Array<{ parentTable: string; childTable: string; parentColumns: string[]; childColumns: string[] }>
+): void {
+  const findCol = (row: Record<string, any>, candidates: string[]): string | undefined => {
+    const keys = Object.keys(row);
+    for (const c of candidates) {
+      const hit = keys.find((k) => k.toLowerCase() === c);
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+
+  for (const rel of relationships) {
+    if (rel.parentTable === rel.childTable) continue;
+    const parentRows = rowsByTable.get(rel.parentTable);
+    const childRows = rowsByTable.get(rel.childTable);
+    if (!parentRows?.length || !childRows?.length) continue;
+    const pKey = rel.parentColumns[0];
+    const cKey = rel.childColumns[0];
+    if (!pKey || !cKey) continue;
+
+    const parentMap = new Map<string, Record<string, any>>();
+    for (const p of parentRows) {
+      if (p[pKey] !== null && p[pKey] !== undefined) parentMap.set(String(p[pKey]), p);
+    }
+
+    const parentDateCandidates = ['signup_date', 'registered_at', 'joined_at', 'created_at', 'order_date', 'hire_date'];
+    const childDateCandidates = ['order_date', 'placed_at', 'visited_at', 'transaction_date', 'created_at', 'payment_date'];
+    const isLineItem = /item|detail|line/i.test(rel.childTable);
+    const isRefund = /refund|chargeback|reversal/i.test(rel.childTable);
+    const sumByParent = new Map<string, number>();
+
+    for (let i = 0; i < childRows.length; i++) {
+      const child = childRows[i];
+      const fkVal = child[cKey];
+      if (fkVal === null || fkVal === undefined) continue;
+      const parent = parentMap.get(String(fkVal));
+      if (!parent) continue;
+
+      // 1. Temporal ordering: child event date >= parent signup/created/order date
+      const pDateCol = findCol(parent, parentDateCandidates);
+      const cDateCol = findCol(child, childDateCandidates);
+      if (pDateCol && cDateCol && parent[pDateCol] && child[cDateCol]) {
+        const pMs = new Date(parent[pDateCol]).getTime();
+        const cMs = new Date(child[cDateCol]).getTime();
+        if (!isNaN(pMs) && !isNaN(cMs) && cMs < pMs) {
+          const days = deterministicOffset(`${rel.childTable}:${i}:${parent[pDateCol]}`, 30);
+          const fixed = new Date(pMs + days * 86400 * 1000);
+          child[cDateCol] = String(child[cDateCol]).includes(':')
+            ? formatTimestampLike(String(child[cDateCol]), fixed)
+            : formatTimestampLike(String(child[cDateCol]), fixed).split(' ')[0];
+        }
+      }
+
+      // 2. Refund <= Payment amount
+      if (isRefund) {
+        const pAmtCol = findCol(parent, ['amount', 'total', 'total_amount', 'total_usd', 'paid_amount']);
+        const cAmtCol = findCol(child, ['refund_amount', 'amount', 'total']);
+        if (pAmtCol && cAmtCol) {
+          const pAmt = Number(parent[pAmtCol]);
+          const cAmt = Number(child[cAmtCol]);
+          if (Number.isFinite(pAmt) && pAmt > 0 && Number.isFinite(cAmt) && cAmt > pAmt) {
+            child[cAmtCol] = parseFloat((pAmt * 0.5).toFixed(2));
+          }
+        }
+      }
+
+      // 3. Accumulate line items for parent total rollup
+      if (isLineItem) {
+        const lineAmtCol = findCol(child, ['line_total', 'subtotal', 'total_price', 'total', 'total_amount', 'amount']);
+        if (lineAmtCol) {
+          const amt = Number(child[lineAmtCol]);
+          if (Number.isFinite(amt) && amt >= 0) {
+            sumByParent.set(String(fkVal), (sumByParent.get(String(fkVal)) || 0) + amt);
+          }
+        }
+      }
+    }
+
+    // Apply parent total rollups (e.g., orders.total = SUM(order_items.line_total))
+    if (isLineItem && sumByParent.size > 0) {
+      for (const parent of parentRows) {
+        const total = sumByParent.get(String(parent[pKey]));
+        if (total === undefined) continue;
+        const rounded = parseFloat(total.toFixed(2));
+        for (const col of ['total_usd', 'total_amount', 'order_total', 'grand_total', 'total']) {
+          const pCol = findCol(parent, [col]);
+          if (pCol) parent[pCol] = rounded;
+        }
+      }
+    }
+  }
 }

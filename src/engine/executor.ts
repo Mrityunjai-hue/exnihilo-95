@@ -36,7 +36,7 @@ import { inferSchema, InferredSchemaMap, DEFAULT_COLUMNS, TableSchema, SQLITE_DD
 import { inferSchemaCached, cloneSchemaMap } from './inferenceCache';
 
 import { buildTableGenerationPlan } from './relationships';
-import { generateSyntheticDataset, GeneratorOptions, generateCreateTableSql, generateInsertSql } from './generator';
+import { generateSyntheticDataset, GeneratorOptions, generateCreateTableSql, generateInsertSql, generateIndexSql } from './generator';
 import { SessionCatalog, globalCatalog } from './catalog';
 import { continualLearner } from './continual_learner';
 import { isAdminCommand, AdminSimulator } from './admin_simulator';
@@ -1326,6 +1326,30 @@ export class SQLExecutor {
       };
     }
 
+    // ── Fast-Path: Native SQLite EXPLAIN / EXPLAIN QUERY PLAN ──────────────────
+    if (/^EXPLAIN\s+(?:QUERY\s+PLAN\s+)?/i.test(codeWithoutComments)) {
+      try {
+        const expRes = this.db.exec(codeWithoutComments);
+        const first = expRes[0];
+        return {
+          ok: true,
+          columns: first?.columns || ['id', 'parent', 'notused', 'detail'],
+          rows: first?.values || [],
+          rowCount: first?.values?.length || 0,
+          executionTimeMs: performance.now() - startTime,
+          inferredTables: [],
+          reusedTables: [],
+        };
+      } catch (err: any) {
+        return {
+          ok: false,
+          errorType: 'SYNTAX_ERROR',
+          message: err?.message || 'Unable to generate query plan.',
+          executionTimeMs: performance.now() - startTime,
+        };
+      }
+    }
+
     // ── Fast-Path Fall-Through Gate: Administrative & Procedural Classifiers ───
     if (isAdminCommand(codeWithoutComments)) {
       return await AdminSimulator.execute(codeWithoutComments, this.db, this.catalog, startTime);
@@ -1524,16 +1548,23 @@ export class SQLExecutor {
           predicates: extractedPredicates,
         });
 
-        for (const [tblName, data] of dataset) {
-          // Create table in sql.js
-          this.db.run(data.createSql);
-          // Insert rows
-          for (const insertStmt of data.insertSql) {
-            this.db.run(insertStmt);
+        this.db.exec('BEGIN TRANSACTION;');
+        try {
+          for (const [tblName, data] of dataset) {
+            this.db.run(data.createSql);
+            for (const insertStmt of data.insertSql) {
+              this.db.run(insertStmt);
+            }
+            for (const idxStmt of generateIndexSql(tblName, data.schema.columns)) {
+              try { this.db.run(idxStmt); } catch { /* index optimization is non-fatal */ }
+            }
+            this.catalog.set(tblName, data.schema, data.rows.length, false);
+            inferredTables.push(tblName);
           }
-          // Register in catalog
-          this.catalog.set(tblName, data.schema, data.rows.length, false);
-          inferredTables.push(tblName);
+          this.db.exec('COMMIT;');
+        } catch (txErr) {
+          try { this.db.exec('ROLLBACK;'); } catch { /* ignore */ }
+          throw txErr;
         }
       } catch (err: any) {
         return {
@@ -1872,8 +1903,20 @@ export class SQLExecutor {
 
       if (tableData && tableData.rows.length > 0) {
         const inserts = generateInsertSql(safeTable, tableData.columns, tableData.rows);
-        for (const ins of inserts) {
-          try { this.db!.run(ins); insertedRows++; } catch { /* skip problematic rows */ }
+        try {
+          this.db!.exec('BEGIN TRANSACTION;');
+          for (const ins of inserts) {
+            this.db!.run(ins);
+          }
+          this.db!.exec('COMMIT;');
+          insertedRows = tableData.rows.length;
+        } catch {
+          try { this.db!.exec('ROLLBACK;'); } catch { /* ignore */ }
+          // Fallback row-by-row so valid rows survive even if one fails a user constraint
+          const singleInserts = generateInsertSql(safeTable, tableData.columns, tableData.rows, 1);
+          for (const ins of singleInserts) {
+            try { this.db!.run(ins); insertedRows++; } catch { /* skip problematic row */ }
+          }
         }
       }
     } catch {

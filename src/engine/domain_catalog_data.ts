@@ -109,7 +109,7 @@ export const EXPANDED_DOMAIN_CATALOG: Record<string, DomainTableSpec> = {
     columns: [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => 1 },
       { name: 'product_id', logicalType: 'INTEGER', isForeignKey: true, references: { table: 'products', column: 'id' }, fakerGenerator: () => faker.number.int({ min: 1, max: 20 }) },
-      { name: 'reviewer_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.person.fullName() },
+      { name: 'reviewer_name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
       { name: 'rating', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 1, max: 5 }) },
       { name: 'review_title', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Great value!', 'Exceeded expectations', 'Solid purchase', 'Decent quality', 'Could be better']) },
       { name: 'comment', logicalType: 'VARCHAR', fakerGenerator: () => faker.lorem.sentence() },
@@ -294,7 +294,7 @@ export const EXPANDED_DOMAIN_CATALOG: Record<string, DomainTableSpec> = {
     aliases: ['player', 'players', 'athletes', 'roster'],
     columns: [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => 1 },
-      { name: 'player_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.person.fullName() },
+      { name: 'player_name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
       { name: 'team_id', logicalType: 'INTEGER', isForeignKey: true, references: { table: 'teams', column: 'id' }, fakerGenerator: () => faker.number.int({ min: 1, max: 20 }) },
       { name: 'jersey_number', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 1, max: 99 }) },
       { name: 'position', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Forward', 'Midfielder', 'Defender', 'Goalkeeper', 'Point Guard', 'Center', 'Quarterback']) },
@@ -320,7 +320,7 @@ export const EXPANDED_DOMAIN_CATALOG: Record<string, DomainTableSpec> = {
     columns: [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => 1 },
       { name: 'student_number', logicalType: 'VARCHAR', fakerGenerator: () => `STU-${faker.string.numeric(7)}` },
-      { name: 'full_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.person.fullName() },
+      { name: 'full_name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
       { name: 'major', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(UNIVERSITY_DEPARTMENTS) },
       { name: 'gpa', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat((faker.number.float({ min: 2.5, max: 4.0, fractionDigits: 2 })).toFixed(2)) },
       { name: 'graduation_year', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 2024, max: 2028 }) }
@@ -386,7 +386,7 @@ export const EXPANDED_DOMAIN_CATALOG: Record<string, DomainTableSpec> = {
     columns: [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => 1 },
       { name: 'commit_sha', logicalType: 'VARCHAR', fakerGenerator: () => faker.git.commitSha().substring(0, 8) },
-      { name: 'author_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.person.fullName() },
+      { name: 'author_name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
       { name: 'commit_message', logicalType: 'VARCHAR', fakerGenerator: () => faker.git.commitMessage() },
       { name: 'files_changed', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 1, max: 24 }) },
       { name: 'additions', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 4, max: 480 }) },
@@ -400,7 +400,7 @@ export const EXPANDED_DOMAIN_CATALOG: Record<string, DomainTableSpec> = {
     columns: [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => 1 },
       { name: 'mrn', logicalType: 'VARCHAR', fakerGenerator: () => `MRN-${faker.string.numeric(7)}` },
-      { name: 'patient_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.person.fullName() },
+      { name: 'patient_name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
       { name: 'dob', logicalType: 'DATE', fakerGenerator: () => faker.date.birthdate({ min: 18, max: 85, mode: 'age' }).toISOString().split('T')[0] },
       { name: 'blood_type', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']) },
       { name: 'primary_condition', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(MEDICAL_DIAGNOSES) }
@@ -467,7 +467,7 @@ export const EXPANDED_DOMAIN_CATALOG: Record<string, DomainTableSpec> = {
     columns: [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => 1 },
       { name: 'post_id', logicalType: 'INTEGER', isForeignKey: true, references: { table: 'posts', column: 'id' }, fakerGenerator: () => faker.number.int({ min: 1, max: 20 }) },
-      { name: 'author_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.person.fullName() },
+      { name: 'author_name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
       { name: 'text', logicalType: 'VARCHAR', fakerGenerator: () => faker.lorem.sentence() },
       { name: 'upvotes', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 0, max: 350 }) },
       { name: 'created_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent().toISOString() }
@@ -490,7 +490,7 @@ export const EXPANDED_DOMAIN_CATALOG: Record<string, DomainTableSpec> = {
     aliases: ['employee', 'employees', 'staff', 'workers', 'team', 'personnel'],
     columns: [
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => 1 },
-      { name: 'name', logicalType: 'VARCHAR', fakerGenerator: () => faker.person.fullName() },
+      { name: 'name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
       { name: 'department', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Engineering', 'Sales', 'Marketing', 'HR', 'Finance', 'Operations', 'Design']) },
       { name: 'salary', logicalType: 'NUMERIC', fakerGenerator: () => faker.number.int({ min: 45000, max: 185000 }) },
       { name: 'country', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['India', 'United States', 'United Kingdom', 'Canada', 'Germany', 'Australia', 'Japan', 'France']) },

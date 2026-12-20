@@ -416,6 +416,8 @@ export const StudioExtensionsView: React.FC<StudioExtensionsViewProps> = ({
                       background: selTheme.tokens.bgCanvas,
                       borderColor: selTheme.tokens.borderStrong,
                       color: selTheme.tokens.textPrimary,
+                      ['--ex-preview-bg' as string]: selTheme.tokens.bgCanvas,
+                      ['--ex-preview-fg' as string]: selTheme.tokens.textPrimary,
                     }}
                   >
                     <div
@@ -429,7 +431,13 @@ export const StudioExtensionsView: React.FC<StudioExtensionsViewProps> = ({
                         Contrast {computeContrastRatio(selTheme.tokens.textPrimary, selTheme.tokens.bgCanvas)}:1
                       </span>
                     </div>
-                    <pre className="ex-theme-preview-sql" style={{ color: selTheme.tokens.textPrimary }}>
+                    <pre
+                      className="ex-theme-preview-sql"
+                      style={{
+                        background: selTheme.tokens.bgCanvas,
+                        color: selTheme.tokens.textPrimary,
+                      }}
+                    >
                       <span style={{ color: selTheme.tokens.synKeyword }}>SELECT</span> c.name,{' '}
                       <span style={{ color: selTheme.tokens.synFn }}>SUM</span>(o.total_usd){' '}
                       <span style={{ color: selTheme.tokens.synKeyword }}>AS</span> revenue{'\n'}

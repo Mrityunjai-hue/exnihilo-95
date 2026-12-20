@@ -19,7 +19,7 @@ import { TableSchema, ColumnDef, LogicalType } from './inference';
 import { ForeignKeyRelationship, TableGenerationPlan } from './relationships';
 import { resolveDomainSchema, inferFakerFromColumnName } from './domain_dictionary';
 import { inferColumnIntelligence } from './column_intelligence';
-import { correlateRow } from './row_correlator';
+import { correlateRow, reconcileCrossTableInvariants } from './row_correlator';
 import type { ColumnPredicateConstraint, PredicateExtractionResult } from './predicate_extractor';
 
 // ── Configuration Options ─────────────────────────────────────────────────────
@@ -72,6 +72,14 @@ export function sanitizeIdentifier(name: string): string {
 
 // ── Heuristic Value Generators ────────────────────────────────────────────────
 
+const HONORIFIC_TABLES_RE = /doctor|physician|surgeon|clinic|hospital|vet|veterinar|professor|faculty|academic|dentist|therapist|psychiatr/;
+
+function generateCleanPersonName(tableName: string): string {
+  const t = tableName.toLowerCase();
+  if (HONORIFIC_TABLES_RE.test(t)) return faker.person.fullName();
+  return `${faker.person.firstName()} ${faker.person.lastName()}`;
+}
+
 function generateVarchar(colName: string, tableName: string): string {
   const n = colName.toLowerCase();
   const t = tableName.toLowerCase();
@@ -81,8 +89,8 @@ function generateVarchar(colName: string, tableName: string): string {
   if (n === 'last_name' || n === 'lastname') return faker.person.lastName();
 
   if (n === 'name' || n.endsWith('_name')) {
-    if (t.includes('cust') || t.includes('user') || t.includes('emp') || t.includes('person') || t.includes('lead') || t.includes('contact') || t.includes('patient') || t.includes('doctor') || t.includes('author') || t.includes('driver')) {
-      return faker.person.fullName();
+    if (t.includes('cust') || t.includes('user') || t.includes('emp') || t.includes('person') || t.includes('lead') || t.includes('contact') || t.includes('patient') || t.includes('doctor') || t.includes('author') || t.includes('driver') || t.includes('buyer') || t.includes('seller') || t.includes('member') || t.includes('student') || t.includes('client')) {
+      return generateCleanPersonName(tableName);
     }
     if (t.includes('heart') || t.includes('cardio') || t.includes('organ') || t.includes('lung') || t.includes('tissue') || t.includes('cell') || t.includes('anatomy') || t.includes('medical')) {
       return faker.helpers.arrayElement([
@@ -164,6 +172,15 @@ function generateVarchar(colName: string, tableName: string): string {
       'Validated record queued for reporting',
     ]);
   }
+  if (n === 'vin' || n.endsWith('_vin')) return faker.vehicle.vin();
+  if (n === 'uuid' || n.endsWith('_uuid') || n === 'guid') return faker.string.uuid();
+  if (n === 'ip' || n === 'ip_address' || n.endsWith('_ip')) return faker.internet.ipv4();
+  if (n.includes('phone') || n.includes('mobile') || n === 'tel') return faker.phone.number();
+  if (n === 'zip' || n === 'postal_code' || n.endsWith('_zip')) return faker.location.zipCode();
+  if (n === 'country' || n.endsWith('_country')) return faker.location.country();
+  if (n.includes('address') || n === 'street') return faker.location.streetAddress();
+  if (n === 'currency' || n.endsWith('_currency')) return faker.helpers.arrayElement(['USD', 'EUR', 'GBP', 'INR', 'JPY', 'CAD']);
+  if (n.includes('license_plate') || n === 'plate_number') return `${faker.string.alpha(2).toUpperCase()}-${faker.number.int({ min: 10, max: 99 })}-${faker.string.alpha(2).toUpperCase()}-${faker.number.int({ min: 1000, max: 9999 })}`;
   if (/code|sku|ref|slug|token|serial|tag/.test(n)) {
     return `${cleanTblPrefix}-${faker.string.alphanumeric(6).toUpperCase()}`;
   }
@@ -329,26 +346,47 @@ export function generateCreateTableSql(tableName: string, columns: ColumnDef[]):
   return `CREATE TABLE ${safeTable} (\n  ${colDefs.join(',\n  ')}\n);`;
 }
 
+export function generateIndexSql(tableName: string, columns: ColumnDef[]): string[] {
+  const safeTable = sanitizeIdentifier(tableName);
+  const stmts: string[] = [];
+  for (const c of columns) {
+    const lc = c.name.toLowerCase();
+    if (lc !== 'id' && (lc.endsWith('_id') || lc.endsWith('_code') || lc === 'email' || lc === 'status')) {
+      const idxName = `idx_${tableName.replace(/[^a-zA-Z0-9_]/g, '_')}_${c.name.replace(/[^a-zA-Z0-9_]/g, '_')}`;
+      stmts.push(`CREATE INDEX IF NOT EXISTS ${sanitizeIdentifier(idxName)} ON ${safeTable} (${sanitizeIdentifier(c.name)});`);
+    }
+  }
+  return stmts;
+}
+
 export function generateInsertSql(
   tableName: string,
   columns:   string[],
   rows:      Record<string, any>[],
+  batchSize = 50,
 ): string[] {
-  if (rows.length === 0) return [];
+  if (rows.length === 0 || columns.length === 0) return [];
   const safeTable = sanitizeIdentifier(tableName);
   const safeCols  = columns.map(sanitizeIdentifier).join(', ');
+  const size = Math.max(1, Math.min(200, batchSize));
+  const stmts: string[] = [];
 
-  return rows.map(row => {
-    const vals = columns.map(col => {
-      const val = row[col];
-      if (val === null || val === undefined) return 'NULL';
-      if (typeof val === 'number') return String(val);
-      if (typeof val === 'boolean') return val ? '1' : '0';
-      // Escape single quotes for SQL string literals
-      return `'${String(val).replace(/'/g, "''")}'`;
+  for (let i = 0; i < rows.length; i += size) {
+    const chunk = rows.slice(i, i + size);
+    const tuples = chunk.map((row) => {
+      const vals = columns.map((col) => {
+        const val = row[col];
+        if (val === null || val === undefined) return 'NULL';
+        if (typeof val === 'number') return Number.isFinite(val) ? String(val) : 'NULL';
+        if (typeof val === 'boolean') return val ? '1' : '0';
+        const str = typeof val === 'object' ? JSON.stringify(val) : String(val);
+        return `'${str.replace(/'/g, "''")}'`;
+      });
+      return `(${vals.join(', ')})`;
     });
-    return `INSERT INTO ${safeTable} (${safeCols}) VALUES (${vals.join(', ')});`;
-  });
+    stmts.push(`INSERT INTO ${safeTable} (${safeCols}) VALUES ${tuples.join(', ')};`);
+  }
+  return stmts;
 }
 
 function generateLikeConformingString(pattern: string, rowIndex: number): string {
@@ -592,16 +630,22 @@ export function generateSyntheticDataset(
     generatedRowsStore.set(tableName, rows);
 
     const createSql = generateCreateTableSql(tableName, schema.columns);
-    const insertSql = generateInsertSql(tableName, columns, rows);
-
     dataset.set(tableName, {
       tableName,
       schema,
       columns,
       rows,
       createSql,
-      insertSql,
+      insertSql: [],
     });
+  }
+
+  // Layer 5: Cross-table temporal, refund, and order-item financial rollups
+  reconcileCrossTableInvariants(generatedRowsStore, plan.relationships);
+
+  // Emit batched INSERT SQL after cross-table reconciliation completes
+  for (const [, entry] of dataset) {
+    entry.insertSql = generateInsertSql(entry.tableName, entry.columns, entry.rows);
   }
 
   return dataset;

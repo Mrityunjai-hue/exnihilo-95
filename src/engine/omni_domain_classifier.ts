@@ -240,7 +240,7 @@ function matchContextualDomainPack(singularName: string, tokens: string[]): Doma
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: 'isbn_code', logicalType: 'VARCHAR', fakerGenerator: () => `978-${faker.string.numeric(1)}-${faker.string.numeric(4)}-${faker.string.numeric(4)}-${faker.string.numeric(1)}` },
       { name: 'title', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Glass Meridian', 'The Cartographer’s Ledger', 'Signals in Quiet Water', 'Winter Over Harbor', 'Clockwork Republic', 'Salt & Granite']) },
-      { name: 'author_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.person.fullName() },
+      { name: 'author_name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
       { name: 'genre', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Literary Fiction', 'Systems Engineering', 'Modern History', 'Speculative', 'Investigative Journalism']) },
       { name: 'page_count', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 184, max: 640 }) },
       { name: 'reader_rating', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 3.8, max: 4.95, fractionDigits: 2 }).toFixed(2)) },
@@ -569,7 +569,7 @@ function matchContextualDomainPack(singularName: string, tokens: string[]): Doma
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: 'case_ref', logicalType: 'VARCHAR', fakerGenerator: () => `CARE-${faker.string.alphanumeric(5).toUpperCase()}` },
       { name: 'care_specialty', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Preventive Checkup', 'Diagnostic Screening', 'Sleep & Airway Study', 'Vision Assessment', 'Outpatient Care']) },
-      { name: 'clinician_name', logicalType: 'VARCHAR', fakerGenerator: () => `Dr. ${faker.person.fullName()}` },
+      { name: 'clinician_name', logicalType: 'VARCHAR', fakerGenerator: () => `Dr. ${`${faker.person.firstName()} ${faker.person.lastName()}`}` },
       { name: 'severity_or_grade', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Mild', 'Moderate', 'Normal Baseline', 'Managed']) },
       { name: 'follow_up_days', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 7, max: 180 }) },
       { name: 'visit_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['COMPLETED', 'SCHEDULED', 'MONITORING', 'PRESCRIPTION_ISSUED']) },
@@ -649,11 +649,82 @@ function matchContextualDomainPack(singularName: string, tokens: string[]): Doma
       { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 9999 }) },
       { name: 'ticket_code', logicalType: 'VARCHAR', fakerGenerator: () => `SRV-${faker.string.alphanumeric(5).toUpperCase()}` },
       { name: 'service_type', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Wellness Exam', 'Full Diagnostic', 'Standard Session', 'Priority Dispatch', 'Follow-Up Tune']) },
-      { name: 'specialist_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.person.fullName() },
+      { name: 'specialist_name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
       { name: 'duration_mins', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 25, max: 120 }) },
       { name: 'fee_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 35, max: 240, fractionDigits: 2 }).toFixed(2)) },
       { name: 'service_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['COMPLETED', 'CONFIRMED', 'IN_PROGRESS', 'CHECKED_IN']) },
       { name: 'scheduled_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 21 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
+
+  // Chai Tapri, Street Food, Sweet Shops, Mess & Catering
+  if (hasAny(['chai', 'tapri', 'streetfood', 'biryani', 'sweet', 'mithai', 'diwali', 'catering', 'hostel', 'mess', 'tiffin', 'dhaba', 'bakery', 'sourdough', 'snack', 'foodtruck'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 101, max: 9999 }) },
+      { name: 'item_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Masala Chai', 'Cutting Chai', 'Bun Maska', 'Kaju Katli Box', 'Hyderabadi Biryani', 'Samosa Plate', 'Paneer Roll', 'Sourdough Loaf', 'Cold Coffee', 'Filter Coffee']) },
+      { name: 'category', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Hot Beverage', 'Street Snack', 'Sweet Box', 'Main Dish', 'Combo Meal', 'Bakery']) },
+      { name: 'customer_name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
+      { name: 'quantity', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 1, max: 12 }) },
+      { name: 'unit_price', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 15, max: 450, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'total_amount', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 20, max: 1800, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'payment_mode', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['UPI', 'Cash', 'Card', 'Tab / Credit']) },
+      { name: 'ordered_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 21 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
+
+  // Civic Issues, Potholes, Monsoon Drainage & Municipal Telemetry
+  if (hasAny(['pothole', 'complaint', 'grievance', 'drainage', 'monsoon', 'sewer', 'waterlog', 'streetlight', 'garbage', 'civic', 'municipal', 'ward'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 99999 }) },
+      { name: 'ticket_code', logicalType: 'VARCHAR', fakerGenerator: () => `CIV-${faker.string.alphanumeric(6).toUpperCase()}` },
+      { name: 'ward_zone', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Ward 12 North', 'Ward 04 Central', 'Ward 19 East', 'Ward 08 South', 'Ward 27 West', 'Ward 15 Ring Rd']) },
+      { name: 'location_landmark', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.location.street()} Junction` },
+      { name: 'issue_type', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Deep Pothole', 'Blocked Drain', 'Waterlogging', 'Broken Curb', 'Streetlight Out', 'Overflow Sensor']) },
+      { name: 'severity', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']) },
+      { name: 'status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED']) },
+      { name: 'reported_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 30 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
+
+  // Collectibles, K-Pop Photocards, Sneakers, Vinyl, Thrift & Cosplay
+  if (hasAny(['kpop', 'photocard', 'sneaker', 'resale', 'cosplay', 'anime', 'vinyl', 'collectible', 'merch', 'thrift', 'jacket', 'vintage', 'boardgame', 'flea'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 101, max: 9999 }) },
+      { name: 'sku_code', logicalType: 'VARCHAR', fakerGenerator: () => `COL-${faker.string.alphanumeric(6).toUpperCase()}` },
+      { name: 'item_title', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Limited Holo Edition', 'First Press Variant', 'Tour Exclusive Card', 'Deadstock Runner', 'Vintage Denim Piece', 'Deluxe Box Set', 'Signed Studio Print']) },
+      { name: 'edition_rarity', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Common', 'Rare', 'Ultra Rare', 'Limited Drop', 'Grail']) },
+      { name: 'condition_grade', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Mint (10)', 'Near Mint (9)', 'Excellent', 'Good']) },
+      { name: 'seller_name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
+      { name: 'ask_price_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 12, max: 680, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'listed_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 45 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
+
+  // Temple Donations, Community Funds, Tuition Coaching & Saree Loom Batches
+  if (hasAny(['temple', 'donation', 'charity', 'ngo', 'tuition', 'coaching', 'batch', 'saree', 'loom', 'handloom', 'astrology', 'ayurveda', 'horoscope', 'kundli'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 101, max: 9999 }) },
+      { name: 'receipt_no', logicalType: 'VARCHAR', fakerGenerator: () => `REC-${faker.string.numeric(6)}` },
+      { name: 'member_name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
+      { name: 'category', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['General Fund', 'Special Seva', 'Annual Batch', 'Artisan Lot', 'Consultation', 'Community Drive']) },
+      { name: 'city', logicalType: 'VARCHAR', fakerGenerator: () => faker.location.city() },
+      { name: 'amount', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 100, max: 25000, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'payment_mode', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['UPI', 'Bank Transfer', 'Cash', 'Card']) },
+      { name: 'recorded_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 60 }).toISOString().replace('T', ' ').substring(0, 19) },
+    ];
+  }
+
+  // Pet Cafes, Glamping, Escape Rooms, Laundry & Niche Local Services
+  if (hasAny(['cafe', 'cat', 'dog', 'adoption', 'glamping', 'airbnb', 'haunted', 'escape', 'laundry', 'grooming', 'tattoo', 'coverup', 'pottery', 'kiln', 'scuba'])) {
+    return [
+      { name: 'id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 101, max: 9999 }) },
+      { name: 'booking_code', logicalType: 'VARCHAR', fakerGenerator: () => `BKG-${faker.string.alphanumeric(6).toUpperCase()}` },
+      { name: 'guest_name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
+      { name: 'package_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Standard Session', 'Weekend Pass', 'Private Room', 'Express Pickup', 'Guided Experience', 'Full Day Access']) },
+      { name: 'rating_score', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 3.6, max: 5.0, fractionDigits: 1 }).toFixed(1)) },
+      { name: 'fee_usd', logicalType: 'NUMERIC', fakerGenerator: () => parseFloat(faker.number.float({ min: 15, max: 320, fractionDigits: 2 }).toFixed(2)) },
+      { name: 'booking_status', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED']) },
+      { name: 'scheduled_at', logicalType: 'TIMESTAMP', fakerGenerator: () => faker.date.recent({ days: 30 }).toISOString().replace('T', ' ').substring(0, 19) },
     ];
   }
 

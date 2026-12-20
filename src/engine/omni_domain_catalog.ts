@@ -303,7 +303,7 @@ export const OMNI_DOMAINS: Record<string, OmniDomainEntry> = {
     keywords: ['football', 'soccer', 'basketball', 'cricket', 'baseball', 'tennis', 'athlete', 'athletes', 'team', 'teams', 'tournament', 'f1'],
     columns: [
       { name: 'athlete_id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 101, max: 9999 }) },
-      { name: 'player_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.person.fullName() },
+      { name: 'player_name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
       { name: 'team_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Real Madrid', 'Manchester City', 'Bayern Munich', 'Boston Celtics', 'Golden State Warriors', 'Ferrari F1']) },
       { name: 'position', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Striker', 'Midfielder', 'Point Guard', 'Quarterback', 'Fast Bowler', 'Lead Driver']) },
       { name: 'points_or_goals', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 8, max: 38 }) },
@@ -352,7 +352,7 @@ export const OMNI_DOMAINS: Record<string, OmniDomainEntry> = {
     columns: [
       { name: 'track_id', logicalType: 'INTEGER', isPrimaryKey: true, fakerGenerator: () => faker.number.int({ min: 1001, max: 99999 }) },
       { name: 'track_title', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.word.adjective()} ${faker.word.noun()}`.replace(/\b\w/g, l => l.toUpperCase()) },
-      { name: 'artist_name', logicalType: 'VARCHAR', fakerGenerator: () => faker.person.fullName() },
+      { name: 'artist_name', logicalType: 'VARCHAR', fakerGenerator: () => `${faker.person.firstName()} ${faker.person.lastName()}` },
       { name: 'genre', logicalType: 'VARCHAR', fakerGenerator: () => faker.helpers.arrayElement(['Synthwave', 'Indie Rock', 'Neo-Classical', 'Ambient Lo-Fi', 'Progressive Electronic', 'Soul Jazz']) },
       { name: 'duration_seconds', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 140, max: 380 }) },
       { name: 'tempo_bpm', logicalType: 'INTEGER', fakerGenerator: () => faker.number.int({ min: 80, max: 145 }) },

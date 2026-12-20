@@ -269,7 +269,7 @@ export function getFakerGeneratorForToken(colName: string): (() => any) | undefi
   if (n === 'first_name' || n === 'firstname') return () => faker.person.firstName();
   if (n === 'last_name' || n === 'lastname') return () => faker.person.lastName();
   if (n === 'full_name' || n === 'customer_name' || n === 'user_name' || n === 'employee_name' || n === 'doctor_name' || n === 'patient_name' || n === 'manager_name' || n === 'pilot_name' || n === 'driver_name' || n === 'student_name') {
-    return () => faker.person.fullName();
+    return () => `${faker.person.firstName()} ${faker.person.lastName()}`;
   }
   if (n === 'name' || n.endsWith('_name') || n === 'description' || n === 'notes' || n === 'comment' || n === 'body' || n === 'message' || n === 'chat_message' || n.endsWith('_style') || n.endsWith('_season') || n.endsWith('_symbol') || n.endsWith('_zone') || n.endsWith('_nm') || n.endsWith('_seconds') || n.endsWith('_mins') || n.endsWith('_hours')) {
     return undefined; // Defer to table-context-aware generator in generator.ts / column_intelligence.ts
