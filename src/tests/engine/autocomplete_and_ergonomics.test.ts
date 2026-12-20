@@ -7,6 +7,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { STATIC_SQL_COMPLETIONS, createSqlCompletionSource } from '../../components/IDE/sqlAutocomplete';
+import { clampErrorMarkRange } from '../../components/IDE/QueryEditor';
 import { transpileDialectSugar, hasDialectSugar } from '../../engine/transpiler';
 
 describe('Pillar 1: Retro IntelliSense Autocomplete Engine', () => {
@@ -87,5 +88,26 @@ describe('Pillar 1: Dialect Translation & Sugar Detection', () => {
     const converted = transpileDialectSugar(bqSql);
     expect(converted).toContain('_qualify_stage');
     expect(converted).toContain('WHERE rk <= 10');
+  });
+});
+
+describe('QueryEditor error mark bounds safety', () => {
+  it('never returns a range outside [0, docLength] or an empty mark', () => {
+    // Empty document and empty line
+    expect(clampErrorMarkRange(0, 0, 0, 1)).toBeNull();
+    expect(clampErrorMarkRange(10, 5, 5, 1)).toBeNull();
+
+    // Single-char "a" where parser reports col 2 (exact RangeError BSOD repro)
+    expect(clampErrorMarkRange(1, 0, 1, 2)).toEqual({ from: 0, to: 1 });
+    expect(clampErrorMarkRange(1, 0, 1, 1)).toEqual({ from: 0, to: 1 });
+    expect(clampErrorMarkRange(1, 0, 1, 99)).toEqual({ from: 0, to: 1 });
+
+    // Incomplete query "SELECT * FROM " where parser reports col 15 (past EOF)
+    expect(clampErrorMarkRange(14, 0, 14, 15)).toEqual({ from: 0, to: 14 });
+
+    // Multi-line normal highlight and invalid col values
+    expect(clampErrorMarkRange(10, 7, 10, 2)).toEqual({ from: 8, to: 10 });
+    expect(clampErrorMarkRange(10, 7, 10, NaN)).toEqual({ from: 7, to: 10 });
+    expect(clampErrorMarkRange(10, 7, 10, -5)).toEqual({ from: 7, to: 10 });
   });
 });

@@ -217,6 +217,25 @@ const studioLightHighlightStyle = HighlightStyle.define([
 // Custom StateEffect & StateField for rendering inline SQL error squiggles
 const setErrorDecorationEffect = StateEffect.define<SqlErrorLocation | null>();
 
+/** Clamps an error highlight mark strictly inside [0, docLength] with from < to. */
+export function clampErrorMarkRange(
+  docLength: number,
+  lineFrom: number,
+  lineTo: number,
+  col: number
+): { from: number; to: number } | null {
+  if (docLength <= 0) return null;
+  const safeLineFrom = Math.max(0, Math.min(docLength, lineFrom));
+  const safeLineTo = Math.max(safeLineFrom, Math.min(docLength, lineTo));
+  const safeCol = Number.isFinite(col) ? Math.max(1, Math.floor(col)) : 1;
+  const from = Math.min(safeLineTo, safeLineFrom + safeCol - 1);
+  const to = Math.min(safeLineTo, Math.max(from + 1, safeLineTo));
+  if (from < to) return { from, to };
+  // Parser reports EOF col (e.g. "a" at col 2, "SELECT * FROM " at col 15) — highlight the line safely.
+  if (safeLineFrom < safeLineTo) return { from: safeLineFrom, to: safeLineTo };
+  return null;
+}
+
 const errorDecorationField = StateField.define<DecorationSet>({
   create() {
     return Decoration.none;
@@ -230,16 +249,17 @@ const errorDecorationField = StateField.define<DecorationSet>({
         }
         const { line: lineNum, col = 1, message } = e.value;
         const doc = tr.state.doc;
+        if (doc.length === 0) return Decoration.none;
         const safeLineNum = Math.min(doc.lines, Math.max(1, lineNum));
         const lineObj = doc.line(safeLineNum);
-        const from = Math.min(lineObj.to, lineObj.from + Math.max(0, col - 1));
-        const to = Math.max(from + 1, lineObj.to);
+        const range = clampErrorMarkRange(doc.length, lineObj.from, lineObj.to, col);
+        if (!range) return Decoration.none;
 
         const mark = Decoration.mark({
           class: 'cm-sql-error-squiggle',
           attributes: { title: `Syntax Error: ${message}` },
         });
-        return Decoration.set([mark.range(from, to)]);
+        return Decoration.set([mark.range(range.from, range.to)]);
       }
     }
     return decorations;
@@ -288,6 +308,10 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
   syntaxColorsRef.current = syntaxColors;
   const fontSizeRef = useRef(fontSize);
   fontSizeRef.current = fontSize;
+  // Read live schema without tearing down EditorView (preserves cursor, undo history & autocomplete).
+  const schemaTablesRef = useRef(schemaTables);
+  schemaTablesRef.current = schemaTables;
+  const langCompRef = useRef(new Compartment());
 
   const getSqlDialectExtension = (d: string, schema?: Record<string, string[]>) => {
     const config = schema && Object.keys(schema).length > 0 ? { schema } : {};
@@ -386,7 +410,7 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
         highlightActiveLine(),
         history(),
         ...(wrapLines ? [EditorView.lineWrapping] : []),
-        getSqlDialectExtension(dialect, schemaTables),
+        langCompRef.current.of(getSqlDialectExtension(dialect, schemaTablesRef.current)),
         syntaxCompRef.current.of(
           syntaxHighlighting(
             syntaxColorsRef.current
@@ -406,7 +430,7 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
           })
         ),
         autocompletion({
-          override: [createSqlCompletionSource(schemaTables)],
+          override: [(ctx) => createSqlCompletionSource(schemaTablesRef.current)(ctx)],
           defaultKeymap: true,
         }),
         EditorView.domEventHandlers({
@@ -514,7 +538,16 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
       view.destroy();
       viewRef.current = null;
     };
-  }, [dialect, schemaTables, isDark, studioTheme]);
+  }, [dialect, isDark, studioTheme]);
+
+  // Reconfigure SQL schema hint extension live when catalog changes without remounting EditorView
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: langCompRef.current.reconfigure(getSqlDialectExtension(dialect, schemaTables)),
+    });
+  }, [dialect, schemaTables]);
 
   // Reconfigure dynamic syntax highlight live without remounting CodeMirror
   useEffect(() => {
@@ -560,17 +593,7 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
     view.focus();
   }, [jumpTarget]);
 
-  // Sync inline error squiggles on result/error changes
-  useEffect(() => {
-    const view = viewRef.current;
-    if (!view) return;
-
-    view.dispatch({
-      effects: setErrorDecorationEffect.of(errorLocation || null),
-    });
-  }, [errorLocation]);
-
-  // Update doc if changed externally
+  // Update doc if changed externally (run before errorLocation so marks validate against latest doc)
   useEffect(() => {
     const view = viewRef.current;
     if (view && view.state.doc.toString() !== value) {
@@ -579,6 +602,16 @@ export const QueryEditor: React.FC<QueryEditorProps> = ({
       });
     }
   }, [value]);
+
+  // Sync inline error squiggles on result/error changes
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+
+    view.dispatch({
+      effects: setErrorDecorationEffect.of(errorLocation || null),
+    });
+  }, [errorLocation, value]);
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>

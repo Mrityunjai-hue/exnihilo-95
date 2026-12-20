@@ -10,7 +10,7 @@
 
 import React from 'react';
 import type { Dialect } from '../../../engine/parser';
-import { StudioDropdown, StudioSwitch } from '../ui';
+import { StudioDropdown } from '../ui';
 
 const DIALECT_OPTS: { value: Dialect; label: string; badge?: string }[] = [
   { value: 'PostgreSQL', label: 'PostgreSQL', badge: 'PG' },
@@ -38,9 +38,10 @@ export interface StatusBarProps {
   onDialectChange: (d: Dialect) => void;
   activeThemeLabel: string;
   activeThemeScheme: 'dark' | 'light';
+  isDefaultTheme: boolean;
+  onResetTheme: () => void;
   onOpenThemes: () => void;
   onToggleQuickTheme: () => void;
-  onSwitchToClassic: () => void;
 }
 
 export const StatusBar: React.FC<StatusBarProps> = ({
@@ -62,9 +63,10 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   onDialectChange,
   activeThemeLabel,
   activeThemeScheme,
+  isDefaultTheme,
+  onResetTheme,
   onOpenThemes,
   onToggleQuickTheme,
-  onSwitchToClassic,
 }) => (
   <footer className="ex-statusbar">
     <div className="ex-status-group">
@@ -151,15 +153,20 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         {activeThemeLabel}
       </button>
 
+      {!isDefaultTheme && (
+        <button
+          type="button"
+          className="ex-status-btn ex-status-reset"
+          onClick={onResetTheme}
+          title="Restore default Calm Neutral Dark theme"
+        >
+          Reset
+        </button>
+      )}
+
       <button type="button" className="ex-link-btn" onClick={onToggleQuickTheme}>
         {activeThemeScheme === 'dark' ? 'Light' : 'Dark'}
       </button>
-
-      <StudioSwitch
-        checked={false}
-        onChange={(v) => v && onSwitchToClassic()}
-        label="Classic Win95"
-      />
     </div>
   </footer>
 );

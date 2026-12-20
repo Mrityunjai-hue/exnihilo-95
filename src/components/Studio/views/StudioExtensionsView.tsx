@@ -186,11 +186,26 @@ export const StudioExtensionsView: React.FC<StudioExtensionsViewProps> = ({
       {/* Left Browse Sidebar */}
       <aside className="ex-market-sidebar" aria-label="Extensions Marketplace catalog">
         <div className="ex-market-sidebar-head">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
             <span className="ex-section-title">Extensions</span>
-            <StudioButton size="sm" variant="ghost" onClick={() => { setImportErr(null); setImportOpen(true); }}>
-              + Import Theme
-            </StudioButton>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              {activeThemeId !== 'exnihilo.theme-calm-dark' && (
+                <StudioButton
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    onActivateTheme('exnihilo.theme-calm-dark');
+                    onNotice('Restored default Calm Neutral Dark theme', 'success');
+                  }}
+                  title="Restore original default theme"
+                >
+                  Reset Theme
+                </StudioButton>
+              )}
+              <StudioButton size="sm" variant="ghost" onClick={() => { setImportErr(null); setImportOpen(true); }}>
+                + Import
+              </StudioButton>
+            </div>
           </div>
           <StudioInput
             placeholder="Search themes & add-ons…"

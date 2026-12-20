@@ -3453,3 +3453,675 @@ html[data-theme] .ex-studio legend {
   border-color: var(--ex-border-summary) !important;
   color: var(--ex-info) !important;
 }
+
+
+/* ── 24. Cohesive Results Views (Data, Chart, Steps, Explain) & Status Bar ── */
+
+/* Data Summary & Toolbar Strip */
+.ex-summary-wrap {
+  padding: 10px 18px 8px;
+  flex-shrink: 0;
+}
+
+.ex-studio .ex-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--ex-border-summary);
+  background: var(--ex-bg-summary) !important;
+  color: var(--ex-text-secondary) !important;
+  font-size: 12px;
+}
+
+.ex-summary-text {
+  color: var(--ex-info);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-summary-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ex-studio .ex-result-filter {
+  width: 150px;
+  height: 24px;
+  padding: 0 8px !important;
+  border-radius: 5px !important;
+  border: 1px solid var(--ex-border-subtle) !important;
+  background: var(--ex-bg-input) !important;
+  color: var(--ex-text-primary) !important;
+  font-family: var(--ex-font-sans) !important;
+  font-size: 11.5px !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.ex-studio .ex-result-filter:focus {
+  border-color: var(--ex-info) !important;
+}
+
+/* Interactive Chart Analytics View */
+.ex-chart-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ex-chart-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--ex-border-subtle);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.ex-chart-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ex-chart-ctl-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ex-text-muted);
+}
+
+.ex-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 18px 4px;
+  flex-shrink: 0;
+}
+
+.ex-kpi-card {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--ex-bg-elevated);
+  border: 1px solid var(--ex-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ex-kpi-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ex-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-kpi-val {
+  font-family: var(--ex-font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ex-text-primary);
+}
+
+.ex-chart-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ex-chart-list {
+  padding: 12px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ex-chart-row {
+  display: grid;
+  grid-template-columns: 165px 1fr 118px;
+  align-items: center;
+  gap: 14px;
+  font-size: 12.5px;
+}
+
+.ex-chart-lbl {
+  color: var(--ex-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-chart-val {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  font-family: var(--ex-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ex-text-primary);
+}
+
+.ex-chart-pct {
+  font-size: 10.5px;
+  color: var(--ex-text-muted);
+  min-width: 38px;
+  text-align: right;
+}
+
+.ex-col-chart {
+  height: 100%;
+  min-height: 190px;
+  padding: 18px 22px 16px;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.ex-col-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.ex-col-val {
+  font-family: var(--ex-font-mono);
+  font-size: 10.5px;
+  color: var(--ex-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-col-track {
+  flex: 1;
+  width: 100%;
+  max-width: 44px;
+  background: var(--ex-bg-active);
+  border-radius: 6px 6px 3px 3px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.ex-col-bar {
+  width: 100%;
+  border-radius: 5px 5px 0 0;
+  transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ex-col-lbl {
+  font-size: 11px;
+  color: var(--ex-text-muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-donut-wrap {
+  height: 100%;
+  min-height: 190px;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+  flex-wrap: wrap;
+}
+
+.ex-donut-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 220px;
+}
+
+.ex-donut-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.ex-donut-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 99px;
+  flex-shrink: 0;
+}
+
+.ex-donut-name {
+  flex: 1;
+  color: var(--ex-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-donut-num {
+  font-family: var(--ex-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ex-text-primary);
+}
+
+/* Logical Steps Pipeline View */
+.ex-steps-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.ex-steps-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--ex-border-subtle);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.ex-steps-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ex-steps-arrow {
+  color: var(--ex-text-muted);
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.ex-step-pill {
+  appearance: none;
+  border: 1px solid var(--ex-border-subtle);
+  background: var(--ex-bg-elevated);
+  color: var(--ex-text-secondary);
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--ex-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ex-step-pill:hover {
+  background: var(--ex-bg-hover);
+  color: var(--ex-text-primary);
+}
+
+.ex-step-pill.is-active {
+  background: var(--ex-bg-selected);
+  border-color: var(--ex-info);
+  color: var(--ex-text-primary);
+  font-weight: 600;
+}
+
+.ex-step-num {
+  width: 17px;
+  height: 17px;
+  border-radius: 99px;
+  background: var(--ex-bg-active);
+  color: var(--ex-text-muted);
+  font-family: var(--ex-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ex-step-pill.is-active .ex-step-num {
+  background: var(--ex-info);
+  color: var(--ex-text-inverse);
+}
+
+.ex-step-rows {
+  font-family: var(--ex-font-mono);
+  font-size: 10.5px;
+  color: var(--ex-text-muted);
+}
+
+.ex-steps-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ex-steps-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 18px;
+  background: var(--ex-bg-sidebar);
+  border-bottom: 1px solid var(--ex-border-subtle);
+  font-size: 12.5px;
+  color: var(--ex-text-secondary);
+  flex-shrink: 0;
+}
+
+/* Visual Explain Plan Cards */
+.ex-explain-shell {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ex-explain-verdict {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--ex-bg-sidebar);
+  border: 1px solid var(--ex-border-subtle);
+  font-size: 12.5px;
+  color: var(--ex-text-primary);
+}
+
+.ex-explain-sub {
+  margin-left: 10px;
+  font-size: 12px;
+  color: var(--ex-text-muted);
+}
+
+.ex-explain-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ex-explain-node {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--ex-bg-elevated);
+  border: 1px solid var(--ex-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ex-explain-node-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+html[data-theme] .ex-studio code.ex-explain-code {
+  font-family: var(--ex-font-mono) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--ex-text-primary) !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+
+.ex-explain-tip {
+  font-size: 11.5px;
+  color: var(--ex-text-muted);
+  padding-left: 25px;
+}
+
+.ex-explain-fallback {
+  font-family: var(--ex-font-mono);
+  font-size: 12px;
+  color: var(--ex-text-secondary);
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+
+/* Seamless flat Dialect picker & Reset Theme button inside Status Bar */
+.ex-studio .ex-status-dialect .ex-dropdown-trigger {
+  height: 22px !important;
+  font-size: 11.5px !important;
+  border: none !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--ex-text-secondary) !important;
+  padding: 0 6px !important;
+  box-shadow: none !important;
+}
+
+.ex-studio .ex-status-dialect .ex-dropdown-trigger:hover {
+  background: var(--ex-bg-hover) !important;
+  color: var(--ex-text-primary) !important;
+}
+
+.ex-status-reset {
+  color: var(--ex-info) !important;
+}
+
+
+/* ── 25. Fixed-Size Two-Column Flagship Settings & Account Window ─────────── */
+.ex-settings-dialog {
+  width: min(840px, 94vw);
+  height: min(580px, 86vh);
+  display: flex;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--ex-bg-elevated);
+  border: 1px solid var(--ex-border-strong);
+  box-shadow: var(--ex-shadow-overlay);
+  animation: exModalIn 190ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ex-settings-nav {
+  width: 224px;
+  flex-shrink: 0;
+  background: var(--ex-bg-sidebar);
+  border-right: 1px solid var(--ex-border-subtle);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ex-settings-nav-head {
+  padding: 16px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-bottom: 1px solid var(--ex-border-subtle);
+}
+
+.ex-settings-brand {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ex-text-primary);
+  letter-spacing: -0.01em;
+}
+
+.ex-settings-nav-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 8px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ex-settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ex-settings-group-label {
+  padding: 0 10px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ex-text-muted);
+}
+
+.ex-settings-nav-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-family: var(--ex-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ex-text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.ex-settings-nav-item:hover {
+  background: var(--ex-bg-hover);
+  color: var(--ex-text-primary);
+}
+
+.ex-settings-nav-item.is-active {
+  background: var(--ex-bg-selected);
+  color: var(--ex-text-primary);
+  font-weight: 600;
+}
+
+.ex-settings-online-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--ex-accent);
+}
+
+.ex-settings-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ex-bg-canvas);
+}
+
+.ex-settings-head {
+  padding: 18px 24px 14px;
+  border-bottom: 1px solid var(--ex-border-subtle);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.ex-settings-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ex-text-primary);
+}
+
+.ex-settings-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--ex-text-muted);
+}
+
+.ex-settings-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 24px 24px;
+}
+
+.ex-row-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ex-text-primary);
+}
+
+.ex-row-desc {
+  font-size: 12px;
+  color: var(--ex-text-muted);
+  margin-top: 2px;
+}
+
+.ex-settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ex-settings-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ex-profile-card {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ex-profile-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--ex-bg-selected);
+  border: 1px solid var(--ex-border-summary);
+  color: var(--ex-info);
+  font-weight: 700;
+  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ex-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ex-roles-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}

@@ -62,10 +62,10 @@ import {
 } from './ui';
 import { StudioCopilotDrawer } from './StudioCopilotDrawer';
 import {
-  StudioSettingsModal,
   StudioShareModal,
   StudioTranslateModal,
 } from './StudioOverlays';
+import { StudioSettingsWindow, type StudioSettingsSection } from './StudioSettingsWindow';
 import { StudioErdView } from './views/StudioErdView';
 import { StudioChallengesView, type StudioArenaTab } from './views/StudioChallengesView';
 import { StudioDetectiveView } from './views/StudioDetectiveView';
@@ -76,6 +76,7 @@ import { ExplorerPanel } from './workbench/ExplorerPanel';
 import { EditorGroup, type StudioTabView } from './workbench/EditorGroup';
 import { StatusBar } from './workbench/StatusBar';
 import { QuickOpenModal, type QuickOpenItem } from './workbench/QuickOpenModal';
+import { StudioChartView, StudioExplainView, StudioStepsView } from './workbench/ResultsViews';
 
 export type StudioView = 'editor' | 'erd' | 'challenges' | 'detective' | 'dictionary' | 'data' | 'extensions';
 export type StudioResultTab = 'data' | 'chart' | 'steps' | 'explain' | 'problems';
@@ -142,6 +143,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   const [jumpTarget, setJumpTarget] = useState<{ line: number; col: number; nonce: number } | null>(null);
   const [sortCol, setSortCol] = useState<number | null>(null);
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [rowFilter, setRowFilter] = useState<string>('');
 
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
@@ -157,6 +159,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   const [isTranslateOpen, setIsTranslateOpen] = useState<boolean>(false);
   const [isShareOpen, setIsShareOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [settingsSection, setSettingsSection] = useState<StudioSettingsSection>('general');
 
   // Steps & Explain
   const [logicalStages, setLogicalStages] = useState<LogicalStepStage[]>([]);
@@ -765,8 +768,12 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   }, [sparklinesOn, resultCols, rawRows]);
 
   const displayRows = useMemo(() => {
-    if (sortCol === null) return rawRows;
-    return [...rawRows].sort((a, b) => {
+    const q = rowFilter.trim().toLowerCase();
+    const base = q
+      ? rawRows.filter((row) => row.some((cell) => String(cell ?? '').toLowerCase().includes(q)))
+      : rawRows;
+    if (sortCol === null) return base;
+    return [...base].sort((a, b) => {
       const va = a[sortCol];
       const vb = b[sortCol];
       const na = Number(va);
@@ -777,28 +784,20 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
           : String(va ?? '').localeCompare(String(vb ?? ''));
       return sortDir === 'asc' ? cmp : -cmp;
     });
-  }, [rawRows, sortCol, sortDir]);
+  }, [rawRows, rowFilter, sortCol, sortDir]);
+
+  const handleCopyCsv = useCallback(() => {
+    if (!resultCols.length || !displayRows.length) return;
+    const esc = (v: unknown) => {
+      const s = v === null || v === undefined ? '' : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const csv = [resultCols.map(esc).join(','), ...displayRows.map((r) => r.map(esc).join(','))].join('\n');
+    navigator.clipboard?.writeText(csv);
+    flashNotice(`Copied ${displayRows.length} rows as CSV`, 'success');
+  }, [resultCols, displayRows, flashNotice]);
 
   const summaryLine = useMemo(() => summarizeResultStory(resultCols, rawRows), [resultCols, rawRows]);
-
-  const chartData = useMemo(() => {
-    if (!resultCols.length || !rawRows.length) return null;
-    let labelIdx = 0;
-    let numIdx = -1;
-    for (let i = 0; i < resultCols.length; i++) {
-      const sample = rawRows.slice(0, 12).map((r) => r[i]).filter((v) => v !== null && v !== undefined);
-      const isNum = sample.length > 0 && sample.every((v) => typeof v !== 'boolean' && Number.isFinite(Number(v)));
-      if (isNum && numIdx === -1 && !resultCols[i].toLowerCase().endsWith('id')) numIdx = i;
-      else if (!isNum && labelIdx === 0) labelIdx = i;
-    }
-    if (numIdx === -1) return null;
-    const rows = rawRows.slice(0, 12).map((r, i) => ({
-      label: String(r[labelIdx] ?? `Row ${i + 1}`).slice(0, 24),
-      value: Number(r[numIdx]) || 0,
-    }));
-    const max = Math.max(...rows.map((r) => Math.abs(r.value)), 1);
-    return { metric: resultCols[numIdx], rows, max };
-  }, [resultCols, rawRows]);
 
   const schemaMap = useMemo(() => {
     const map: Record<string, string[]> = {};
@@ -893,7 +892,11 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
       ...(translatorEnabled ? [{ id: 'cmd:trans', label: 'Translate SQL Dialect', badge: dialect, kind: 'command' as const, action: () => setIsTranslateOpen(true) }] : []),
       { id: 'cmd:share', label: 'Share Query Link', badge: 'URL', kind: 'command', action: () => setIsShareOpen(true) },
       { id: 'cmd:import', label: 'Import CSV / TSV / JSON / SQLite', badge: 'Local', kind: 'command', action: () => fileInputRef.current?.click() },
-      { id: 'cmd:settings', label: 'Open Settings & Preferences', badge: 'Config', kind: 'command', action: () => setIsSettingsOpen(true) },
+      { id: 'cmd:account', label: 'Open Account & Profile', badge: 'Local', kind: 'command', action: () => { setSettingsSection('account'); setIsSettingsOpen(true); } },
+      { id: 'cmd:cookies', label: 'Cookies & Storage Privacy', badge: 'Legal', kind: 'command', action: () => { setSettingsSection('cookies'); setIsSettingsOpen(true); } },
+      { id: 'cmd:legal', label: 'Terms, License & Attribution', badge: 'Legal', kind: 'command', action: () => { setSettingsSection('legal'); setIsSettingsOpen(true); } },
+      { id: 'cmd:team', label: 'Join the Team & Roadmap', badge: 'OSS', kind: 'command', action: () => { setSettingsSection('team'); setIsSettingsOpen(true); } },
+      { id: 'cmd:settings', label: 'Open Settings & Preferences', badge: 'Config', kind: 'command', action: () => { setSettingsSection('general'); setIsSettingsOpen(true); } },
       { id: 'cmd:theme', label: `Switch to ${studioTheme === 'dark' ? 'Light' : 'Dark'} Base Theme`, badge: 'Theme', kind: 'command', action: () => extStore.setActiveThemeId(studioTheme === 'dark' ? 'exnihilo.theme-clean-light' : 'exnihilo.theme-calm-dark') },
       { id: 'cmd:classic', label: 'Switch to Classic Windows 95 Desktop', badge: 'Legacy', kind: 'command', action: () => onSwitchToClassic() }
     );
@@ -1126,7 +1129,21 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
                   </svg>
                 </StudioRailItem>
               )}
-              <StudioRailItem active={isSettingsOpen} label="Settings & Preferences" onClick={() => setIsSettingsOpen(true)}>
+              <StudioRailItem
+                active={isSettingsOpen && settingsSection === 'account'}
+                label="Account & Profile"
+                onClick={() => { setSettingsSection('account'); setIsSettingsOpen(true); }}
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              </StudioRailItem>
+              <StudioRailItem
+                active={isSettingsOpen && settingsSection !== 'account'}
+                label="Settings & Preferences"
+                onClick={() => { setSettingsSection('general'); setIsSettingsOpen(true); }}
+              >
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="12" cy="12" r="3" />
                   <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
@@ -1366,13 +1383,24 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
                       />
                     ) : resultTab === 'data' ? (
                       <>
-                        {summaryLine && (
-                          <div className="ex-summary-wrap">
-                            <div className="ex-summary-bar">
-                              <span>{summaryLine}</span>
+                        <div className="ex-summary-wrap">
+                          <div className="ex-summary-bar">
+                            <span className="ex-summary-text">{summaryLine || `${displayRows.length} rows returned`}</span>
+                            <div className="ex-summary-tools">
+                              <input
+                                type="text"
+                                className="ex-result-filter"
+                                placeholder="Filter rows…"
+                                value={rowFilter}
+                                onChange={(e) => setRowFilter(e.target.value)}
+                                aria-label="Filter result rows"
+                              />
+                              <button type="button" className="ex-export-btn" onClick={handleCopyCsv}>
+                                Copy CSV
+                              </button>
                             </div>
                           </div>
-                        )}
+                        </div>
                         <div className="ex-table-scroll">
                           <table className="ex-table">
                             <thead>
@@ -1422,73 +1450,16 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
                         </div>
                       </>
                     ) : resultTab === 'chart' ? (
-                      !chartData ? (
-                        <StudioEmptyState
-                          title="No numeric metric found"
-                          description="Run a query returning at least one numeric column (e.g., COUNT, SUM, AVG) to plot a bar chart."
-                        />
-                      ) : (
-                        <div className="ex-chart-list">
-                          {chartData.rows.map((r, i) => (
-                            <div key={i} className="ex-chart-row">
-                              <span style={{ color: 'var(--ex-text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.label}</span>
-                              <div className="ex-chart-track">
-                                <div className="ex-chart-fill" style={{ width: `${Math.max(2, (Math.abs(r.value) / chartData.max) * 100)}%` }} />
-                              </div>
-                              <span style={{ textAlign: 'right', fontFamily: 'var(--ex-font-mono)', fontVariantNumeric: 'tabular-nums', color: 'var(--ex-text-primary)' }}>
-                                {r.value.toLocaleString()}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )
+                      <StudioChartView columns={resultCols} rows={rawRows} />
                     ) : resultTab === 'steps' ? (
-                      logicalReason ? (
-                        <StudioEmptyState title="Step preview unavailable" description={logicalReason} />
-                      ) : logicalStages.length === 0 ? (
-                        <StudioEmptyState title="Tracing logical stages…" description="Evaluating FROM, JOIN, WHERE, GROUP BY, and ORDER BY in memory." />
-                      ) : (
-                        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px', borderBottom: '1px solid var(--ex-border-subtle)', overflowX: 'auto' }}>
-                            {logicalStages.map((s, i) => (
-                              <StudioButton key={s.id} size="sm" variant={i === logicalIdx ? 'primary' : 'secondary'} onClick={() => setLogicalIdx(i)}>
-                                {i + 1}. {s.label} ({s.rowCount})
-                              </StudioButton>
-                            ))}
-                          </div>
-                          {logicalStages[logicalIdx] && (
-                            <>
-                              <div style={{ padding: '10px 20px', fontSize: 12.5, color: 'var(--ex-text-secondary)' }}>
-                                {logicalStages[logicalIdx].narration}
-                              </div>
-                              <div className="ex-table-scroll">
-                                <table className="ex-table">
-                                  <thead>
-                                    <tr>
-                                      {logicalStages[logicalIdx].columns.map((c) => <th key={c}>{c}</th>)}
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {logicalStages[logicalIdx].rows.map((r, ri) => (
-                                      <tr key={ri}>
-                                        {(Array.isArray(r) ? r : []).map((cell, ci) => (
-                                          <td key={ci} className={cell === null ? 'is-null' : ''}>
-                                            {cell === null ? 'NULL' : String(cell)}
-                                          </td>
-                                        ))}
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              </div>
-                            </>
-                          )}
-                        </div>
-                      )
+                      <StudioStepsView
+                        stages={logicalStages}
+                        activeIdx={logicalIdx}
+                        reason={logicalReason}
+                        onSelectIdx={setLogicalIdx}
+                      />
                     ) : (
-                      <div style={{ padding: 20, overflowY: 'auto', fontFamily: 'var(--ex-font-mono)', fontSize: 12, color: 'var(--ex-text-secondary)', lineHeight: 1.8 }}>
-                        {explainLines.length === 0 ? 'Loading execution plan...' : explainLines.map((line, i) => <div key={i}>{line}</div>)}
-                      </div>
+                      <StudioExplainView lines={explainLines} />
                     )}
                   </section>
                 </>
@@ -1519,11 +1490,15 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
           onDialectChange={(d) => { setDialect(d); flashNotice(`Dialect set to ${d}`); }}
           activeThemeLabel={effectiveTheme.label}
           activeThemeScheme={studioTheme}
+          isDefaultTheme={extStore.state.activeThemeId === 'exnihilo.theme-calm-dark'}
+          onResetTheme={() => {
+            extStore.setActiveThemeId('exnihilo.theme-calm-dark');
+            flashNotice('Restored default Calm Neutral Dark theme', 'success');
+          }}
           onOpenThemes={() => { setExtInitialFilter('themes'); setActiveView('extensions'); }}
           onToggleQuickTheme={() =>
             extStore.setActiveThemeId(studioTheme === 'dark' ? 'exnihilo.theme-clean-light' : 'exnihilo.theme-calm-dark')
           }
-          onSwitchToClassic={() => onSwitchToClassic()}
         />
       )}
 
@@ -1563,14 +1538,20 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
         title={activeTab.title}
         onCopy={(msg) => flashNotice(msg, 'success')}
       />
-      <StudioSettingsModal
+      <StudioSettingsWindow
         isOpen={isSettingsOpen}
+        initialSection={settingsSection}
         onClose={() => setIsSettingsOpen(false)}
         studioTheme={studioTheme}
         onThemeChange={(next) =>
           extStore.setActiveThemeId(next === 'dark' ? 'exnihilo.theme-calm-dark' : 'exnihilo.theme-clean-light')
         }
         activeThemeLabel={effectiveTheme.label}
+        isDefaultTheme={extStore.state.activeThemeId === 'exnihilo.theme-calm-dark'}
+        onResetTheme={() => {
+          extStore.setActiveThemeId('exnihilo.theme-calm-dark');
+          flashNotice('Restored default Calm Neutral Dark theme', 'success');
+        }}
         onOpenMarketplaceThemes={() => {
           setIsSettingsOpen(false);
           setExtInitialFilter('themes');

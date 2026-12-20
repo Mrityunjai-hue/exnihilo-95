@@ -44,6 +44,16 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
   };
 
+  handleSafeResetReload = (): void => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('exnihilo_workbench_v2');
+        localStorage.removeItem('exnihilo_open_windows');
+      } catch {}
+      window.location.reload();
+    }
+  };
+
   handleCopyDetails = (): void => {
     const details = `ExNihilo 95 Crash Report:
 Time: ${new Date().toISOString()}
@@ -172,6 +182,24 @@ ${this.state.errorInfo?.componentStack || 'No component stack'}`;
                 }}
               >
                 Reload Application
+              </button>
+
+              <button
+                onClick={this.handleSafeResetReload}
+                style={{
+                  backgroundColor: '#C0C0C0',
+                  color: '#000000',
+                  borderTop: '2px solid #FFFFFF',
+                  borderLeft: '2px solid #FFFFFF',
+                  borderRight: '2px solid #808080',
+                  borderBottom: '2px solid #808080',
+                  padding: '8px 18px',
+                  fontFamily: 'inherit',
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                }}
+              >
+                Reset Saved Tabs & Reload
               </button>
 
               <button
