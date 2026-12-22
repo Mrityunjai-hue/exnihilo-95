@@ -73,13 +73,14 @@ import { StudioDetectiveView } from './views/StudioDetectiveView';
 import { StudioDictionaryView } from './views/StudioDictionaryView';
 import { StudioDataView } from './views/StudioDataView';
 import { StudioExtensionsView } from './views/StudioExtensionsView';
+import { StudioNotebookView } from './views/StudioNotebookView';
 import { ExplorerPanel } from './workbench/ExplorerPanel';
 import { EditorGroup, type StudioTabView } from './workbench/EditorGroup';
 import { StatusBar } from './workbench/StatusBar';
 import { QuickOpenModal, type QuickOpenItem } from './workbench/QuickOpenModal';
 import { StudioChartView, StudioExplainView, StudioStepsView } from './workbench/ResultsViews';
 
-export type StudioView = 'editor' | 'erd' | 'challenges' | 'detective' | 'dictionary' | 'data' | 'extensions';
+export type StudioView = 'editor' | 'notebook' | 'erd' | 'challenges' | 'detective' | 'dictionary' | 'data' | 'extensions';
 export type StudioResultTab = 'data' | 'chart' | 'steps' | 'explain' | 'problems';
 
 interface GroupState {
@@ -176,6 +177,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   const splitContainerRef = useRef<HTMLDivElement>(null);
 
   // Extension feature flags
+  const notebookEnabled = extStore.isEnabled('exnihilo.notebook');
   const erdEnabled = extStore.isEnabled('exnihilo.erd');
   const arenaEnabled = extStore.isEnabled('exnihilo.arena');
   const noirEnabled = extStore.isEnabled('exnihilo.noir');
@@ -900,6 +902,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     // Commands
     list.push(
       { id: 'cmd:editor', label: 'Go to SQL Studio', badge: 'View', kind: 'command', action: () => setActiveView('editor') },
+      ...(notebookEnabled ? [{ id: 'cmd:notebook', label: 'Open Jupyter SQL Notebooks (.sqlnb)', badge: 'Notebook', kind: 'command' as const, action: () => setActiveView('notebook') }] : []),
       { id: 'cmd:ext', label: 'Open Extensions & Theme Marketplace', badge: 'Ctrl+Shift+X', kind: 'command', action: () => { setExtInitialFilter('all'); setActiveView('extensions'); } },
       { id: 'cmd:themes', label: 'Browse Color Themes', badge: 'Store', kind: 'command', action: () => { setExtInitialFilter('themes'); setActiveView('extensions'); } },
       ...(erdEnabled ? [{ id: 'cmd:erd', label: 'Go to Schema Diagram (ERD)', badge: 'View', kind: 'command' as const, action: () => setActiveView('erd') }] : []),
@@ -928,7 +931,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
       { id: 'cmd:classic', label: 'Switch to Classic Windows 95 Desktop', badge: 'Legacy', kind: 'command', action: () => onSwitchToClassic() }
     );
     return list;
-  }, [activeTab.sql, arenaEnabled, copilotEnabled, dataEnabled, dialect, dictEnabled, erdEnabled, errorCount, extStore, groups, handleCloseSplitGroup, handleSplitRight, noirEnabled, onSwitchToClassic, openQueryInStudio, panelOpen, proSnippets, queryHistory, runQuery, sidebarOpen, snippets, studioTheme, tables, translatorEnabled, updateActiveTab, zenMode]);
+  }, [activeTab.sql, arenaEnabled, copilotEnabled, dataEnabled, dialect, dictEnabled, erdEnabled, errorCount, extStore, groups, handleCloseSplitGroup, handleSplitRight, noirEnabled, notebookEnabled, onSwitchToClassic, openQueryInStudio, panelOpen, proSnippets, queryHistory, runQuery, sidebarOpen, snippets, studioTheme, tables, translatorEnabled, updateActiveTab, zenMode]);
 
   const resultTabItems = useMemo(
     () => [
@@ -944,17 +947,19 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   const viewLabel =
     activeView === 'editor'
       ? 'Workspace'
-      : activeView === 'erd'
-        ? 'Schema Diagram'
-        : activeView === 'challenges'
-          ? 'Challenge Arena'
-          : activeView === 'detective'
-            ? 'Case Files'
-            : activeView === 'dictionary'
-              ? 'SQL Dictionary'
-              : activeView === 'extensions'
-                ? 'Extensions'
-                : 'Data & Worlds';
+      : activeView === 'notebook'
+        ? 'SQL Notebooks'
+        : activeView === 'erd'
+          ? 'Schema Diagram'
+          : activeView === 'challenges'
+            ? 'Challenge Arena'
+            : activeView === 'detective'
+              ? 'Case Files'
+              : activeView === 'dictionary'
+                ? 'SQL Dictionary'
+                : activeView === 'extensions'
+                  ? 'Extensions'
+                  : 'Data & Worlds';
 
   // Click-and-drag horizontal scroll for any overflowing Studio result/data table
   useEffect(() => {
@@ -1148,6 +1153,19 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
                   <line x1="12" y1="19" x2="20" y2="19" />
                 </svg>
               </StudioRailItem>
+              {notebookEnabled && (
+                <StudioRailItem
+                  active={activeView === 'notebook'}
+                  label="SQL Notebooks (Jupyter Mode)"
+                  onClick={() => setActiveView('notebook')}
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="4" y="3" width="16" height="18" rx="2" />
+                    <rect x="7" y="6.5" width="10" height="4.5" rx="1" />
+                    <rect x="7" y="13.5" width="10" height="4.5" rx="1" />
+                  </svg>
+                </StudioRailItem>
+              )}
               {erdEnabled && (
                 <StudioRailItem active={activeView === 'erd'} label="Schema Diagram (ERD)" onClick={() => setActiveView('erd')}>
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -1242,7 +1260,32 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
         )}
 
         {/* Active View Content */}
-        {activeView === 'erd' ? (
+        {activeView === 'notebook' && notebookEnabled ? (
+          <StudioNotebookView
+            dialect={dialect}
+            rowsPerTable={rowsPerTable}
+            schemaTables={schemaMap}
+            tableNames={tableNames}
+            studioTheme={studioTheme}
+            syntaxColors={syntaxColors}
+            fontSize={fontSize}
+            wrapLines={wrapLines}
+            onRefreshCatalog={refreshCatalog}
+            onRecordHistory={(sql, res) =>
+              setQueryHistory((prev) =>
+                appendHistoryEntry(prev, {
+                  sql,
+                  dialect,
+                  execMs: res.executionTimeMs,
+                  rowCount: res.rowCount,
+                  ok: true,
+                })
+              )
+            }
+            onOpenInStudio={(sql, title) => openQueryInStudio(sql, title, false)}
+            onNotice={flashNotice}
+          />
+        ) : activeView === 'erd' ? (
           <StudioErdView
             catalogSnapshot={catalogSnapshot}
             onOpenQueryInStudio={(sql, title) => openQueryInStudio(sql, title, true)}
