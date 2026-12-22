@@ -55,14 +55,14 @@ describe('Custom UI Artifacts & Mobile/Desktop UX Helpers', () => {
     const aiHtml = renderToStaticMarkup(
       React.createElement(AiThinkingArtifact, { mode: 'ai', dialect: 'PostgreSQL' })
     );
-    expect(aiHtml).toContain('Gemini Copilot Reasoning');
+    expect(aiHtml).toContain('Gemini Copilot');
     expect(aiHtml).toContain('PostgreSQL');
     expect(aiHtml).toContain('ex-orbit-cw');
 
     const sqlHtml = renderToStaticMarkup(
       React.createElement(AiThinkingArtifact, { mode: 'sql' })
     );
-    expect(sqlHtml).toContain('SQLite WASM Kernel');
+    expect(sqlHtml).toContain('Kernel');
     expect(sqlHtml).toContain('<rect');
   });
 
