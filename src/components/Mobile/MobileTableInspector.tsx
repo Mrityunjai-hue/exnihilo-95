@@ -1,22 +1,13 @@
 'use client';
 
 /**
- * MobileTableInspector.tsx — Detailed Curved Table Sheet for Mobile Tables Tab
- * Shows columns (curved PK/FK badges), highlighted SQLite DDL with 1-tap copy,
- * live 50-row preview with NULL pills, and 2-tap safe Drop confirmation.
+ * MobileTableInspector.tsx — Flagship Table Detail Bottom Sheet
  */
 
 import React, { useEffect, useState } from 'react';
 import { ResponsiveSheet } from '../Common/ResponsiveSheet';
 import type { TableEntryDTO } from '../../engine/worker/catalogAdapter';
 import { sqlWorkerClient } from '../../engine/worker/SQLWorkerClient';
-import {
-  AlertHexIcon,
-  CopilotPrismIcon,
-  CopySheetsIcon,
-  RunTriangleIcon,
-  TrashCanIcon,
-} from '../Brand/ExIcons';
 import { tokenizeSql } from '../../utils/sqlTokenizer';
 
 interface MobileTableInspectorProps {
@@ -57,18 +48,14 @@ export const MobileTableInspector: React.FC<MobileTableInspectorProps> = ({
         if (Array.isArray(res.rows)) setPreviewRows(res.rows);
       })
       .catch(() => {})
-      .finally(() => {
-        if (active) setLoadingPreview(false);
-      });
+      .finally(() => { if (active) setLoadingPreview(false); });
 
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [table]);
 
   useEffect(() => {
     if (!confirmDrop) return;
-    const t = setTimeout(() => setConfirmDrop(false), 3000);
+    const t = setTimeout(() => setConfirmDrop(false), 3200);
     return () => clearTimeout(t);
   }, [confirmDrop]);
 
@@ -81,117 +68,97 @@ export const MobileTableInspector: React.FC<MobileTableInspectorProps> = ({
       title={table.tableName}
       subtitle={`${table.rowCount} rows · ${table.columns.length} cols · ${table.source || 'inferred'}`}
       footer={
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap' }}>
           <button
             type="button"
             className="ex-pill-primary"
-            style={{ flex: 1, minHeight: '40px', fontSize: '11px' }}
-            onClick={() => {
-              onRunSelect(table.tableName);
-              onClose();
-            }}
+            style={{ flex: 1, minHeight: '38px' }}
+            onClick={() => { onRunSelect(table.tableName); onClose(); }}
           >
-            <RunTriangleIcon size={12} color="#ffffff" />
-            <span>SELECT *</span>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5Z" /></svg>
+            <span>Query Table</span>
           </button>
           <button
             type="button"
             className="ex-pill-btn"
-            style={{ flex: 1, minHeight: '40px', fontSize: '11px', color: '#5b21b6' }}
-            onClick={() => {
-              onEnrichWithAi(table.tableName);
-              onClose();
-            }}
+            style={{ flex: 1, minHeight: '38px', color: 'var(--m-ai)', borderColor: 'rgba(167,139,250,0.3)' }}
+            onClick={() => { onEnrichWithAi(table.tableName); onClose(); }}
           >
-            <CopilotPrismIcon size={14} color="#6b21a8" />
-            <span>Enrich with AI</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /></svg>
+            <span>Enrich</span>
           </button>
           <button
             type="button"
-            className="ex-pill-btn"
-            style={{
-              minHeight: '40px',
-              fontSize: '11px',
-              color: confirmDrop ? '#ffffff' : '#b91c1c',
-              backgroundColor: confirmDrop ? '#b91c1c' : '#d4d0c8',
-              padding: '0 12px',
-            }}
+            className={`ex-pill-danger ${confirmDrop ? 'is-armed' : ''}`.trim()}
+            style={{ minHeight: '38px', padding: '0 14px' }}
             onClick={() => {
-              if (!confirmDrop) {
-                setConfirmDrop(true);
-                return;
-              }
+              if (!confirmDrop) { setConfirmDrop(true); return; }
               onDropTable(table.tableName);
               onClose();
             }}
           >
-            {confirmDrop ? <AlertHexIcon size={13} color="#ffffff" /> : <TrashCanIcon size={13} color="#b91c1c" />}
-            <span>{confirmDrop ? 'Tap to Confirm Drop' : 'Drop'}</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>
+            <span>{confirmDrop ? 'Confirm' : 'Delete'}</span>
           </button>
         </div>
       }
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        {/* Columns & Keys */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <div>
-          <div style={{ fontSize: '11px', fontWeight: 'bold', color: '#000080', marginBottom: '4px' }}>
-            Columns & Constraints
+          <div style={{ fontSize: '10px', fontWeight: 600, color: 'var(--m-ink-3)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '7px' }}>
+            Columns
           </div>
-          <div className="win95-sunken" style={{ backgroundColor: '#fff', borderRadius: '10px', padding: '6px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            {table.columns.map((c) => (
+          <div style={{ background: 'var(--m-elev)', border: '1px solid var(--m-hair)', borderRadius: '15px', overflow: 'hidden' }}>
+            {table.columns.map((c, idx) => (
               <div
                 key={c.name}
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  fontSize: '11px',
-                  padding: '3px 6px',
-                  borderBottom: '1px solid #f1f5f9',
+                  fontSize: '12px',
+                  padding: '9px 13px',
+                  borderBottom: idx === table.columns.length - 1 ? 'none' : '1px solid var(--m-hair)',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontFamily: 'Consolas, monospace', fontWeight: 600 }}>
-                  <span>{c.name}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontFamily: 'var(--m-mono)', color: 'var(--m-ink)' }}>
                   {c.isPrimaryKey && (
-                    <span style={{ fontSize: '9px', background: '#fef08a', color: '#854d0e', padding: '1px 6px', borderRadius: '9999px', fontWeight: 800 }}>
-                      PK
-                    </span>
+                    <span style={{ fontSize: '8.5px', background: 'var(--m-accent-soft)', color: 'var(--m-kw)', padding: '1.5px 5px', borderRadius: '4px', fontWeight: 700 }}>PK</span>
                   )}
                   {c.isForeignKey && (
-                    <span style={{ fontSize: '9px', background: '#dbeafe', color: '#1e40af', padding: '1px 6px', borderRadius: '9999px', fontWeight: 800 }}>
-                      FK → {c.referencesTable}
-                    </span>
+                    <span style={{ fontSize: '8.5px', background: 'var(--m-ai-soft)', color: 'var(--m-ai)', padding: '1.5px 5px', borderRadius: '4px', fontWeight: 700 }}>FK</span>
                   )}
+                  <span>{c.name}</span>
                 </div>
-                <span style={{ fontSize: '10px', color: '#475569', fontWeight: 600 }}>{c.logicalType || c.sqliteType}</span>
+                <span style={{ fontSize: '10.5px', fontFamily: 'var(--m-mono)', color: 'var(--m-ink-3)' }}>{c.logicalType || c.sqliteType}</span>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Live 50-Row Preview */}
         <div>
-          <div style={{ fontSize: '11px', fontWeight: 'bold', color: '#000080', marginBottom: '4px', display: 'flex', justifyContent: 'space-between' }}>
-            <span>Live Data Preview ({previewRows.length} rows)</span>
-            {loadingPreview && <span style={{ fontSize: '10px', color: '#64748b' }}>Loading...</span>}
+          <div style={{ fontSize: '10px', fontWeight: 600, color: 'var(--m-ink-3)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '7px', display: 'flex', justifyContent: 'space-between' }}>
+            <span>Preview ({previewRows.length} rows)</span>
+            {loadingPreview && <span style={{ fontWeight: 500, textTransform: 'none' }}>Loading…</span>}
           </div>
           <div
-            className="win95-sunken ex-scroll-fade-x"
+            className="ex-scroll-fade-x"
             style={{
-              backgroundColor: '#fff',
-              borderRadius: '10px',
+              background: 'var(--m-elev)',
+              border: '1px solid var(--m-hair)',
+              borderRadius: '15px',
               maxHeight: '240px',
               overflowX: 'auto',
               overflowY: 'auto',
               WebkitOverflowScrolling: 'touch',
             }}
           >
-            <table style={{ minWidth: '100%', borderCollapse: 'collapse', fontSize: '11px', fontFamily: 'Consolas, monospace', whiteSpace: 'nowrap' }}>
-              <thead style={{ position: 'sticky', top: 0, backgroundColor: '#d4d0c8' }}>
+            <table style={{ minWidth: '100%', borderCollapse: 'collapse', fontSize: '11.4px', fontFamily: 'var(--m-mono)', whiteSpace: 'nowrap' }}>
+              <thead style={{ position: 'sticky', top: 0, background: 'var(--m-soft)', zIndex: 1 }}>
                 <tr>
-                  <th style={{ border: '1px solid #808080', padding: '3px 6px', textAlign: 'center', color: '#475569', fontSize: '9.5px' }}>#</th>
+                  <th style={{ borderBottom: '1px solid var(--m-hair)', padding: '8px 8px', textAlign: 'center', color: 'var(--m-ink-3)', fontSize: '9.5px' }}>#</th>
                   {previewCols.map((col, idx) => (
-                    <th key={idx} style={{ border: '1px solid #808080', padding: '3px 6px', textAlign: 'left', color: '#000' }}>
+                    <th key={idx} style={{ borderBottom: '1px solid var(--m-hair)', padding: '8px 11px', textAlign: 'left', color: 'var(--m-ink-3)', fontSize: '9.5px', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
                       {col}
                     </th>
                   ))}
@@ -199,8 +166,8 @@ export const MobileTableInspector: React.FC<MobileTableInspectorProps> = ({
               </thead>
               <tbody>
                 {previewRows.map((row, rIdx) => (
-                  <tr key={rIdx} style={{ backgroundColor: rIdx % 2 === 0 ? '#fff' : '#f8fafc' }}>
-                    <td style={{ border: '1px solid #e2e8f0', padding: '3px 6px', textAlign: 'center', color: '#64748b', fontSize: '9.5px' }}>
+                  <tr key={rIdx} style={{ background: rIdx % 2 === 0 ? 'transparent' : 'var(--m-row-alt)' }}>
+                    <td style={{ borderBottom: rIdx === previewRows.length - 1 ? 'none' : '1px solid var(--m-hair)', padding: '7.5px 8px', textAlign: 'center', color: 'var(--m-ink-3)', fontSize: '10px' }}>
                       {rIdx + 1}
                     </td>
                     {previewCols.map((_, cIdx) => {
@@ -210,18 +177,14 @@ export const MobileTableInspector: React.FC<MobileTableInspectorProps> = ({
                         <td
                           key={cIdx}
                           style={{
-                            border: '1px solid #e2e8f0',
-                            padding: '3px 6px',
+                            borderBottom: rIdx === previewRows.length - 1 ? 'none' : '1px solid var(--m-hair)',
+                            padding: '7.5px 11px',
                             textAlign: isNum ? 'right' : 'left',
                             fontVariantNumeric: isNum ? 'tabular-nums' : undefined,
-                            color: val == null ? '#64748b' : '#0f172a',
+                            color: val == null ? 'var(--m-ink-3)' : 'var(--m-ink)',
                           }}
                         >
-                          {val == null ? (
-                            <span style={{ background: '#f1f5f9', padding: '1px 5px', borderRadius: '9999px', fontSize: '9px' }}>NULL</span>
-                          ) : (
-                            String(val)
-                          )}
+                          {val == null ? <span style={{ opacity: 0.65, fontStyle: 'italic', fontSize: '10px' }}>NULL</span> : String(val)}
                         </td>
                       );
                     })}
@@ -232,15 +195,13 @@ export const MobileTableInspector: React.FC<MobileTableInspectorProps> = ({
           </div>
         </div>
 
-        {/* Raw CREATE TABLE DDL */}
         {table.ddl && (
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-              <span style={{ fontSize: '11px', fontWeight: 'bold', color: '#000080' }}>SQLite DDL</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '7px' }}>
+              <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--m-ink-3)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>DDL</span>
               <button
                 type="button"
-                className="ex-pill-btn"
-                style={{ minHeight: '26px', padding: '0 9px', fontSize: '10px' }}
+                className="ex-m-act"
                 onClick={() => {
                   if (typeof navigator !== 'undefined' && navigator.clipboard) {
                     navigator.clipboard.writeText(table.ddl || '');
@@ -248,22 +209,24 @@ export const MobileTableInspector: React.FC<MobileTableInspectorProps> = ({
                   }
                 }}
               >
-                <CopySheetsIcon size={11} />
-                <span>Copy DDL</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+                <span>Copy</span>
               </button>
             </div>
             <pre
-              className="win95-sunken"
+              className="ex-m-code-pad"
               style={{
                 margin: 0,
-                padding: '8px',
-                borderRadius: '10px',
-                backgroundColor: '#ffffff',
-                fontSize: '10px',
-                fontFamily: 'Consolas, monospace',
+                padding: '11px 13px',
+                borderRadius: '14px',
+                background: 'var(--m-elev)',
+                border: '1px solid var(--m-hair)',
+                fontSize: '10.8px',
+                fontFamily: 'var(--m-mono)',
+                lineHeight: 1.6,
                 overflowX: 'auto',
                 whiteSpace: 'pre-wrap',
-                color: '#0f172a',
+                color: 'var(--m-ink)',
               }}
             >
               {tokenizeSql(table.ddl).map((tk, i) => (
@@ -271,16 +234,12 @@ export const MobileTableInspector: React.FC<MobileTableInspectorProps> = ({
                   key={i}
                   style={{
                     color:
-                      tk.kind === 'keyword'
-                        ? '#000080'
-                        : tk.kind === 'string'
-                          ? '#047857'
-                          : tk.kind === 'number'
-                            ? '#7e22ce'
-                            : tk.kind === 'operator'
-                              ? '#b91c1c'
-                              : '#0f172a',
-                    fontWeight: tk.kind === 'keyword' ? 700 : 400,
+                      tk.kind === 'keyword' ? 'var(--m-kw)'
+                        : tk.kind === 'string' ? 'var(--m-str)'
+                          : tk.kind === 'number' ? 'var(--m-num)'
+                            : tk.kind === 'operator' ? 'var(--m-op)'
+                              : 'var(--m-ink)',
+                    fontWeight: tk.kind === 'keyword' ? 550 : 400,
                   }}
                 >
                   {tk.text}

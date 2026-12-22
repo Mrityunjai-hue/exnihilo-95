@@ -1,9 +1,7 @@
 'use client';
 
 /**
- * MobileMoreTab.tsx — Clean API Key Tab for Mobile (< 1024px)
- * Dedicated exclusively to user BYOK Gemini API key setup & privacy controls
- * in OG Windows 95 Classic Teal & Curved Silver style.
+ * MobileMoreTab.tsx — Flagship Gemini API Key Tab (Exact Preview Match)
  */
 
 import React, { useState } from 'react';
@@ -15,14 +13,6 @@ import {
   removeUserApiKey,
   verifyAndSaveUserApiKey,
 } from '../../utils/apiQuota';
-import {
-  AlertHexIcon,
-  EyeClosedIcon,
-  EyeOpenIcon,
-  KeyArtifactIcon,
-  TrashCanIcon,
-  VerifiedSealIcon,
-} from '../Brand/ExIcons';
 
 interface MobileApiKeyTabProps {
   onKeyUpdated?: () => void;
@@ -45,191 +35,178 @@ export const MobileMoreTab: React.FC<MobileApiKeyTabProps> = ({ onKeyUpdated }) 
         minHeight: 0,
         overflowY: 'auto',
         WebkitOverflowScrolling: 'touch',
-        padding: '58px 10px 18px 10px',
-        backgroundColor: '#008080',
+        padding: 'calc(58px + env(safe-area-inset-top, 0px)) 14px 18px',
         display: 'flex',
         flexDirection: 'column',
-        gap: '12px',
+        gap: '14px',
         boxSizing: 'border-box',
       }}
     >
-      {/* OG Windows 95 Curved Window for API Key */}
+      <div style={{ padding: '0 2px' }}>
+        <div style={{ fontSize: '20px', fontWeight: 700, letterSpacing: '-0.025em', color: 'var(--m-ink)' }}>
+          API Key
+        </div>
+        <div style={{ fontSize: '12.5px', color: 'var(--m-ink-3)', marginTop: '3px' }}>
+          Bring your free Gemini key for unlimited Copilot. SQL always runs offline.
+        </div>
+      </div>
+
       <div
         style={{
-          backgroundColor: '#c0c0c0',
-          borderRadius: '16px',
-          borderTop: '2px solid #ffffff',
-          borderLeft: '2px solid #ffffff',
-          borderBottom: '2px solid #808080',
-          borderRight: '2px solid #808080',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.28)',
-          overflow: 'hidden',
+          background: 'var(--m-elev)',
+          borderRadius: '18px',
+          border: '1px solid var(--m-hair)',
+          padding: '15px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
         }}
       >
-        <div
-          style={{
-            background: 'linear-gradient(90deg, #000080 0%, #1084d0 100%)',
-            color: '#ffffff',
-            padding: '8px 12px',
-            fontSize: '12px',
-            fontWeight: 'bold',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <KeyArtifactIcon size={15} color="#ffffff" />
-            <span>Personal Gemini API Key</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--m-ink)', display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--m-kw)" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="8" cy="14" r="4" /><path d="m11 11 9-9" /><path d="m16 6 3 3" />
+            </svg>
+            Gemini API Key
           </span>
           <a
             href="https://aistudio.google.com/app/apikey"
             target="_blank"
             rel="noopener noreferrer"
-            style={{
-              fontSize: '10.5px',
-              color: '#e0f2fe',
-              textDecoration: 'underline',
-              fontWeight: 600,
-            }}
+            style={{ fontSize: '11.5px', color: 'var(--m-accent)', textDecoration: 'none', fontWeight: 550 }}
           >
-            Get free key →
+            Get key →
           </a>
         </div>
 
-        <div style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <div
-            style={{
-              padding: '8px 10px',
-              borderRadius: '10px',
-              backgroundColor: maskedKey ? '#dcfce7' : '#ece9d8',
-              border: '1px solid #808080',
-              fontSize: '11.5px',
-              color: maskedKey ? '#166534' : '#111827',
-              fontWeight: 600,
-            }}
-          >
-            {maskedKey
-              ? `Active personal key: ${maskedKey} (Unlimited AI Copilot)`
-              : `${remaining}/5 free shared AI calls remaining today`}
-          </div>
-
-          <div style={{ display: 'flex', gap: '6px' }}>
-            <input
-              type={showKey ? 'text' : 'password'}
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="Paste AIzaSy... Gemini key"
-              autoComplete="off"
-              spellCheck={false}
-              style={{
-                flex: 1,
-                minHeight: '44px',
-                padding: '6px 10px',
-                fontSize: '16px',
-                backgroundColor: '#ffffff',
-                color: '#000000',
-                borderRadius: '10px',
-                borderTop: '2px solid #808080',
-                borderLeft: '2px solid #808080',
-                borderBottom: '2px solid #ffffff',
-                borderRight: '2px solid #ffffff',
-                boxSizing: 'border-box',
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => setShowKey((v) => !v)}
-              title={showKey ? 'Hide key' : 'Show key'}
-              style={{
-                minWidth: '44px',
-                minHeight: '44px',
-                borderRadius: '10px',
-                backgroundColor: '#d4d0c8',
-                borderTop: '2px solid #ffffff',
-                borderLeft: '2px solid #ffffff',
-                borderBottom: '2px solid #808080',
-                borderRight: '2px solid #808080',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#111827',
-              }}
-            >
-              {showKey ? <EyeClosedIcon size={17} /> : <EyeOpenIcon size={17} />}
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button
-              type="button"
-              className="ex-pill-primary"
-              disabled={isValidating}
-              onClick={async () => {
-                setSavedNotice(null);
-                setIsValidating(true);
-                const result = await verifyAndSaveUserApiKey(keyInput);
-                setIsValidating(false);
-                if (result.ok) {
-                  setSavedNotice({
-                    ok: true,
-                    text: keyInput.trim() ? 'Verified & saved securely on this device.' : 'Key cleared.',
-                  });
-                  onKeyUpdated?.();
-                } else {
-                  setSavedNotice({
-                    ok: false,
-                    text: result.error || 'Invalid Gemini API key.',
-                  });
-                }
-              }}
-              style={{ flex: 1, minHeight: '44px', fontSize: '12px' }}
-            >
-              <VerifiedSealIcon size={14} color="#ffffff" />
-              <span>{isValidating ? 'Verifying Key...' : 'Verify & Save Key'}</span>
-            </button>
-
-            {maskedKey && (
-              <button
-                type="button"
-                className="ex-pill-btn"
-                onClick={() => {
-                  removeUserApiKey();
-                  setKeyInput('');
-                  setShowKey(false);
-                  setSavedNotice({ ok: true, text: 'Key removed from this browser.' });
-                  onKeyUpdated?.();
-                }}
-                style={{ minHeight: '44px', padding: '0 14px', color: '#b91c1c', fontSize: '11.5px' }}
-              >
-                <TrashCanIcon size={14} color="#b91c1c" />
-                <span>Remove</span>
-              </button>
-            )}
-          </div>
-
-          {savedNotice && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: savedNotice.ok ? '#15803d' : '#b91c1c', fontWeight: 'bold' }}>
-              {savedNotice.ok ? <VerifiedSealIcon size={13} color="#15803d" /> : <AlertHexIcon size={13} color="#b91c1c" />}
-              <span>{savedNotice.text}</span>
-            </div>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '9px 11px',
+            borderRadius: '12px',
+            background: maskedKey ? 'var(--m-ok-soft)' : 'var(--m-accent-soft)',
+            color: maskedKey ? 'var(--m-ok)' : 'var(--m-accent)',
+            fontSize: '11.5px',
+            fontWeight: 600,
+          }}
+        >
+          {maskedKey ? (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4.5 4.5L19 7" /></svg>
+          ) : (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 8v4M12 16h.01" /></svg>
           )}
-
-          <div
-            style={{
-              fontSize: '10px',
-              color: '#374151',
-              lineHeight: 1.4,
-              backgroundColor: '#ece9d8',
-              padding: '8px 10px',
-              borderRadius: '10px',
-              border: '1px solid #a3a3a3',
-            }}
-          >
-            {API_KEY_PRIVACY_DISCLOSURE}
-          </div>
+          <span>{maskedKey ? `Active · ${maskedKey} · Unlimited AI` : `${remaining}/5 free shared AI calls left today`}</span>
         </div>
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            height: '44px',
+            padding: '0 6px 0 12px',
+            borderRadius: '12px',
+            background: 'var(--m-bg)',
+            border: '1px solid var(--m-hair-strong)',
+          }}
+        >
+          <input
+            type={showKey ? 'text' : 'password'}
+            value={keyInput}
+            onChange={(e) => setKeyInput(e.target.value)}
+            placeholder="AIzaSy…"
+            autoComplete="off"
+            spellCheck={false}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              border: 'none',
+              outline: 'none',
+              background: 'transparent',
+              fontSize: '16px',
+              fontFamily: 'var(--m-mono)',
+              color: 'var(--m-ink)',
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => setShowKey((v) => !v)}
+            aria-label={showKey ? 'Hide key' : 'Show key'}
+            className="ex-m-act"
+            style={{ width: '34px', height: '34px', justifyContent: 'center', color: 'var(--m-ink-3)' }}
+          >
+            {showKey ? (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M17.9 17.9A10.1 10.1 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5.1-5.9M9.9 4.2A9.1 9.1 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2M1 1l22 22" /></svg>
+            ) : (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z" /><circle cx="12" cy="12" r="2.8" /></svg>
+            )}
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            type="button"
+            className="ex-pill-primary"
+            disabled={isValidating}
+            onClick={async () => {
+              setSavedNotice(null);
+              setIsValidating(true);
+              const result = await verifyAndSaveUserApiKey(keyInput);
+              setIsValidating(false);
+              if (result.ok) {
+                setSavedNotice({
+                  ok: true,
+                  text: keyInput.trim() ? 'Verified and saved locally on this device.' : 'Key cleared.',
+                });
+                onKeyUpdated?.();
+              } else {
+                setSavedNotice({ ok: false, text: result.error || 'Invalid Gemini API key.' });
+              }
+            }}
+            style={{ flex: 1, minHeight: '40px', fontSize: '12.5px' }}
+          >
+            {isValidating ? 'Verifying…' : 'Verify & Save'}
+          </button>
+
+          {maskedKey && (
+            <button
+              type="button"
+              className="ex-pill-danger"
+              onClick={() => {
+                removeUserApiKey();
+                setKeyInput('');
+                setShowKey(false);
+                setSavedNotice({ ok: true, text: 'Key removed from this browser.' });
+                onKeyUpdated?.();
+              }}
+              style={{ minHeight: '40px', padding: '0 16px', fontSize: '12.5px' }}
+            >
+              Remove
+            </button>
+          )}
+        </div>
+
+        {savedNotice && (
+          <div style={{ fontSize: '11.5px', fontWeight: 550, color: savedNotice.ok ? 'var(--m-ok)' : 'var(--m-danger)' }}>
+            {savedNotice.text}
+          </div>
+        )}
+      </div>
+
+      <div
+        style={{
+          fontSize: '11.5px',
+          color: 'var(--m-ink-3)',
+          lineHeight: 1.55,
+          padding: '12px 14px',
+          borderRadius: '14px',
+          background: 'var(--m-elev)',
+          border: '1px solid var(--m-hair)',
+        }}
+      >
+        {API_KEY_PRIVACY_DISCLOSURE}
       </div>
     </div>
   );

@@ -1,14 +1,12 @@
 'use client';
 
 /**
- * MobileTabBar.tsx — Interactive Pointer-Draggable Liquid-Glass Pill Tab Bar (< 1024px)
- * Supports 1:1 thumb drag across tabs, liquid capsule swell, rubber-band edges,
- * live overlap highlight, and velocity-aware release snapping.
+ * MobileTabBar.tsx — Floating Glass Pill Navigation (Exact Flagship Spec)
+ * Keeps 1:1 pointer-drag thumb snapping across Chat · Tables (N) · Key.
  */
 
 import React from 'react';
 import { useFlowyPillDrag } from '../../hooks/useFlowyPillDrag';
-import { ChatArtifactIcon, KeyArtifactIcon, TablesArtifactIcon } from '../Brand/ExIcons';
 
 export type MobileTabId = 'chat' | 'tables' | 'apikey';
 
@@ -23,7 +21,7 @@ interface MobileTabBarProps {
 const TABS: Array<{ id: MobileTabId; label: string; hasBadge?: boolean }> = [
   { id: 'chat', label: 'Chat' },
   { id: 'tables', label: 'Tables', hasBadge: true },
-  { id: 'apikey', label: 'API Key' },
+  { id: 'apikey', label: 'Key' },
 ];
 
 export const MobileTabBar: React.FC<MobileTabBarProps> = ({
@@ -55,8 +53,8 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
   return (
     <div
       style={{
-        padding: '4px 8px calc(6px + env(safe-area-inset-bottom, 0px)) 8px',
-        backgroundColor: '#008080',
+        padding: '2px 20px calc(10px + env(safe-area-inset-bottom, 0px)) 20px',
+        background: 'transparent',
         flexShrink: 0,
         zIndex: 50,
         width: '100%',
@@ -72,24 +70,21 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
           display: 'grid',
           gridTemplateColumns: 'repeat(3, 1fr)',
           alignItems: 'center',
-          height: '52px',
+          height: '50px',
           padding: '4px',
           borderRadius: '9999px',
-          backgroundColor: 'rgba(192, 192, 192, 0.92)',
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          borderTop: '2px solid rgba(255, 255, 255, 0.9)',
-          borderLeft: '2px solid rgba(255, 255, 255, 0.9)',
-          borderBottom: '2px solid #808080',
-          borderRight: '2px solid #808080',
-          boxShadow: '0 6px 20px rgba(0, 0, 0, 0.25)',
+          background: 'var(--m-nav-bg)',
+          backdropFilter: 'blur(22px) saturate(140%)',
+          WebkitBackdropFilter: 'blur(22px) saturate(140%)',
+          border: '1px solid var(--m-hair-strong)',
+          boxShadow: 'var(--m-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06)',
           boxSizing: 'border-box',
           touchAction: 'pan-y',
           userSelect: 'none',
           cursor: isDragging ? 'grabbing' : 'pointer',
         }}
       >
-        {/* Draggable Liquid-Glass Active Pill Indicator */}
+        {/* Sliding Tonal Glass Thumb */}
         <div
           aria-hidden="true"
           style={{
@@ -99,15 +94,9 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
             bottom: '4px',
             width: 'calc((100% - 8px) / 3)',
             transform: pillTransform,
-            transition: isDragging ? 'none' : 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
+            transition: isDragging ? 'none' : 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
             borderRadius: '9999px',
-            background: 'linear-gradient(135deg, rgba(0, 0, 128, 0.9) 0%, rgba(16, 132, 208, 0.85) 100%)',
-            backdropFilter: 'blur(12px) saturate(165%)',
-            WebkitBackdropFilter: 'blur(12px) saturate(165%)',
-            boxShadow: isDragging
-              ? 'inset 0 1px 2px rgba(255, 255, 255, 0.7), 0 6px 18px rgba(0, 81, 212, 0.42)'
-              : 'inset 0 1px 1.5px rgba(255, 255, 255, 0.6), inset 0 -1px 2px rgba(0, 0, 48, 0.35), 0 4px 12px rgba(0, 81, 212, 0.32)',
-            border: '1px solid rgba(255, 255, 255, 0.46)',
+            background: 'var(--m-nav-active)',
             pointerEvents: 'none',
             zIndex: 0,
           }}
@@ -123,47 +112,57 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
               style={{
                 position: 'relative',
                 zIndex: 1,
-                minHeight: '42px',
                 height: '100%',
-                display: 'flex',
-                flexDirection: 'column',
+                display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '1px',
+                gap: '5px',
                 borderRadius: '9999px',
                 background: 'transparent',
                 border: 'none',
-                color: isHighlighted ? '#ffffff' : '#111827',
-                fontWeight: isHighlighted ? 700 : 600,
-                fontSize: '10px',
+                color: isHighlighted ? 'var(--m-ink)' : 'var(--m-ink-3)',
+                fontWeight: isHighlighted ? 600 : 500,
+                fontSize: '11.5px',
                 cursor: isDragging ? 'grabbing' : 'pointer',
-                padding: '2px',
-                transition: 'color 180ms ease',
+                padding: '0 6px',
+                transition: 'color 160ms ease',
                 WebkitTapHighlightColor: 'transparent',
               }}
             >
-              <span style={{ display: 'inline-flex', alignItems: 'center', lineHeight: 1 }}>
-                {tab.id === 'chat' && <ChatArtifactIcon size={16} color={isHighlighted ? '#ffffff' : '#0f172a'} />}
-                {tab.id === 'tables' && <TablesArtifactIcon size={16} color={isHighlighted ? '#ffffff' : '#0f172a'} />}
-                {tab.id === 'apikey' && <KeyArtifactIcon size={16} color={isHighlighted ? '#ffffff' : '#0f172a'} />}
-                {tab.hasBadge && tableCount > 0 && (
-                  <span
-                    style={{
-                      marginLeft: '4px',
-                      backgroundColor: isHighlighted ? 'rgba(255,255,255,0.92)' : '#000080',
-                      color: isHighlighted ? '#000080' : '#ffffff',
-                      borderRadius: '9999px',
-                      padding: '1px 5px',
-                      fontSize: '8.5px',
-                      fontWeight: 800,
-                      transition: 'background-color 180ms ease, color 180ms ease',
-                    }}
-                  >
-                    {tableCount}
-                  </span>
-                )}
-              </span>
+              {tab.id === 'chat' && (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={isHighlighted ? 2 : 1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+              )}
+              {tab.id === 'tables' && (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={isHighlighted ? 2 : 1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <ellipse cx="12" cy="5" rx="8" ry="2.8" />
+                  <path d="M4 5v14a8 2.8 0 0 0 16 0V5" />
+                </svg>
+              )}
+              {tab.id === 'apikey' && (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={isHighlighted ? 2 : 1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="8" cy="14" r="4" />
+                  <path d="m11 11 9-9" />
+                  <path d="m16 6 3 3" />
+                </svg>
+              )}
               <span>{tab.label}</span>
+              {tab.hasBadge && tableCount > 0 && (
+                <span
+                  style={{
+                    fontSize: '9px',
+                    fontWeight: 700,
+                    padding: '1px 5px',
+                    borderRadius: '999px',
+                    background: 'var(--m-accent-soft)',
+                    color: 'var(--m-accent)',
+                    lineHeight: 1.3,
+                  }}
+                >
+                  {tableCount}
+                </span>
+              )}
             </button>
           );
         })}

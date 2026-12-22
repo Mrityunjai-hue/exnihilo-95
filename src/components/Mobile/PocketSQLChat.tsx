@@ -58,6 +58,7 @@ import { sqlWorkerClient } from '../../engine/worker/SQLWorkerClient';
 import { useMessageAudio } from '../../hooks/useMessageAudio';
 import { useCatalog } from '../../hooks/useCatalog';
 import { useFlowyPillDrag } from '../../hooks/useFlowyPillDrag';
+import { useExtensionsStore } from '../../extensions/useExtensionsStore';
 import { resolveOmniDomainSchema } from '../../engine/omni_domain_classifier';
 import { parseSemanticQuery } from '../../engine/semantic_query_parser';
 import {
@@ -140,16 +141,23 @@ const STARTER_CHIPS: Array<{ kind: 'select' | 'join' | 'group' | 'niche'; label:
   { kind: 'niche', label: 'Espresso Roasts', sql: "SELECT origin_region, variety_or_blend, quality_score, price_per_unit_usd FROM espresso_shots WHERE quality_score >= 85 LIMIT 12;" },
 ];
 
-const renderHighlightedSql = (sql: string, darkSurface: boolean) =>
+const shortDialectLabel = (d: Dialect): string => {
+  if (d === 'PostgreSQL') return 'PG';
+  if (d === 'MySQL') return 'MySQL';
+  if (d === 'SQLite') return 'SQLite';
+  return 'T-SQL';
+};
+
+const renderHighlightedSql = (sql: string, _darkSurface?: boolean) =>
   tokenizeSql(sql).map((tk, i) => {
-    let color = darkSurface ? '#e2e8f0' : '#0f172a';
-    if (tk.kind === 'keyword') color = darkSurface ? '#93c5fd' : '#000080';
-    else if (tk.kind === 'string') color = darkSurface ? '#86efac' : '#047857';
-    else if (tk.kind === 'number') color = darkSurface ? '#f9a8d4' : '#7e22ce';
-    else if (tk.kind === 'operator') color = darkSurface ? '#fca5a5' : '#b91c1c';
-    else if (tk.kind === 'comment') color = darkSurface ? '#94a3b8' : '#64748b';
+    let color = 'var(--m-ink)';
+    if (tk.kind === 'keyword') color = 'var(--m-kw)';
+    else if (tk.kind === 'string') color = 'var(--m-str)';
+    else if (tk.kind === 'number') color = 'var(--m-num)';
+    else if (tk.kind === 'operator') color = 'var(--m-op)';
+    else if (tk.kind === 'comment') color = 'var(--m-ink-3)';
     return (
-      <span key={i} style={{ color, fontWeight: tk.kind === 'keyword' ? 700 : 400 }}>
+      <span key={i} style={{ color, fontWeight: tk.kind === 'keyword' ? 550 : 400 }}>
         {tk.text}
       </span>
     );
@@ -170,6 +178,28 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
   crtEnabled,
   onToggleCrt,
 }) => {
+  const extStore = useExtensionsStore();
+  const mobileTheme = extStore.effectiveTheme.scheme;
+  const toggleMobileTheme = () => {
+    triggerHaptic(5);
+    extStore.setActiveThemeId(
+      mobileTheme === 'dark' ? 'exnihilo.theme-clean-light' : 'exnihilo.theme-calm-dark'
+    );
+  };
+  const [expandedCatalogTable, setExpandedCatalogTable] = useState<string | null>(null);
+  const [armedDeleteTable, setArmedDeleteTable] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!armedDeleteTable) return;
+    const t = setTimeout(() => setArmedDeleteTable(null), 3200);
+    return () => clearTimeout(t);
+  }, [armedDeleteTable]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-studio-theme', mobileTheme);
+    return () => { document.documentElement.removeAttribute('data-studio-theme'); };
+  }, [mobileTheme]);
+
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
     const legacy = readLegacyLocalStorageHistory<ChatMessage>();
     return legacy && legacy.length > 0 ? legacy : [WELCOME_MSG()];
@@ -826,6 +856,8 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
 
   return (
     <div
+      className="ex-m-shell"
+      data-studio-theme={mobileTheme}
       style={{
         position: 'fixed',
         top: `${viewportOffsetTop}px`,
@@ -833,15 +865,15 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
         right: 0,
         height: viewportHeight ? `${viewportHeight}px` : 'var(--app-vvh, 100dvh)',
         width: '100vw',
-        backgroundColor: '#008080',
+        background: 'var(--m-bg)',
+        color: 'var(--m-ink)',
         display: 'flex',
         flexDirection: 'column',
         boxSizing: 'border-box',
         overflow: 'hidden',
-        fontFamily: "'Segoe UI', Tahoma, sans-serif",
       }}
     >
-      {/* ── Main Content Stage Above Bottom Tab Bar ── */}
+      {/* ── Main Content Stage Above Floating Pill Nav ── */}
       <div
         style={{
           position: 'relative',
@@ -852,168 +884,132 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           overflow: 'hidden',
         }}
       >
-        {/* ── Floating Top Bar (Contextual In-App Back · Centered OG Win95 Hero Pill) ── */}
+        {/* Subtle Ambient Top Halo */}
+        <div
+          aria-hidden="true"
+          className="ex-m-ambient"
+          style={{ background: composerMode === 'ai' ? 'var(--m-glow-ai)' : 'var(--m-glow-blue)' }}
+        />
+
+        {/* ── Ultra-Clean Floating Top Header (Exact Flagship Rhythm) ── */}
         <div
           style={{
             position: 'absolute',
-            top: 'calc(6px + env(safe-area-inset-top, 0px))',
-            left: '6px',
-            right: '6px',
+            top: 'calc(8px + env(safe-area-inset-top, 0px))',
+            left: '14px',
+            right: '14px',
             zIndex: 100,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: '38px',
+            justifyContent: 'space-between',
+            height: '38px',
             pointerEvents: 'none',
           }}
         >
-          {canGoBackInsideApp && (
+          {canGoBackInsideApp ? (
             <button
               type="button"
-              className="ex-flow-press ex-flow-bubble"
+              className="ex-flow-press ex-m-hdr-btn"
               onClick={handleBack}
-              style={{
-                position: 'absolute',
-                left: 0,
-                height: '38px',
-                borderRadius: '9999px',
-                padding: '0 13px',
-                fontSize: '11.5px',
-                fontWeight: 'bold',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                backgroundColor: 'rgba(192, 192, 192, 0.9)',
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
-                borderTop: '2px solid rgba(255, 255, 255, 0.9)',
-                borderLeft: '2px solid rgba(255, 255, 255, 0.9)',
-                borderBottom: '2px solid #808080',
-                borderRight: '2px solid #808080',
-                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.24)',
-                color: '#000080',
-                cursor: 'pointer',
-                pointerEvents: 'auto',
-              }}
+              aria-label="Back to Chat"
               title="Back to Chat"
             >
-              <span style={{ fontSize: '10px' }}>◀</span>
-              <span>Back</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="ex-flow-press ex-m-hdr-btn"
+              onClick={toggleMobileTheme}
+              aria-label={mobileTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={mobileTheme === 'dark' ? 'Light theme' : 'Dark theme'}
+            >
+              {mobileTheme === 'dark' ? (
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+                </svg>
+              ) : (
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                </svg>
+              )}
             </button>
           )}
 
-          <div
-            className="ex-flow-press ex-glass-pill"
+          <button
+            type="button"
+            className="ex-flow-press ex-m-hdr-pill"
             onClick={() => {
               setIsQuickMenuOpen(false);
               setIsDialectMenuOpen((prev) => !prev);
             }}
-            style={{
-              borderRadius: '9999px',
-              padding: '2px 13px 2px 6px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              cursor: 'pointer',
-              height: '38px',
-              userSelect: 'none',
-              pointerEvents: 'auto',
-            }}
-            title="Tap to switch SQL dialect"
+            title="Switch SQL dialect"
           >
-            <div
-              style={{
-                width: '28px',
-                height: '28px',
-                backgroundColor: 'rgba(255, 255, 255, 0.94)',
-                borderRadius: '50%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: 'inset 0 1px 2px rgba(0, 0, 128, 0.2)',
-              }}
-            >
-              <ExNihiloLogo size={20} />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
-              <span style={{ color: '#ffffff', fontSize: '11px', fontWeight: 800, whiteSpace: 'nowrap' }}>
-                ExNihilo 95
-              </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '9.5px', color: isOnline ? '#e0f2fe' : '#fde68a', fontWeight: 700 }}>
-                <span
-                  style={{
-                    width: '5px',
-                    height: '5px',
-                    backgroundColor: isOnline ? '#22c55e' : '#f59e0b',
-                    borderRadius: '50%',
-                    display: 'inline-block',
-                  }}
-                />
-                <span>{dialect}</span>
-                {!isOnline && <span style={{ opacity: 0.9 }}>· Offline WASM</span>}
-                <span style={{ fontSize: '8px' }}>▾</span>
-              </div>
-            </div>
-          </div>
+            <ExNihiloLogo size={16} showText={false} />
+            <span>{composerMode === 'ai' ? 'Copilot' : 'ExNihilo'}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 500, color: 'var(--m-ink-3)' }}>
+              <span
+                style={{
+                  width: '5.5px',
+                  height: '5.5px',
+                  borderRadius: '50%',
+                  background: !isOnline ? '#f59e0b' : composerMode === 'ai' ? 'var(--m-ai)' : 'var(--m-ok)',
+                }}
+              />
+              <span>{composerMode === 'ai' && isOnline ? 'Verified' : shortDialectLabel(dialect)}</span>
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </button>
 
-          {/* Symmetrical Top-Right Circular Quick Pill (Recent, Sound, Clear) */}
           <button
             type="button"
-            className="ex-flow-press"
+            className="ex-flow-press ex-m-hdr-btn"
             onClick={() => {
               setIsDialectMenuOpen(false);
               setConfirmClearChat(false);
               setIsQuickMenuOpen((prev) => !prev);
             }}
-            style={{
-              position: 'absolute',
-              right: 0,
-              width: '38px',
-              height: '38px',
-              borderRadius: '9999px',
-              backgroundColor: 'rgba(192, 192, 192, 0.9)',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-              borderTop: '2px solid rgba(255, 255, 255, 0.9)',
-              borderLeft: '2px solid rgba(255, 255, 255, 0.9)',
-              borderBottom: '2px solid #808080',
-              borderRight: '2px solid #808080',
-              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.24)',
-              color: '#000080',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              pointerEvents: 'auto',
-            }}
-            title="Quick Actions (History, Sound, Clear)"
+            aria-label="Quick Actions"
+            title="Quick Actions"
           >
-            <MoreDotsIcon size={17} />
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+              <circle cx="12" cy="5.5" r="1.1" fill="currentColor" stroke="none" />
+              <circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none" />
+              <circle cx="12" cy="18.5" r="1.1" fill="currentColor" stroke="none" />
+            </svg>
           </button>
         </div>
 
-        {/* Floating Curved Confirmation Toast */}
+        {/* Floating Confirmation Toast */}
         {toastText && (
           <div
-            className="ex-flow-popover ex-glass-pill"
+            className="ex-flow-popover"
             style={{
               position: 'fixed',
-              top: 'calc(50px + env(safe-area-inset-top, 0px))',
+              top: 'calc(54px + env(safe-area-inset-top, 0px))',
               left: '50%',
               transform: 'translateX(-50%)',
               zIndex: 2500,
               borderRadius: '9999px',
-              padding: '6px 14px',
-              color: '#ffffff',
-              fontSize: '11px',
-              fontWeight: 700,
+              padding: '6px 13px',
+              background: 'var(--m-elev)',
+              border: '1px solid var(--m-hair-strong)',
+              boxShadow: 'var(--m-shadow)',
+              color: 'var(--m-ink)',
+              fontSize: '11.5px',
+              fontWeight: 550,
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
               pointerEvents: 'none',
             }}
           >
-            <VerifiedSealIcon size={13} color="#4ade80" />
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--m-ok)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4.5 4.5L19 7" /></svg>
             <span>{toastText}</span>
           </div>
         )}
@@ -1023,25 +1019,22 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           <>
             <div
               className="ex-flow-backdrop"
-              style={{ position: 'fixed', inset: 0, zIndex: 1998, backgroundColor: 'rgba(0,0,0,0.2)' }}
+              style={{ position: 'fixed', inset: 0, zIndex: 1998, backgroundColor: 'rgba(0,0,0,0.28)' }}
               onClick={() => setIsQuickMenuOpen(false)}
             />
             <div
               className="ex-flow-bubble"
               style={{
                 position: 'fixed',
-                top: 'calc(52px + env(safe-area-inset-top, 0px))',
-                right: '10px',
-                width: 'min(290px, calc(100vw - 24px))',
-                backgroundColor: 'rgba(192, 192, 192, 0.95)',
-                backdropFilter: 'blur(20px)',
-                WebkitBackdropFilter: 'blur(20px)',
+                top: 'calc(54px + env(safe-area-inset-top, 0px))',
+                right: '14px',
+                width: 'min(286px, calc(100vw - 28px))',
+                background: 'var(--m-elev)',
+                backdropFilter: 'blur(22px)',
+                WebkitBackdropFilter: 'blur(22px)',
                 borderRadius: '18px',
-                borderTop: '2px solid rgba(255,255,255,0.9)',
-                borderLeft: '2px solid rgba(255,255,255,0.9)',
-                borderBottom: '2px solid #808080',
-                borderRight: '2px solid #808080',
-                boxShadow: '0 18px 40px rgba(0,0,0,0.32)',
+                border: '1px solid var(--m-hair-strong)',
+                boxShadow: 'var(--m-shadow)',
                 padding: '10px',
                 zIndex: 1999,
                 display: 'flex',
@@ -1049,51 +1042,54 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                 gap: '8px',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+              <div style={{ display: 'flex', gap: '6px' }}>
                 <button
                   type="button"
                   className="ex-pill-btn"
                   style={{ flex: 1, minHeight: '34px' }}
                   onClick={() => {
                     toggleMute();
-                    showToast(isMuted ? 'Sound & Haptics ON' : 'Muted');
+                    showToast(isMuted ? 'Sound ON' : 'Muted');
                   }}
                 >
-                  {isMuted ? <SoundMuteIcon size={14} color="#64748b" /> : <SoundWaveIcon size={14} color="#000080" />}
-                  <span>{isMuted ? 'Sound: OFF' : 'Sound: ON'}</span>
+                  {isMuted ? <SoundMuteIcon size={13} color="var(--m-ink-3)" /> : <SoundWaveIcon size={13} color="var(--m-ink)" />}
+                  <span>{isMuted ? 'Muted' : 'Sound On'}</span>
                 </button>
                 <button
                   type="button"
                   className="ex-pill-btn"
-                  style={{
-                    flex: 1,
-                    minHeight: '34px',
-                    color: confirmClearChat ? '#ffffff' : '#b91c1c',
-                    backgroundColor: confirmClearChat ? '#b91c1c' : '#d4d0c8',
-                  }}
-                  onClick={() => {
-                    if (!confirmClearChat) {
-                      setConfirmClearChat(true);
-                      return;
-                    }
-                    setMessages([WELCOME_MSG()]);
-                    saveChatHistory([WELCOME_MSG()]);
-                    setConfirmClearChat(false);
-                    setIsQuickMenuOpen(false);
-                    showToast('Chat cleared');
-                  }}
+                  style={{ flex: 1, minHeight: '34px' }}
+                  onClick={() => { setIsQuickMenuOpen(false); onSwitchToDesktop(); }}
                 >
-                  <TrashCanIcon size={13} color={confirmClearChat ? '#ffffff' : '#b91c1c'} />
-                  <span>{confirmClearChat ? 'Tap Confirm' : 'Clear Chat'}</span>
+                  <span>Desktop UI</span>
                 </button>
               </div>
 
-              <div style={{ fontSize: '10px', fontWeight: 800, color: '#334155', display: 'flex', alignItems: 'center', gap: '5px', paddingLeft: '2px' }}>
-                <HistoryClockIcon size={12} color="#000080" />
-                <span>RECENT QUERIES ({recentQueries.length})</span>
+              <button
+                type="button"
+                className={`ex-pill-danger ${confirmClearChat ? 'is-armed' : ''}`.trim()}
+                style={{ width: '100%', minHeight: '34px' }}
+                onClick={() => {
+                  if (!confirmClearChat) { setConfirmClearChat(true); return; }
+                  const fresh = WELCOME_MSG();
+                  setMessages([fresh]);
+                  saveChatHistory([fresh]);
+                  setConfirmClearChat(false);
+                  setIsQuickMenuOpen(false);
+                  showToast('Chat cleared');
+                }}
+              >
+                <TrashCanIcon size={13} />
+                <span>{confirmClearChat ? 'Tap Again to Clear Chat' : 'Clear Chat History'}</span>
+              </button>
+
+              <div style={{ height: '1px', background: 'var(--m-hair)', margin: '2px 0' }} />
+
+              <div style={{ fontSize: '10px', fontWeight: 600, color: 'var(--m-ink-3)', textTransform: 'uppercase', letterSpacing: '0.07em', paddingLeft: '4px' }}>
+                Recent Queries ({recentQueries.length})
               </div>
               {recentQueries.length === 0 ? (
-                <div style={{ fontSize: '11px', color: '#475569', padding: '6px', backgroundColor: '#ece9d8', borderRadius: '10px' }}>
+                <div style={{ fontSize: '11.5px', color: 'var(--m-ink-3)', padding: '6px 4px' }}>
                   No SQL queries executed yet.
                 </div>
               ) : (
@@ -1103,19 +1099,16 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                       key={idx}
                       type="button"
                       className="ex-flow-press"
-                      onClick={() => {
-                        setIsQuickMenuOpen(false);
-                        handleInsertSqlIntoComposer(q);
-                      }}
+                      onClick={() => { setIsQuickMenuOpen(false); handleInsertSqlIntoComposer(q); }}
                       style={{
                         textAlign: 'left',
-                        padding: '7px 10px',
+                        padding: '8px 10px',
                         borderRadius: '10px',
-                        backgroundColor: '#ffffff',
-                        border: '1px solid #cbd5e1',
-                        fontFamily: 'Consolas, monospace',
+                        background: 'var(--m-bg)',
+                        border: '1px solid var(--m-hair)',
+                        fontFamily: 'var(--m-mono)',
                         fontSize: '10.5px',
-                        color: '#0f172a',
+                        color: 'var(--m-ink-2)',
                         cursor: 'pointer',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -1154,20 +1147,14 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
               style={{
                 flex: '1 1 auto',
                 minHeight: 0,
-                width: 'calc(100% - 12px)',
-                margin: '6px 6px 2px 6px',
-                borderRadius: '16px',
-                borderTop: '2px solid #808080',
-                borderLeft: '2px solid #808080',
-                borderBottom: '2px solid #ffffff',
-                borderRight: '2px solid #ffffff',
-                backgroundColor: '#ffffff',
+                width: '100%',
+                background: 'transparent',
                 overflowY: 'auto',
                 overflowX: 'hidden',
-                padding: '50px 10px 12px 10px',
+                padding: 'calc(58px + env(safe-area-inset-top, 0px)) 14px 12px 14px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '12px',
+                gap: '15px',
                 WebkitOverflowScrolling: 'touch',
                 overscrollBehavior: 'contain',
                 boxSizing: 'border-box',
@@ -1180,70 +1167,46 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', maxWidth: '88%' }}>
                         <div
                           style={{
-                            background: 'linear-gradient(135deg, #000080 0%, #1084d0 100%)',
-                            color: '#ffffff',
-                            borderRadius: '18px 18px 4px 18px',
-                            padding: '8px 12px',
-                            boxShadow: '0 3px 10px rgba(0, 0, 128, 0.22)',
+                            background: 'var(--m-user)',
+                            border: '1px solid var(--m-hair)',
+                            color: 'var(--m-ink)',
+                            borderRadius: '20px 20px 6px 20px',
+                            padding: msg.sql ? '10px 13px' : '10px 14px',
                             display: 'flex',
                             flexDirection: 'column',
                             gap: '5px',
                             wordBreak: 'break-word',
                           }}
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', opacity: 0.88, fontSize: '9px' }}>
-                            <span style={{ fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                              {msg.text && !msg.sql && <CopilotPrismIcon size={11} color="#e0f2fe" />}
-                              <span>You</span>
-                            </span>
-                            <span>{msg.timestamp}</span>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', fontSize: '9.5px', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--m-ink-3)' }}>
+                            <span>{msg.sql ? 'SQL' : 'AI'}</span>
+                            <span style={{ fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{msg.timestamp}</span>
                           </div>
-                          {msg.text && <div style={{ fontSize: '12px', lineHeight: 1.35, whiteSpace: 'pre-wrap' }}>{msg.text}</div>}
+                          {msg.text && <div style={{ fontSize: '13px', lineHeight: 1.46, whiteSpace: 'pre-wrap', letterSpacing: '-0.005em' }}>{msg.text}</div>}
                           {msg.sql && (
                             <pre
                               style={{
                                 margin: 0,
-                                padding: '7px 9px',
-                                backgroundColor: 'rgba(15, 23, 42, 0.55)',
-                                fontSize: '11px',
-                                fontFamily: 'Consolas, monospace',
-                                borderRadius: '10px',
+                                fontSize: '11.2px',
+                                lineHeight: 1.62,
+                                fontFamily: 'var(--m-mono)',
                                 whiteSpace: 'pre-wrap',
                                 wordBreak: 'break-word',
-                                border: '1px solid rgba(255,255,255,0.14)',
                               }}
                             >
-                              {renderHighlightedSql(msg.sql, true)}
+                              {renderHighlightedSql(msg.sql)}
                             </pre>
                           )}
                           {msg.sql && (
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: '2px' }}>
-                              <button
-                                type="button"
-                                className="ex-flow-press"
-                                style={{ background: 'rgba(255,255,255,0.18)', border: '1px solid rgba(255,255,255,0.25)', color: '#fff', borderRadius: '9999px', padding: '4px 9px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}
-                                onClick={() => copyToClipboard(msg.sql!, 'Copied SQL')}
-                                title="Copy SQL"
-                              >
-                                <CopySheetsIcon size={11} color="#ffffff" />
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '2px', marginTop: '2px' }}>
+                              <button type="button" className="ex-m-act" onClick={() => copyToClipboard(msg.sql!, 'Copied SQL')} title="Copy SQL" aria-label="Copy SQL">
+                                <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
                               </button>
-                              <button
-                                type="button"
-                                className="ex-flow-press"
-                                style={{ background: 'rgba(255,255,255,0.18)', border: '1px solid rgba(255,255,255,0.25)', color: '#fff', borderRadius: '9999px', padding: '4px 9px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}
-                                onClick={() => handleInsertSqlIntoComposer(msg.sql!)}
-                                title="Edit in SQL"
-                              >
-                                <EditNibIcon size={11} color="#ffffff" />
+                              <button type="button" className="ex-m-act" onClick={() => handleInsertSqlIntoComposer(msg.sql!)} title="Edit SQL" aria-label="Edit SQL">
+                                <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
                               </button>
-                              <button
-                                type="button"
-                                className="ex-flow-press"
-                                style={{ background: 'rgba(255,255,255,0.28)', border: '1px solid rgba(255,255,255,0.35)', color: '#fff', borderRadius: '9999px', padding: '4px 9px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10px', fontWeight: 700, cursor: 'pointer' }}
-                                onClick={() => handleSend(msg.sql, 'sql')}
-                                title="Re-run SQL"
-                              >
-                                <RerunCycleIcon size={11} color="#ffffff" />
+                              <button type="button" className="ex-m-act" onClick={() => handleSend(msg.sql, 'sql')} title="Re-run SQL" aria-label="Re-run SQL">
+                                <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
                               </button>
                             </div>
                           )}
@@ -1263,137 +1226,89 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                   }
 
                   return (
-                    <div key={msg.id} className="ex-flow-bubble" style={{ display: 'flex', justifyContent: 'flex-start', width: '100%' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', maxWidth: '94%' }}>
-                        <div
-                          className="win95-window"
-                          style={{
-                            backgroundColor: '#f5f0ff',
-                            borderRadius: '18px 18px 18px 4px',
-                            borderTop: '2px solid #ffffff',
-                            borderLeft: '2px solid #ffffff',
-                            borderBottom: '2px solid #a855f7',
-                            borderRight: '2px solid #a855f7',
-                            padding: '9px 11px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '6px',
-                            boxShadow: '0 4px 12px rgba(91, 33, 182, 0.14)',
-                          }}
-                        >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '10px', flexWrap: 'wrap' }}>
-                            <span style={{ fontWeight: 'bold', color: '#6b21a8', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                              <CopilotPrismIcon size={14} color="#7c3aed" />
-                              <span>Gemini Copilot</span>
-                            </span>
-                            {msg.verified && (
-                              <span style={{ fontSize: '9px', backgroundColor: '#dcfce7', color: '#166534', padding: '2px 7px', borderRadius: '9999px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                <VerifiedSealIcon size={11} color="#166534" />
-                                <span>{msg.repaired ? 'Verified (repaired)' : 'Verified schema'}</span>
-                              </span>
-                            )}
-                            <span style={{ color: '#666', fontSize: '9px' }}>{msg.timestamp}</span>
-                          </div>
-
-                          {msg.text && <div style={{ fontSize: '11.5px', color: '#1e293b', lineHeight: 1.35 }}>{msg.text}</div>}
-
-                          {msg.sql && (() => {
-                            const ddlCols = extractCreateTableColumns(msg.sql);
-                            if (ddlCols.length === 0) return null;
-                            return (
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                                {ddlCols.map((c) => (
-                                  <span
-                                    key={c.name}
-                                    style={{
-                                      fontSize: '9.5px',
-                                      backgroundColor: '#f3e8ff',
-                                      color: '#581c87',
-                                      border: '1px solid #d8b4fe',
-                                      borderRadius: '9999px',
-                                      padding: '2px 7px',
-                                      fontFamily: 'Consolas, monospace',
-                                    }}
-                                  >
-                                    {c.name} <span style={{ opacity: 0.65 }}>{c.type}</span>
-                                  </span>
-                                ))}
-                              </div>
-                            );
-                          })()}
-
-                          {msg.sql && (
-                            <pre
-                              style={{
-                                margin: 0,
-                                padding: '7px 9px',
-                                backgroundColor: '#ffffff',
-                                border: '1px solid #d8b4fe',
-                                fontSize: '11px',
-                                fontFamily: 'Consolas, monospace',
-                                borderRadius: '10px',
-                                overflowX: 'auto',
-                                whiteSpace: 'pre-wrap',
-                              }}
-                            >
-                              {renderHighlightedSql(msg.sql, false)}
-                            </pre>
-                          )}
-
-                          {msg.sql && (
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
-                              <button
-                                type="button"
-                                className="ex-pill-btn"
-                                style={{ fontSize: '10.5px', minHeight: '34px' }}
-                                onClick={() => handleInsertSqlIntoComposer(msg.sql!)}
-                              >
-                                <EditNibIcon size={12} />
-                                <span>Edit in SQL</span>
-                              </button>
-                              <button
-                                type="button"
-                                className="ex-pill-primary"
-                                style={{ fontSize: '11px', minHeight: '34px' }}
-                                onClick={() => handleSend(msg.sql, 'sql')}
-                              >
-                                <RunTriangleIcon size={11} color="#ffffff" />
-                                <span>Run in SQL</span>
-                              </button>
-                            </div>
-                          )}
+                    <div key={msg.id} className="ex-flow-bubble" style={{ display: 'flex', flexDirection: 'column', gap: '9px', width: '100%' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2px' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: 'var(--m-ink)' }}>
+                          <span style={{ width: '22px', height: '22px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, rgba(124,58,237,0.22), rgba(59,130,246,0.22))', border: '1px solid rgba(167,139,250,0.34)' }}>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--m-ai)" strokeWidth="2"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /></svg>
+                          </span>
+                          <span>Gemini Copilot</span>
                         </div>
+                        {msg.verified ? (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2.5px 8px', borderRadius: '999px', background: 'var(--m-ok-soft)', color: 'var(--m-ok)', fontSize: '9.5px', fontWeight: 600 }}>
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"><path d="m5 12 4.5 4.5L19 7" /></svg>
+                            <span>{msg.repaired ? 'Verified (repaired)' : 'Verified SQL'}</span>
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: '10.5px', color: 'var(--m-ink-3)' }}>{msg.timestamp}</span>
+                        )}
                       </div>
+
+                      {msg.text && (
+                        <div style={{ fontSize: '12.8px', lineHeight: 1.54, color: 'var(--m-ink-2)', padding: '0 2px', whiteSpace: 'pre-wrap' }}>
+                          {msg.text}
+                        </div>
+                      )}
+
+                      {msg.sql && (
+                        <div style={{ borderRadius: '15px', background: 'var(--m-elev)', border: '1px solid var(--m-hair)', overflow: 'hidden' }}>
+                          <div style={{ height: '31px', padding: '0 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--m-hair)', fontSize: '10px', fontWeight: 600, color: 'var(--m-ink-3)', letterSpacing: '0.04em' }}>
+                            <span>{dialect.toUpperCase()}</span>
+                            <button type="button" className="ex-m-act" style={{ height: '24px', fontSize: '10px' }} onClick={() => copyToClipboard(msg.sql!, 'Copied SQL')}>
+                              <svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+                              <span>Copy</span>
+                            </button>
+                          </div>
+                          <pre className="ex-m-code-pad" style={{ margin: 0, fontSize: '10.9px', lineHeight: 1.62, fontFamily: 'var(--m-mono)', overflowX: 'auto', whiteSpace: 'pre-wrap', color: 'var(--m-ink)' }}>
+                            {renderHighlightedSql(msg.sql)}
+                          </pre>
+                        </div>
+                      )}
+
+                      {msg.sql && (() => {
+                        const ddlCols = extractCreateTableColumns(msg.sql);
+                        if (ddlCols.length === 0) return null;
+                        return (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', padding: '0 2px' }}>
+                            {ddlCols.map((c) => (
+                              <span key={c.name} style={{ fontFamily: 'var(--m-mono)', fontSize: '9.5px', padding: '2.5px 8px', borderRadius: '999px', background: 'var(--m-soft)', border: '1px solid var(--m-hair)', color: 'var(--m-ink-2)' }}>
+                                {c.name} <span style={{ color: 'var(--m-ink-3)', marginLeft: '3px' }}>{c.type}</span>
+                              </span>
+                            ))}
+                          </div>
+                        );
+                      })()}
+
+                      {msg.sql && (
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2px' }}>
+                          <button type="button" className="ex-m-act" onClick={() => handleInsertSqlIntoComposer(msg.sql!)}>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+                            <span>Edit in SQL</span>
+                          </button>
+                          <button type="button" className="ex-pill-primary" style={{ minHeight: '28px', padding: '0 12px', fontSize: '10.8px' }} onClick={() => handleSend(msg.sql, 'sql')}>
+                            <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5Z" /></svg>
+                            <span>Run Query</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 }
 
                 if (msg.sender === 'error') {
                   return (
-                    <div key={msg.id} className="ex-flow-bubble" style={{ display: 'flex', justifyContent: 'flex-start', width: '100%' }}>
-                      <div
-                        className="win95-window"
-                        style={{
-                          maxWidth: '92%',
-                          backgroundColor: '#fef2f2',
-                          borderRadius: '18px 18px 18px 4px',
-                          borderTop: '2px solid #ffffff',
-                          borderLeft: '2px solid #ffffff',
-                          borderBottom: '2px solid #dc2626',
-                          borderRight: '2px solid #dc2626',
-                          padding: '9px 11px',
-                          boxShadow: '0 3px 10px rgba(185, 28, 28, 0.14)',
-                        }}
-                      >
-                        <div style={{ fontSize: '10px', fontWeight: 'bold', color: '#b91c1c', marginBottom: '3px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                          <AlertHexIcon size={14} color="#b91c1c" />
-                          <span>Execution / AI Error ({msg.timestamp})</span>
+                    <div key={msg.id} className="ex-flow-bubble" style={{ width: '100%' }}>
+                      <div style={{ background: 'var(--m-danger-soft)', border: '1px solid rgba(248, 113, 113, 0.28)', borderRadius: '16px', padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--m-danger)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9" /><path d="M12 8v4M12 16h.01" /></svg>
+                          <span>Query Error</span>
+                          <span style={{ marginLeft: 'auto', fontSize: '10px', opacity: 0.75, fontWeight: 500 }}>{msg.timestamp}</span>
                         </div>
-                        <div style={{ fontSize: '11px', color: '#7f1d1d', lineHeight: 1.35 }}>{msg.error}</div>
+                        <div style={{ fontSize: '12px', color: 'var(--m-ink-2)', lineHeight: 1.48, fontFamily: 'var(--m-mono)', wordBreak: 'break-word' }}>{msg.error}</div>
                         <button
                           type="button"
                           className="ex-pill-btn"
-                          style={{ fontSize: '10.5px', minHeight: '34px', marginTop: '7px', color: '#5b21b6' }}
+                          style={{ alignSelf: 'flex-start', minHeight: '30px', color: 'var(--m-ai)', borderColor: 'rgba(167,139,250,0.3)' }}
                           onClick={() => {
                             const failedSql = msg.sql || lastExecutedQueryRef.current || queryText || '';
                             const fixPrompt = `Fix this SQL error: ${msg.error}\n\nQuery:\n${failedSql}`;
@@ -1402,7 +1317,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                             handleSend(fixPrompt, 'ai');
                           }}
                         >
-                          <CopilotPrismIcon size={13} color="#7c3aed" />
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /></svg>
                           <span>Fix with AI</span>
                         </button>
                       </div>
@@ -1410,7 +1325,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                   );
                 }
 
-                // KERNEL RESULT CARD
+                // KERNEL RESULT BLOCK (Open Editorial + Hairline Scrollable Table)
                 const res = msg.result;
                 const isExpanded = expandedTableId === msg.id;
                 const subResults = res?.allResults && res.allResults.length > 1 ? res.allResults : null;
@@ -1418,220 +1333,215 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                 const displayedGrid = subResults ? subResults[activeSubIdx] || subResults[0] : res;
 
                 return (
-                  <div key={msg.id} className="ex-flow-bubble" style={{ display: 'flex', justifyContent: 'flex-start', width: '100%' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', width: '100%', minWidth: 0 }}>
-                      <div
-                        className="win95-window"
-                        style={{
-                          width: '100%',
-                          minWidth: 0,
-                          boxSizing: 'border-box',
-                          backgroundColor: '#ece9d8',
-                          padding: '9px',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '7px',
-                          boxShadow: '0 4px 14px rgba(0,0,0,0.16)',
-                          borderRadius: '18px 18px 18px 4px',
-                          overflow: 'hidden',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px', gap: '4px', flexWrap: 'wrap' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
-                            <span style={{ fontWeight: 'bold', color: '#000080', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                              <KernelSiliconIcon size={14} color="#000080" />
-                              <span>Kernel</span>
-                            </span>
-                            {displayedGrid && (
-                              <span style={{ color: '#15803d', fontWeight: 'bold', fontSize: '9.5px', backgroundColor: '#dcfce7', padding: '1px 7px', borderRadius: '9999px' }}>
-                                {displayedGrid.rowCount} rows · {res?.executionTimeMs?.toFixed(0) ?? 0}ms
-                              </span>
-                            )}
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                            {displayedGrid && displayedGrid.columns?.length > 0 && (
-                              <>
-                                <button
-                                  type="button"
-                                  className="ex-pill-btn"
-                                  style={{ minHeight: '26px', fontSize: '9.5px', padding: '0 9px' }}
-                                  onClick={() => setExpandedTableId(isExpanded ? null : msg.id)}
-                                >
-                                  <ExpandOutIcon size={11} />
-                                  <span>{isExpanded ? 'Less' : 'Expand'}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="ex-pill-btn"
-                                  style={{ minHeight: '26px', fontSize: '9.5px', padding: '0 9px', color: '#000080' }}
-                                  onClick={() => {
-                                    setFullscreenFilter('');
-                                    setFullscreenSort(null);
-                                    setFullscreenTable({
-                                      ...(res as ExecutionSuccess),
-                                      columns: displayedGrid.columns,
-                                      rows: displayedGrid.rows,
-                                      rowCount: displayedGrid.rowCount,
-                                    });
-                                  }}
-                                >
-                                  <FullscreenExpandIcon size={11} color="#000080" />
-                                  <span>Full</span>
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </div>
-
-                        {msg.text && <div style={{ fontSize: '11.5px', color: '#1e293b', lineHeight: 1.35, whiteSpace: 'pre-wrap' }}>{msg.text}</div>}
-
-                        {/* Multi-Statement Sub-Tabs */}
-                        {subResults && (
-                          <div style={{ display: 'flex', gap: '5px', overflowX: 'auto', paddingBottom: '2px' }}>
-                            {subResults.map((sr, sIdx) => (
-                              <button
-                                key={sIdx}
-                                type="button"
-                                className={activeSubIdx === sIdx ? 'ex-pill-primary' : 'ex-pill-btn'}
-                                onClick={() => setActiveSubResultTab((prev) => ({ ...prev, [msg.id]: sIdx }))}
-                                style={{ minHeight: '26px', fontSize: '9.5px', padding: '0 10px' }}
-                              >
-                                Result {sIdx + 1} · {sr.rowCount}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-
-                        {displayedGrid && displayedGrid.columns?.length > 0 && (
-                          <div
-                            className="win95-sunken ex-scroll-fade-x"
-                            style={{
-                              width: '100%',
-                              borderRadius: '10px',
-                              maxHeight: isExpanded ? '60vh' : '220px',
-                              overflowX: 'auto',
-                              overflowY: 'auto',
-                              backgroundColor: '#ffffff',
-                              WebkitOverflowScrolling: 'touch',
-                              overscrollBehavior: 'contain',
-                              touchAction: 'pan-x pan-y',
-                              boxSizing: 'border-box',
-                            }}
-                          >
-                            <table style={{ minWidth: '100%', width: 'max-content', borderCollapse: 'collapse', fontSize: '11px', fontFamily: 'Consolas, monospace', whiteSpace: 'nowrap' }}>
-                              <thead style={{ position: 'sticky', top: 0, backgroundColor: '#d4d0c8', zIndex: 1 }}>
-                                <tr>
-                                  <th style={{ border: '1px solid #808080', padding: '3px 6px', textAlign: 'center', fontWeight: 'bold', color: '#475569', fontSize: '9.5px' }}>
-                                    #
-                                  </th>
-                                  {displayedGrid.columns.map((col, cIdx) => (
-                                    <th key={cIdx} style={{ border: '1px solid #808080', padding: '3px 7px', textAlign: 'left', fontWeight: 'bold', color: '#000', fontSize: '10px' }}>
-                                      {col}
-                                    </th>
-                                  ))}
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {(displayedGrid.rows || []).map((row, rIdx) => (
-                                  <tr key={rIdx} style={{ backgroundColor: rIdx % 2 === 0 ? '#ffffff' : '#f8fafc' }}>
-                                    <td style={{ border: '1px solid #e2e8f0', padding: '2px 6px', textAlign: 'center', color: '#64748b', fontSize: '9.5px' }}>
-                                      {rIdx + 1}
-                                    </td>
-                                    {displayedGrid.columns.map((colName, cIdx) => {
-                                      const val = Array.isArray(row) ? row[cIdx] : undefined;
-                                      const isNum = typeof val === 'number';
-                                      return (
-                                        <td
-                                          key={cIdx}
-                                          onClick={() => {
-                                            if (val != null) {
-                                              setCellPreview({
-                                                col: colName,
-                                                value: String(val),
-                                                typeLabel: typeof val,
-                                              });
-                                            }
-                                          }}
-                                          style={{
-                                            border: '1px solid #e2e8f0',
-                                            padding: '3px 7px',
-                                            textAlign: isNum ? 'right' : 'left',
-                                            fontVariantNumeric: isNum ? 'tabular-nums' : undefined,
-                                            color: val == null ? '#64748b' : '#0f172a',
-                                            cursor: val != null ? 'pointer' : 'default',
-                                          }}
-                                        >
-                                          {val == null ? (
-                                            <span style={{ background: '#f1f5f9', padding: '1px 5px', borderRadius: '9999px', fontSize: '9px' }}>NULL</span>
-                                          ) : (
-                                            String(val)
-                                          )}
-                                        </td>
-                                      );
-                                    })}
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
-
-                        {res && res.inferredTables && res.inferredTables.length > 0 && (
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', fontSize: '9.5px', color: '#475569', flexWrap: 'wrap' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
-                              <BoltSelectIcon size={11} color="#b45309" />
-                              <span>Synthesized:</span>
-                              {res.inferredTables.map((tbl) => (
-                                <button
-                                  key={tbl}
-                                  type="button"
-                                  className="ex-pill-btn"
-                                  style={{ minHeight: '22px', padding: '0 8px', fontSize: '9.5px', color: '#000080' }}
-                                  onClick={() => handleInspectTableByName(tbl)}
-                                >
-                                  {tbl} ›
-                                </button>
-                              ))}
-                            </div>
-                            <button
-                              type="button"
-                              className="ex-pill-btn"
-                              style={{ minHeight: '26px', fontSize: '9.5px', padding: '0 9px', color: '#5b21b6' }}
-                              onClick={() => handleSend(`table for ${res.inferredTables[0]}`, 'ai')}
-                            >
-                              <CopilotPrismIcon size={11} color="#7c3aed" />
-                              <span>Enrich</span>
-                            </button>
-                          </div>
-                        )}
-
-                        {displayedGrid && displayedGrid.columns?.length > 0 && (
-                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '5px' }}>
-                            <button
-                              type="button"
-                              className="ex-pill-btn"
-                              style={{ minHeight: '26px', fontSize: '9.5px', padding: '0 9px' }}
-                              onClick={() => {
-                                const csv = [displayedGrid.columns.join(','), ...(displayedGrid.rows || []).map((r) => (Array.isArray(r) ? r.join(',') : ''))].join('\n');
-                                copyToClipboard(csv, `Copied ${displayedGrid.rowCount} CSV rows`);
-                              }}
-                            >
-                              <CopySheetsIcon size={11} />
-                              <span>Copy CSV</span>
-                            </button>
-                          </div>
+                  <div key={msg.id} className="ex-flow-bubble" style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2px', gap: '6px' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: 'var(--m-ink)' }}>
+                        <span style={{ width: '22px', height: '22px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--m-soft)', border: '1px solid var(--m-hair)', color: 'var(--m-ink-2)' }}>
+                          <svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"><ellipse cx="12" cy="5" rx="8" ry="2.8" /><path d="M4 5v14a8 2.8 0 0 0 16 0V5" /></svg>
+                        </span>
+                        <span>Kernel</span>
+                        {displayedGrid && (
+                          <span style={{ padding: '2px 7.5px', borderRadius: '999px', background: 'var(--m-ok-soft)', color: 'var(--m-ok)', fontSize: '9.5px', fontWeight: 600 }}>
+                            {displayedGrid.rowCount} rows
+                          </span>
                         )}
                       </div>
+                      {res && (
+                        <span style={{ fontSize: '10.5px', color: 'var(--m-ink-3)', fontVariantNumeric: 'tabular-nums' }}>
+                          {res.executionTimeMs?.toFixed(0) ?? 0} ms
+                        </span>
+                      )}
                     </div>
+
+                    {msg.text && (
+                      <div style={{ fontSize: '12.8px', lineHeight: 1.54, color: 'var(--m-ink-2)', padding: '0 2px', whiteSpace: 'pre-wrap' }}>
+                        {msg.text}
+                      </div>
+                    )}
+
+                    {subResults && (
+                      <div style={{ display: 'flex', gap: '5px', overflowX: 'auto', paddingBottom: '2px' }}>
+                        {subResults.map((sr, sIdx) => (
+                          <button
+                            key={sIdx}
+                            type="button"
+                            className={activeSubIdx === sIdx ? 'ex-pill-primary' : 'ex-pill-btn'}
+                            onClick={() => setActiveSubResultTab((prev) => ({ ...prev, [msg.id]: sIdx }))}
+                            style={{ minHeight: '26px', fontSize: '10px', padding: '0 10px' }}
+                          >
+                            Result {sIdx + 1} · {sr.rowCount}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {displayedGrid && displayedGrid.columns?.length > 0 && (
+                      <div style={{ borderRadius: '16px', background: 'var(--m-elev)', border: '1px solid var(--m-hair)', overflow: 'hidden' }}>
+                        <div
+                          className="ex-scroll-fade-x"
+                          style={{
+                            width: '100%',
+                            maxHeight: isExpanded ? '60vh' : '236px',
+                            overflowX: 'auto',
+                            overflowY: 'auto',
+                            WebkitOverflowScrolling: 'touch',
+                            overscrollBehavior: 'contain',
+                            touchAction: 'pan-x pan-y',
+                            boxSizing: 'border-box',
+                          }}
+                        >
+                          <table style={{ minWidth: '100%', width: 'max-content', borderCollapse: 'collapse', fontSize: '11.4px', whiteSpace: 'nowrap' }}>
+                            <thead style={{ position: 'sticky', top: 0, background: 'var(--m-soft)', zIndex: 1 }}>
+                              <tr>
+                                {displayedGrid.columns.map((col, cIdx) => {
+                                  const isNumCol = (displayedGrid.rows || []).slice(0, 6).some((r) => Array.isArray(r) && typeof r[cIdx] === 'number');
+                                  return (
+                                    <th
+                                      key={cIdx}
+                                      style={{
+                                        borderBottom: '1px solid var(--m-hair)',
+                                        padding: '8px 11px',
+                                        textAlign: isNumCol ? 'right' : 'left',
+                                        fontWeight: 600,
+                                        color: 'var(--m-ink-3)',
+                                        fontSize: '9.5px',
+                                        letterSpacing: '0.05em',
+                                        textTransform: 'uppercase',
+                                      }}
+                                    >
+                                      {col}
+                                    </th>
+                                  );
+                                })}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {(displayedGrid.rows || []).map((row, rIdx) => (
+                                <tr key={rIdx}>
+                                  {displayedGrid.columns.map((colName, cIdx) => {
+                                    const val = Array.isArray(row) ? row[cIdx] : undefined;
+                                    const isNum = typeof val === 'number';
+                                    const isLastRow = rIdx === (displayedGrid.rows || []).length - 1;
+                                    return (
+                                      <td
+                                        key={cIdx}
+                                        onClick={() => {
+                                          if (val != null) setCellPreview({ col: colName, value: String(val), typeLabel: typeof val });
+                                        }}
+                                        style={{
+                                          borderBottom: isLastRow ? 'none' : '1px solid var(--m-hair)',
+                                  padding: '8.5px 11px',
+                                  textAlign: isNum ? 'right' : 'left',
+                                  fontFamily: isNum ? 'var(--m-sans)' : cIdx === 0 ? 'var(--m-mono)' : 'var(--m-sans)',
+                                  fontSize: cIdx === 0 && !isNum ? '10.6px' : '11.4px',
+                                  fontVariantNumeric: isNum ? 'tabular-nums' : undefined,
+                                  color: val == null ? 'var(--m-ink-3)' : cIdx === 0 && !isNum ? 'var(--m-ink-2)' : 'var(--m-ink)',
+                                  cursor: val != null ? 'pointer' : 'default',
+                                        }}
+                                      >
+                                        {val == null ? <span style={{ fontStyle: 'italic', opacity: 0.7 }}>NULL</span> : String(val)}
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        <div style={{ padding: '6px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--m-hair)', fontSize: '10px', color: 'var(--m-ink-3)' }}>
+                          <span>{displayedGrid.rowCount} rows · scrollable</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFullscreenFilter('');
+                              setFullscreenSort(null);
+                              setFullscreenTable({
+                                ...(res as ExecutionSuccess),
+                                columns: displayedGrid.columns,
+                                rows: displayedGrid.rows,
+                                rowCount: displayedGrid.rowCount,
+                              });
+                            }}
+                            style={{ background: 'none', border: 'none', color: 'var(--m-accent)', fontSize: '10px', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                          >
+                            Full sheet ›
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Quiet Icon Action Row (ChatGPT / Claude style) */}
+                    {displayedGrid && displayedGrid.columns?.length > 0 && (
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2px', flexWrap: 'wrap', gap: '4px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
+                          <button
+                            type="button"
+                            className="ex-m-act"
+                            onClick={() => {
+                              const csv = [displayedGrid.columns.join(','), ...(displayedGrid.rows || []).map((r) => (Array.isArray(r) ? r.join(',') : ''))].join('\n');
+                              copyToClipboard(csv, `Copied ${displayedGrid.rowCount} CSV rows`);
+                            }}
+                          >
+                            <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+                            <span>CSV</span>
+                          </button>
+                          <button type="button" className="ex-m-act" onClick={() => setExpandedTableId(isExpanded ? null : msg.id)}>
+                            <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="M3 17v4M9 11v10M15 7v14M21 13v8" /></svg>
+                            <span>{isExpanded ? 'Less' : 'More'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="ex-m-act"
+                            onClick={() => {
+                              setFullscreenFilter('');
+                              setFullscreenSort(null);
+                              setFullscreenTable({
+                                ...(res as ExecutionSuccess),
+                                columns: displayedGrid.columns,
+                                rows: displayedGrid.rows,
+                                rowCount: displayedGrid.rowCount,
+                              });
+                            }}
+                          >
+                            <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
+                            <span>Full</span>
+                          </button>
+                        </div>
+
+                        {res && res.inferredTables && res.inferredTables.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleSend(`table for ${res.inferredTables[0]}`, 'ai')}
+                            style={{
+                              height: '28px',
+                              padding: '0 11px',
+                              borderRadius: '999px',
+                              border: 'none',
+                              background: 'var(--m-accent-soft)',
+                              color: 'var(--m-accent)',
+                              fontSize: '10.5px',
+                              fontWeight: 600,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /></svg>
+                            <span>Enrich</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
 
-              {/* Zero-State Starter Chips (Curved OG Win95 Pills with Custom Icons) */}
+              {/* Zero-State Starter Prompt Pills */}
               {messages.length <= 1 && !activeDraft.trim() && (
-                <div className="ex-flow-bubble" style={{ display: 'flex', flexDirection: 'column', gap: '7px', padding: '6px 2px' }}>
-                  <div style={{ fontSize: '10.5px', fontWeight: 'bold', color: '#475569' }}>
-                    Tap any starter query — missing tables synthesize automatically:
+                <div className="ex-flow-bubble" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '4px 2px' }}>
+                  <div style={{ fontSize: '11.5px', color: 'var(--m-ink-3)' }}>
+                    Try a query — missing tables synthesize automatically
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                     {STARTER_CHIPS.map((chip) => (
@@ -1640,13 +1550,9 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                         type="button"
                         className="ex-pill-btn"
                         onClick={() => handleSend(chip.sql, 'sql')}
-                        style={{ minHeight: '38px', padding: '0 12px', fontSize: '11px', color: '#000080' }}
+                        style={{ minHeight: '32px', padding: '0 12px', fontSize: '11px', color: 'var(--m-ink-2)' }}
                       >
-                        {chip.kind === 'select' && <TablesArtifactIcon size={13} color="#000080" />}
-                        {chip.kind === 'join' && <SyncOrbitIcon size={13} color="#1084d0" />}
-                        {chip.kind === 'group' && <ChartBarsIcon size={13} color="#15803d" />}
-                        {chip.kind === 'niche' && <CopilotPrismIcon size={13} color="#7c3aed" />}
-                        <span>{chip.label}</span>
+                        {chip.label}
                       </button>
                     ))}
                   </div>
@@ -1662,206 +1568,55 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Floating Scroll-to-Bottom Pill when reading older results */}
+            {/* Subtle Scroll-to-Bottom Pill */}
             {showScrollBottom && (
               <button
                 type="button"
-                className="ex-flow-press ex-glass-pill"
-                onClick={() => {
-                  chatScrollContainerRef.current?.scrollTo({
-                    top: chatScrollContainerRef.current.scrollHeight,
-                    behavior: 'smooth',
-                  });
-                }}
+                className="ex-flow-press ex-m-hdr-btn"
+                onClick={() => chatScrollContainerRef.current?.scrollTo({ top: chatScrollContainerRef.current.scrollHeight, behavior: 'smooth' })}
                 style={{
                   position: 'absolute',
                   right: '16px',
-                  bottom: '74px',
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '9999px',
-                  color: '#ffffff',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
+                  bottom: '104px',
+                  width: '34px',
+                  height: '34px',
+                  background: 'var(--m-elev)',
+                  border: '1px solid var(--m-hair-strong)',
+                  boxShadow: 'var(--m-shadow)',
                   zIndex: 40,
                 }}
                 title="Jump to latest"
+                aria-label="Jump to latest"
               >
-                <ArrowDownIcon size={16} color="#ffffff" />
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
               </button>
             )}
 
-            {/* ── Sticky Bottom Composer with [ SQL | AI ] Toggle (OG Win95 Curved Style) ── */}
-            <div
-              style={{
-                margin: '4px 6px 6px 6px',
-                padding: '8px',
-                borderRadius: '16px',
-                backgroundColor: '#c0c0c0',
-                borderTop: '2px solid #ffffff',
-                borderLeft: '2px solid #ffffff',
-                borderBottom: '2px solid #808080',
-                borderRight: '2px solid #808080',
-                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.22)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '5px',
-                flexShrink: 0,
-                width: 'calc(100% - 12px)',
-                boxSizing: 'border-box',
-              }}
-            >
-              {composerMode === 'ai' && !userHasKey && (
-                <div style={{ fontSize: '10px', color: '#1f2937', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px' }}>
-                  <span>{sharedRemaining}/5 shared AI calls left today</span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('apikey')}
-                    style={{ background: 'none', border: 'none', color: '#000080', fontWeight: 'bold', fontSize: '10px', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}
-                  >
-                    Add your free key
-                  </button>
-                </div>
-              )}
-
-              {composerMode === 'sql' && !activeDraft.trim() && recentQueries.length > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'flex-start', padding: '0 2px' }}>
-                  <button
-                    type="button"
-                    className="ex-pill-btn"
-                    style={{ minHeight: '24px', fontSize: '10px', padding: '0 9px', color: '#000080' }}
-                    onClick={() => handleInsertSqlIntoComposer(recentQueries[0])}
-                  >
-                    <RerunCycleIcon size={11} color="#000080" />
-                    <span>Last Query</span>
-                  </button>
-                </div>
-              )}
-
-              <div style={{ display: 'flex', gap: '6px', alignItems: 'flex-end', width: '100%' }}>
-                {/* Draggable Liquid-Glass [ SQL | AI ] Pill Switcher */}
-                <div
-                  ref={composerPillDrag.trackRef}
-                  {...composerPillDrag.trackHandlers}
-                  style={{
-                    position: 'relative',
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
-                    padding: '3px',
-                    backgroundColor: '#d4d0c8',
-                    borderRadius: '9999px',
-                    borderTop: '2px solid #808080',
-                    borderLeft: '2px solid #808080',
-                    borderBottom: '2px solid #ffffff',
-                    borderRight: '2px solid #ffffff',
-                    flexShrink: 0,
-                    height: '40px',
-                    minWidth: '104px',
-                    boxSizing: 'border-box',
-                    touchAction: 'pan-y',
-                    userSelect: 'none',
-                    cursor: composerPillDrag.isDragging ? 'grabbing' : 'pointer',
-                  }}
-                >
-                  <div
-                    aria-hidden="true"
-                    className="ex-glass-pill"
-                    style={{
-                      position: 'absolute',
-                      top: '3px',
-                      left: '3px',
-                      bottom: '3px',
-                      width: 'calc((100% - 6px) / 2)',
-                      borderRadius: '9999px',
-                      transform: composerPillDrag.pillTransform,
-                      transition: composerPillDrag.isDragging ? 'none' : 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
-                      pointerEvents: 'none',
-                      zIndex: 0,
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setComposerMode('sql');
-                      textareaRef.current?.focus({ preventScroll: true });
-                    }}
-                    style={{
-                      position: 'relative',
-                      zIndex: 1,
-                      border: 'none',
-                      borderRadius: '9999px',
-                      padding: '0 8px',
-                      fontSize: '11px',
-                      fontWeight: 'bold',
-                      cursor: composerPillDrag.isDragging ? 'grabbing' : 'pointer',
-                      background: 'transparent',
-                      color: composerPillDrag.visualIndex === 0 ? '#ffffff' : '#1f2937',
-                      transition: 'color 180ms ease',
-                      WebkitTapHighlightColor: 'transparent',
-                    }}
-                  >
-                    SQL
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setComposerMode('ai');
-                      textareaRef.current?.focus({ preventScroll: true });
-                    }}
-                    style={{
-                      position: 'relative',
-                      zIndex: 1,
-                      border: 'none',
-                      borderRadius: '9999px',
-                      padding: '0 8px',
-                      fontSize: '11px',
-                      fontWeight: 'bold',
-                      cursor: composerPillDrag.isDragging ? 'grabbing' : 'pointer',
-                      background: 'transparent',
-                      color: composerPillDrag.visualIndex === 1 ? '#ffffff' : '#1f2937',
-                      transition: 'color 180ms ease',
-                      WebkitTapHighlightColor: 'transparent',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '3px',
-                    }}
-                  >
-                    <CopilotPrismIcon size={11} color={composerPillDrag.visualIndex === 1 ? '#e0f2fe' : '#7c3aed'} />
-                    <span>AI</span>
-                  </button>
-                </div>
-
+            {/* ── Flagship Floating Composer Capsule (ChatGPT / Claude / Gemini DNA) ── */}
+            <div style={{ padding: '4px 12px 6px', flexShrink: 0, width: '100%', boxSizing: 'border-box', position: 'relative', zIndex: 2 }}>
+              <div className={`ex-m-composer ${composerMode === 'ai' ? 'is-ai' : ''}`.trim()}>
                 <textarea
                   ref={textareaRef}
                   value={activeDraft}
                   onChange={(e) => setActiveDraft(e.target.value)}
                   onSelect={handleSelectText}
                   onKeyUp={handleSelectText}
-                  onFocus={() => {
-                    if (typeof window !== 'undefined') window.scrollTo(0, 0);
-                  }}
-                  placeholder={composerMode === 'sql' ? 'Write SQL query...' : 'Ask Gemini AI (e.g. "table for beehive_colonies")'}
+                  onFocus={() => { if (typeof window !== 'undefined') window.scrollTo(0, 0); }}
+                  placeholder={composerMode === 'sql' ? 'Write SQL query…' : 'Ask Copilot anything about your data…'}
+                  rows={1}
                   style={{
-                    flex: '1 1 auto',
-                    minWidth: 0,
+                    width: '100%',
                     resize: 'none',
-                    minHeight: '40px',
-                    maxHeight: '130px',
-                    height: '40px',
-                    padding: '8px 11px',
+                    border: 'none',
+                    outline: 'none',
+                    background: 'transparent',
+                    minHeight: '24px',
+                    maxHeight: '124px',
+                    padding: '2px 0',
                     fontSize: '16px',
-                    lineHeight: '1.35',
-                    fontFamily: composerMode === 'sql' ? 'Consolas, monospace' : "'Segoe UI', Tahoma, sans-serif",
-                    backgroundColor: '#ffffff',
-                    color: '#000000',
-                    borderRadius: '12px',
-                    borderTop: '2px solid #808080',
-                    borderLeft: '2px solid #808080',
-                    borderBottom: '2px solid #ffffff',
-                    borderRight: '2px solid #ffffff',
+                    lineHeight: 1.4,
+                    fontFamily: composerMode === 'sql' ? 'var(--m-mono)' : 'var(--m-sans)',
+                    color: 'var(--m-ink)',
                     boxSizing: 'border-box',
                     overflowY: 'auto',
                   }}
@@ -1873,42 +1628,123 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                   }}
                 />
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flexShrink: 0 }}>
-                  {selectedText && composerMode === 'sql' && (
-                    <button
-                      type="button"
-                      className="ex-pill-btn"
-                      onClick={() => handleSend(selectedText, 'sql')}
-                      style={{ minHeight: '34px', padding: '0 10px', color: '#b45309' }}
-                      title="Run Selected SQL"
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                    {/* Draggable [ SQL | AI ] Switcher */}
+                    <div
+                      ref={composerPillDrag.trackRef}
+                      {...composerPillDrag.trackHandlers}
+                      style={{
+                        position: 'relative',
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 1fr',
+                        padding: '2.5px',
+                        background: 'var(--m-soft)',
+                        borderRadius: '9999px',
+                        border: '1px solid var(--m-hair)',
+                        height: '30px',
+                        minWidth: '94px',
+                        boxSizing: 'border-box',
+                        touchAction: 'pan-y',
+                        userSelect: 'none',
+                        cursor: composerPillDrag.isDragging ? 'grabbing' : 'pointer',
+                      }}
                     >
-                      <BoltSelectIcon size={13} color="#b45309" />
-                    </button>
-                  )}
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          top: '2.5px',
+                          left: '2.5px',
+                          bottom: '2.5px',
+                          width: 'calc((100% - 5px) / 2)',
+                          borderRadius: '9999px',
+                          background: composerPillDrag.visualIndex === 1 ? 'linear-gradient(135deg, #7c3aed, #3b82f6)' : 'var(--m-elev)',
+                          boxShadow: composerPillDrag.visualIndex === 1 ? '0 2px 8px rgba(124,58,237,0.34)' : '0 1px 4px rgba(0,0,0,0.18)',
+                          transform: composerPillDrag.pillTransform,
+                          transition: composerPillDrag.isDragging ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), background 200ms ease',
+                          pointerEvents: 'none',
+                          zIndex: 0,
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => { setComposerMode('sql'); textareaRef.current?.focus({ preventScroll: true }); }}
+                        style={{
+                          position: 'relative', zIndex: 1, border: 'none', borderRadius: '9999px', background: 'transparent',
+                          fontSize: '10.5px', fontWeight: 600, cursor: 'pointer',
+                          color: composerPillDrag.visualIndex === 0 ? 'var(--m-ink)' : 'var(--m-ink-3)',
+                          padding: 0,
+                        }}
+                      >
+                        SQL
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setComposerMode('ai'); textareaRef.current?.focus({ preventScroll: true }); }}
+                        style={{
+                          position: 'relative', zIndex: 1, border: 'none', borderRadius: '9999px', background: 'transparent',
+                          fontSize: '10.5px', fontWeight: 600, cursor: 'pointer',
+                          color: composerPillDrag.visualIndex === 1 ? '#ffffff' : 'var(--m-ink-3)',
+                          display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '3px', padding: 0,
+                        }}
+                      >
+                        <svg width="9.5" height="9.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2 6.5L20.5 10.5 14 12.5 12 19l-2-6.5L3.5 10.5 10 8.5z" /></svg>
+                        <span>AI</span>
+                      </button>
+                    </div>
+
+                    {composerMode === 'sql' && !activeDraft.trim() && recentQueries.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleInsertSqlIntoComposer(recentQueries[0])}
+                        style={{
+                          height: '28px', padding: '0 9px', borderRadius: '999px', background: 'transparent',
+                          border: '1px solid var(--m-hair)', color: 'var(--m-ink-2)', fontSize: '10.5px', fontWeight: 550,
+                          display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer',
+                        }}
+                      >
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+                        <span>Last</span>
+                      </button>
+                    )}
+
+                    {composerMode === 'ai' && !userHasKey && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('apikey')}
+                        style={{ background: 'none', border: 'none', color: 'var(--m-ink-3)', fontSize: '10.5px', cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}
+                      >
+                        {sharedRemaining}/5 free
+                      </button>
+                    )}
+
+                    {selectedText && composerMode === 'sql' && (
+                      <button
+                        type="button"
+                        onClick={() => handleSend(selectedText, 'sql')}
+                        style={{
+                          height: '28px', padding: '0 9px', borderRadius: '999px', background: 'var(--m-accent-soft)',
+                          border: 'none', color: 'var(--m-accent)', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer',
+                        }}
+                      >
+                        Run Sel
+                      </button>
+                    )}
+                  </div>
 
                   {showStopButton ? (
                     <button
                       type="button"
                       className="ex-flow-press"
                       onClick={onCancelQuery}
+                      aria-label="Stop Execution"
                       style={{
-                        color: '#ffffff',
-                        backgroundColor: '#b91c1c',
-                        borderRadius: '9999px',
-                        borderTop: '2px solid #fca5a5',
-                        borderLeft: '2px solid #fca5a5',
-                        borderBottom: '2px solid #7f1d1d',
-                        borderRight: '2px solid #7f1d1d',
-                        minWidth: '44px',
-                        minHeight: '40px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'pointer',
+                        width: '34px', height: '34px', borderRadius: '999px', border: 'none',
+                        background: 'var(--m-danger)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
                       }}
-                      title="Stop Execution"
                     >
-                      <StopBlockIcon size={13} color="#ffffff" />
+                      <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="2" /></svg>
                     </button>
                   ) : (
                     <button
@@ -1916,27 +1752,26 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                       className="ex-flow-press"
                       onClick={() => handleSend()}
                       disabled={!activeDraft.trim() || isAiLoading || isLoading}
+                      aria-label={composerMode === 'ai' ? 'Ask Copilot AI' : 'Run SQL'}
                       style={{
-                        color: activeDraft.trim() ? '#ffffff' : '#64748b',
-                        background: activeDraft.trim() ? 'linear-gradient(135deg, #000080 0%, #1084d0 100%)' : '#d4d0c8',
-                        borderRadius: '9999px',
-                        borderTop: activeDraft.trim() ? '2px solid #93c5fd' : '2px solid #ffffff',
-                        borderLeft: activeDraft.trim() ? '2px solid #93c5fd' : '2px solid #ffffff',
-                        borderBottom: activeDraft.trim() ? '2px solid #000048' : '2px solid #808080',
-                        borderRight: activeDraft.trim() ? '2px solid #000048' : '2px solid #808080',
-                        minWidth: '44px',
-                        minHeight: '40px',
+                        width: '34px',
+                        height: '34px',
+                        borderRadius: '999px',
+                        border: 'none',
+                        background: composerMode === 'ai' ? 'linear-gradient(135deg, #7c3aed, #3b82f6)' : 'var(--m-send-bg)',
+                        color: composerMode === 'ai' ? '#ffffff' : 'var(--m-send-ink)',
+                        opacity: !activeDraft.trim() || isAiLoading || isLoading ? 0.35 : 1,
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         cursor: activeDraft.trim() ? 'pointer' : 'default',
+                        boxShadow: activeDraft.trim() ? '0 3px 12px rgba(0, 0, 0, 0.2)' : 'none',
                       }}
-                      title={composerMode === 'ai' ? 'Ask Copilot AI' : 'Run SQL'}
                     >
                       {composerMode === 'ai' ? (
-                        <CopilotPrismIcon size={16} color={activeDraft.trim() ? '#ffffff' : '#64748b'} />
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
                       ) : (
-                        <RunTriangleIcon size={14} color={activeDraft.trim() ? '#ffffff' : '#64748b'} />
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5Z" /></svg>
                       )}
                     </button>
                   )}
@@ -1946,7 +1781,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           </div>
         )}
 
-        {/* ── TAB 2: SEARCHABLE LIVE TABLES CATALOG (OG Win95 Curved Style) ── */}
+        {/* ── TAB 2: FLAGSHIP TABLES CATALOG (Expandable PK/FK + 1-Tap Delete) ── */}
         {activeTab === 'tables' && (
           <div
             key="tab-tables"
@@ -1956,67 +1791,48 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
               minHeight: 0,
               overflowY: 'auto',
               WebkitOverflowScrolling: 'touch',
-              padding: '56px 10px 14px 10px',
-              backgroundColor: '#008080',
+              padding: 'calc(58px + env(safe-area-inset-top, 0px)) 14px 18px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '8px',
+              gap: '11px',
               boxSizing: 'border-box',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '12px', fontWeight: 'bold', color: '#ffffff', textShadow: '0 1px 2px rgba(0,0,0,0.4)' }}>
-                In-Memory Tables ({catalogTables.length})
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 2px' }}>
+              <span style={{ fontSize: '20px', fontWeight: 700, letterSpacing: '-0.025em', color: 'var(--m-ink)' }}>
+                Tables
               </span>
               <button
                 type="button"
                 className="ex-pill-btn"
-                onClick={() => {
-                  refreshWorkerCatalog();
-                  showToast('Catalog synced');
-                }}
-                style={{ minHeight: '32px', padding: '0 11px', fontSize: '11px' }}
+                onClick={() => { refreshWorkerCatalog(); showToast('Catalog synced'); }}
+                style={{ minHeight: '30px', padding: '0 12px', fontSize: '11px', color: 'var(--m-ink)' }}
               >
-                <SyncOrbitIcon size={12} color="#000080" />
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
                 <span>Sync</span>
               </button>
             </div>
 
             {catalogTables.length > 0 && (
-              <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-                <div
-                  style={{
-                    flex: '1 1 160px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    backgroundColor: '#ffffff',
-                    borderRadius: '9999px',
-                    padding: '0 10px',
-                    minHeight: '34px',
-                    borderTop: '2px solid #808080',
-                    borderLeft: '2px solid #808080',
-                    borderBottom: '2px solid #ffffff',
-                    borderRight: '2px solid #ffffff',
-                  }}
-                >
-                  <SearchLensIcon size={13} color="#64748b" />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '38px', padding: '0 13px', borderRadius: '999px', background: 'var(--m-elev)', border: '1px solid var(--m-hair)' }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--m-ink-3)" strokeWidth="1.85"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
                   <input
                     type="text"
                     value={tableSearch}
                     onChange={(e) => setTableSearch(e.target.value)}
-                    placeholder="Filter tables or columns..."
-                    style={{ border: 'none', outline: 'none', width: '100%', fontSize: '12px', background: 'transparent', color: '#0f172a' }}
+                    placeholder="Search tables or columns…"
+                    style={{ border: 'none', outline: 'none', width: '100%', fontSize: '13px', background: 'transparent', color: 'var(--m-ink)' }}
                   />
                 </div>
-                <div style={{ display: 'flex', gap: '4px' }}>
+                <div style={{ display: 'flex', gap: '6px' }}>
                   {(['all', 'user', 'auto'] as const).map((f) => (
                     <button
                       key={f}
                       type="button"
                       className={tableFilter === f ? 'ex-pill-primary' : 'ex-pill-btn'}
                       onClick={() => setTableFilter(f)}
-                      style={{ minHeight: '30px', padding: '0 9px', fontSize: '10px', textTransform: 'capitalize' }}
+                      style={{ minHeight: '26px', padding: '0 11px', fontSize: '10.5px', textTransform: 'capitalize' }}
                     >
                       {f}
                     </button>
@@ -2026,102 +1842,124 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
             )}
 
             {catalogTables.length === 0 ? (
-              <div
-                style={{
-                  padding: '18px',
-                  textAlign: 'center',
-                  fontSize: '12px',
-                  color: '#111827',
-                  backgroundColor: '#c0c0c0',
-                  borderRadius: '18px',
-                  borderTop: '2px solid #ffffff',
-                  borderLeft: '2px solid #ffffff',
-                  borderBottom: '2px solid #808080',
-                  borderRight: '2px solid #808080',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                  alignItems: 'center',
-                }}
-              >
-                <span>No tables materialized yet. Tap any domain below to synthesize instantly:</span>
+              <div style={{ padding: '20px 16px', textAlign: 'center', fontSize: '12.5px', color: 'var(--m-ink-3)', background: 'var(--m-elev)', borderRadius: '18px', border: '1px solid var(--m-hair)', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
+                <span>No tables materialized yet. Tap any starter below to synthesize instantly:</span>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center' }}>
-                  {['beehive_colonies', 'espresso_shots', 'exoplanet_transits', 'customers'].map((demo) => (
-                    <button
-                      key={demo}
-                      type="button"
-                      className="ex-pill-btn"
-                      style={{ minHeight: '32px', color: '#000080' }}
-                      onClick={() => {
-                        setActiveTab('chat');
-                        handleSend(`SELECT * FROM ${demo} LIMIT 15;`, 'sql');
-                      }}
-                    >
-                      <RunTriangleIcon size={10} color="#15803d" />
-                      <span>{demo}</span>
+                  {['beehive_colonies', 'espresso_shots', 'flights', 'customers'].map((demo) => (
+                    <button key={demo} type="button" className="ex-pill-btn" onClick={() => { setActiveTab('chat'); handleSend(`SELECT * FROM ${demo} LIMIT 20;`, 'sql'); }}>
+                      {demo}
                     </button>
                   ))}
                 </div>
               </div>
             ) : filteredCatalogTables.length === 0 ? (
-              <div style={{ padding: '14px', textAlign: 'center', fontSize: '11.5px', color: '#ffffff', fontWeight: 600 }}>
+              <div style={{ padding: '16px', textAlign: 'center', fontSize: '12px', color: 'var(--m-ink-3)' }}>
                 No tables match &ldquo;{tableSearch}&rdquo;.
               </div>
             ) : (
-              filteredCatalogTables.map((t) => (
-                <div
-                  key={t.tableName}
-                  className="ex-flow-press"
-                  onClick={() => setInspectedTable(t)}
-                  style={{
-                    padding: '10px 12px',
-                    backgroundColor: 'rgba(192, 192, 192, 0.94)',
-                    backdropFilter: 'blur(12px)',
-                    WebkitBackdropFilter: 'blur(12px)',
-                    borderRadius: '18px',
-                    borderTop: '2px solid rgba(255, 255, 255, 0.9)',
-                    borderLeft: '2px solid rgba(255, 255, 255, 0.9)',
-                    borderBottom: '2px solid #808080',
-                    borderRight: '2px solid #808080',
-                    boxShadow: '0 4px 14px rgba(0, 0, 0, 0.2)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '8px',
-                    minHeight: '52px',
-                  }}
-                >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                      <TablesArtifactIcon size={14} color="#000080" />
-                      <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#000080' }}>{t.tableName}</span>
-                      <span style={{ fontSize: '9px', padding: '1px 7px', borderRadius: '9999px', backgroundColor: '#ece9d8', border: '1px solid #808080', color: '#111827', fontWeight: 700 }}>
-                        {t.source || 'inferred'}
-                      </span>
-                    </div>
-                    <span style={{ fontSize: '11px', color: '#374151' }}>
-                      {t.rowCount} rows · {t.columns.length} cols
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                    <button
-                      type="button"
-                      className="ex-pill-primary"
-                      style={{ minHeight: '30px', width: '30px', padding: 0 }}
-                      title={`Run SELECT * FROM ${t.tableName}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActiveTab('chat');
-                        handleSend(`SELECT * FROM "${t.tableName.replace(/"/g, '""')}" LIMIT 25;`, 'sql');
-                      }}
+              filteredCatalogTables.map((t) => {
+                const isOpen = expandedCatalogTable === t.tableName;
+                const isArmed = armedDeleteTable === t.tableName;
+                return (
+                  <div
+                    key={t.tableName}
+                    style={{
+                      borderRadius: '18px',
+                      background: 'var(--m-elev)',
+                      border: '1px solid var(--m-hair)',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div
+                      onClick={() => setExpandedCatalogTable(isOpen ? null : t.tableName)}
+                      style={{ padding: '12px 13px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', cursor: 'pointer' }}
                     >
-                      <RunTriangleIcon size={11} color="#ffffff" />
-                    </button>
-                    <span style={{ fontSize: '11.5px', color: '#000080', fontWeight: 'bold' }}>Inspect ›</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={isOpen ? 'var(--m-kw)' : 'var(--m-ink-3)'} strokeWidth="1.85" style={{ flexShrink: 0 }}>
+                          <ellipse cx="12" cy="5" rx="8" ry="2.8" /><path d="M4 5v14a8 2.8 0 0 0 16 0V5" />
+                        </svg>
+                        <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--m-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {t.tableName}
+                        </span>
+                        <span style={{ fontSize: '11px', color: 'var(--m-ink-3)', fontWeight: 500, flexShrink: 0 }}>
+                          {t.rowCount} rows
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        aria-label={isArmed ? `Confirm delete ${t.tableName}` : `Delete ${t.tableName}`}
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          if (!isArmed) {
+                            setArmedDeleteTable(t.tableName);
+                            return;
+                          }
+                          await sqlWorkerClient.dropUserTable(t.tableName, t.dbName || 'default');
+                          setArmedDeleteTable(null);
+                          if (expandedCatalogTable === t.tableName) setExpandedCatalogTable(null);
+                          await refreshWorkerCatalog();
+                          showToast(`Deleted ${t.tableName}`);
+                        }}
+                        style={{
+                          height: '28px',
+                          padding: isArmed ? '0 10px' : '0',
+                          width: isArmed ? 'auto' : '28px',
+                          borderRadius: '999px',
+                          border: 'none',
+                          background: isArmed ? 'var(--m-danger)' : isOpen ? 'var(--m-danger-soft)' : 'transparent',
+                          color: isArmed ? '#ffffff' : isOpen ? 'var(--m-danger)' : 'var(--m-ink-3)',
+                          fontSize: '10.5px',
+                          fontWeight: 600,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {isArmed ? 'Confirm' : (
+                          <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>
+                        )}
+                      </button>
+                    </div>
+
+                    {isOpen && (
+                      <>
+                        <div style={{ padding: '2px 13px 6px', borderTop: '1px solid var(--m-hair)', background: 'var(--m-sub-bg)' }}>
+                          {t.columns.map((c, idx) => (
+                            <div key={c.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6.5px 0', borderBottom: idx === t.columns.length - 1 ? 'none' : '1px solid var(--m-hair)', fontSize: '11.4px' }}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--m-ink-2)' }}>
+                                {c.isPrimaryKey && <span style={{ fontSize: '8.5px', fontWeight: 700, padding: '1.5px 5px', borderRadius: '4px', background: 'var(--m-accent-soft)', color: 'var(--m-kw)' }}>PK</span>}
+                                {c.isForeignKey && <span style={{ fontSize: '8.5px', fontWeight: 700, padding: '1.5px 5px', borderRadius: '4px', background: 'var(--m-ai-soft)', color: 'var(--m-ai)' }}>FK</span>}
+                                <span>{c.name}</span>
+                              </span>
+                              <span style={{ fontFamily: 'var(--m-mono)', fontSize: '10px', color: 'var(--m-ink-3)' }}>{c.logicalType || c.sqliteType}</span>
+                            </div>
+                          ))}
+                        </div>
+                        <div style={{ padding: '9px 12px', borderTop: '1px solid var(--m-hair)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <button type="button" onClick={() => setInspectedTable(t)} style={{ background: 'none', border: 'none', fontSize: '10.8px', color: 'var(--m-ink-3)', cursor: 'pointer', padding: 0 }}>
+                            Tap for 50-row preview
+                          </button>
+                          <button
+                            type="button"
+                            className="ex-pill-primary"
+                            style={{ minHeight: '26px', padding: '0 11px', fontSize: '10.5px' }}
+                            onClick={() => {
+                              setActiveTab('chat');
+                              handleSend(`SELECT * FROM "${t.tableName.replace(/"/g, '""')}" LIMIT 25;`, 'sql');
+                            }}
+                          >
+                            <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5Z" /></svg>
+                            <span>Query</span>
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         )}
@@ -2134,14 +1972,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
 
       {/* ── One-time Dismissible Draggable-Pill Coachmark ── */}
       {!coachDismissed && !isKeyboardOpen && (
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            padding: '0 10px 2px 10px',
-            backgroundColor: '#008080',
-          }}
-        >
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '0 14px 4px', background: 'transparent' }}>
           <button
             type="button"
             className="ex-pill-btn"
@@ -2149,9 +1980,9 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
               setCoachDismissed(true);
               if (typeof window !== 'undefined') localStorage.setItem('exnihilo_pill_coach_dismissed', 'true');
             }}
-            style={{ minHeight: '22px', fontSize: '9.5px', padding: '0 10px', backgroundColor: '#ece9d8', color: '#000080' }}
+            style={{ minHeight: '22px', fontSize: '9.5px', padding: '0 10px', color: 'var(--m-ink-3)', background: 'var(--m-elev)', borderColor: 'var(--m-hair)' }}
           >
-            <span>Tip: Slide tabs or [SQL | AI] pill to switch · Tap to dismiss</span>
+            <span>Tip: Slide tabs or [SQL | AI] pill · Tap to dismiss</span>
           </button>
         </div>
       )}
@@ -2197,15 +2028,15 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
         }
         footer={
           fullscreenTable && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '10px', color: '#475569' }}>
-                {fullscreenTable.executionTimeMs.toFixed(0)}ms · Tap any cell to read
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '11px', color: 'var(--m-ink-3)' }}>
+                {fullscreenTable.executionTimeMs.toFixed(0)} ms · Tap any cell to read
               </span>
               <div style={{ display: 'flex', gap: '6px' }}>
                 <button
                   type="button"
                   className="ex-pill-btn"
-                  style={{ minHeight: '34px', padding: '0 11px', fontSize: '10.5px' }}
+                  style={{ minHeight: '32px', padding: '0 12px', fontSize: '11px' }}
                   onClick={() => {
                     const csv = [
                       fullscreenTable.columns.join(','),
@@ -2214,13 +2045,12 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                     copyToClipboard(csv, `Copied ${processedFullscreenRows.length} CSV rows`);
                   }}
                 >
-                  <CopySheetsIcon size={12} />
-                  <span>CSV</span>
+                  CSV
                 </button>
                 <button
                   type="button"
-                  className="ex-pill-btn"
-                  style={{ minHeight: '34px', padding: '0 11px', fontSize: '10.5px', color: '#000080' }}
+                  className="ex-pill-primary"
+                  style={{ minHeight: '32px', padding: '0 13px', fontSize: '11px' }}
                   onClick={() => {
                     const json = JSON.stringify(
                       processedFullscreenRows.map((r) =>
@@ -2232,8 +2062,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                     copyToClipboard(json, `Copied ${processedFullscreenRows.length} JSON objects`);
                   }}
                 >
-                  <JsonBracesIcon size={12} color="#000080" />
-                  <span>JSON</span>
+                  JSON
                 </button>
               </div>
             </div>
@@ -2241,37 +2070,23 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
         }
       >
         {fullscreenTable && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                backgroundColor: '#ffffff',
-                borderRadius: '9999px',
-                padding: '0 10px',
-                minHeight: '34px',
-                borderTop: '2px solid #808080',
-                borderLeft: '2px solid #808080',
-                borderBottom: '2px solid #ffffff',
-                borderRight: '2px solid #ffffff',
-              }}
-            >
-              <SearchLensIcon size={13} color="#64748b" />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '38px', padding: '0 13px', borderRadius: '999px', background: 'var(--m-elev)', border: '1px solid var(--m-hair)' }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--m-ink-3)" strokeWidth="1.85"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
               <input
                 type="text"
                 value={fullscreenFilter}
                 onChange={(e) => setFullscreenFilter(e.target.value)}
-                placeholder="Filter rows..."
-                style={{ border: 'none', outline: 'none', width: '100%', fontSize: '12px', background: 'transparent', color: '#0f172a' }}
+                placeholder="Filter rows…"
+                style={{ border: 'none', outline: 'none', width: '100%', fontSize: '13px', background: 'transparent', color: 'var(--m-ink)' }}
               />
             </div>
 
-            <div className="win95-sunken ex-scroll-fade-x" style={{ backgroundColor: '#fff', borderRadius: '10px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-              <table style={{ minWidth: '100%', borderCollapse: 'collapse', fontSize: '11px', fontFamily: 'Consolas, monospace', whiteSpace: 'nowrap' }}>
-                <thead style={{ position: 'sticky', top: 0, backgroundColor: '#d4d0c8' }}>
+            <div className="ex-scroll-fade-x" style={{ background: 'var(--m-elev)', border: '1px solid var(--m-hair)', borderRadius: '15px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              <table style={{ minWidth: '100%', borderCollapse: 'collapse', fontSize: '11.5px', fontFamily: 'var(--m-mono)', whiteSpace: 'nowrap' }}>
+                <thead style={{ position: 'sticky', top: 0, background: 'var(--m-soft)' }}>
                   <tr>
-                    <th style={{ border: '1px solid #808080', padding: '4px 6px', textAlign: 'center', color: '#475569', fontSize: '9.5px' }}>#</th>
+                    <th style={{ borderBottom: '1px solid var(--m-hair)', padding: '8px 8px', textAlign: 'center', color: 'var(--m-ink-3)', fontSize: '9.5px' }}>#</th>
                     {fullscreenTable.columns.map((col, cIdx) => {
                       const activeSort = fullscreenSort?.colIdx === cIdx ? fullscreenSort.dir : null;
                       return (
@@ -2286,9 +2101,9 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                                 : { colIdx: cIdx, dir: 'asc' }
                             )
                           }
-                          style={{ border: '1px solid #808080', padding: '4px 8px', textAlign: 'left', color: '#000', cursor: 'pointer', userSelect: 'none' }}
+                          style={{ borderBottom: '1px solid var(--m-hair)', padding: '8px 11px', textAlign: 'left', color: 'var(--m-ink-3)', fontSize: '9.5px', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', cursor: 'pointer', userSelect: 'none' }}
                         >
-                          {col} {activeSort === 'asc' ? '▲' : activeSort === 'desc' ? '▼' : ''}
+                          {col} {activeSort === 'asc' ? '↑' : activeSort === 'desc' ? '↓' : ''}
                         </th>
                       );
                     })}
@@ -2296,8 +2111,8 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                 </thead>
                 <tbody>
                   {processedFullscreenRows.map((row, rIdx) => (
-                    <tr key={rIdx} style={{ backgroundColor: rIdx % 2 === 0 ? '#ffffff' : '#f8fafc' }}>
-                      <td style={{ border: '1px solid #e2e8f0', padding: '3px 6px', textAlign: 'center', color: '#64748b', fontSize: '9.5px' }}>
+                    <tr key={rIdx} style={{ background: rIdx % 2 === 0 ? 'transparent' : 'var(--m-row-alt)' }}>
+                      <td style={{ borderBottom: rIdx === processedFullscreenRows.length - 1 ? 'none' : '1px solid var(--m-hair)', padding: '7.5px 8px', textAlign: 'center', color: 'var(--m-ink-3)', fontSize: '10px' }}>
                         {rIdx + 1}
                       </td>
                       {fullscreenTable.columns.map((colName, cIdx) => {
@@ -2306,25 +2121,17 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                         return (
                           <td
                             key={cIdx}
-                            onClick={() => {
-                              if (val != null) {
-                                setCellPreview({ col: colName, value: String(val), typeLabel: typeof val });
-                              }
-                            }}
+                            onClick={() => { if (val != null) setCellPreview({ col: colName, value: String(val), typeLabel: typeof val }); }}
                             style={{
-                              border: '1px solid #e2e8f0',
-                              padding: '3px 8px',
+                              borderBottom: rIdx === processedFullscreenRows.length - 1 ? 'none' : '1px solid var(--m-hair)',
+                              padding: '7.5px 11px',
                               textAlign: isNum ? 'right' : 'left',
                               fontVariantNumeric: isNum ? 'tabular-nums' : undefined,
-                              color: val == null ? '#64748b' : '#0f172a',
+                              color: val == null ? 'var(--m-ink-3)' : 'var(--m-ink)',
                               cursor: val != null ? 'pointer' : 'default',
                             }}
                           >
-                            {val == null ? (
-                              <span style={{ background: '#f1f5f9', padding: '1px 5px', borderRadius: '9999px', fontSize: '9px' }}>NULL</span>
-                            ) : (
-                              String(val)
-                            )}
+                            {val == null ? <span style={{ fontStyle: 'italic', opacity: 0.65 }}>NULL</span> : String(val)}
                           </td>
                         );
                       })}
@@ -2337,7 +2144,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
         )}
       </ResponsiveSheet>
 
-      {/* ── Tap-Any-Cell Full Reader Modal Overlay ── */}
+      {/* ── Tap-Any-Cell Reader Modal ── */}
       {cellPreview && (
         <div
           className="ex-flow-backdrop"
@@ -2346,9 +2153,9 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
             position: 'fixed',
             inset: 0,
             zIndex: 99999,
-            backgroundColor: 'rgba(0, 0, 0, 0.45)',
-            backdropFilter: 'blur(4px)',
-            WebkitBackdropFilter: 'blur(4px)',
+            backgroundColor: 'rgba(0, 0, 0, 0.48)',
+            backdropFilter: 'blur(6px)',
+            WebkitBackdropFilter: 'blur(6px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -2360,46 +2167,38 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
             onClick={(e) => e.stopPropagation()}
             style={{
               width: 'min(360px, 100%)',
-              backgroundColor: 'rgba(192, 192, 192, 0.96)',
-              borderRadius: '18px',
-              borderTop: '2px solid #ffffff',
-              borderLeft: '2px solid #ffffff',
-              borderBottom: '2px solid #808080',
-              borderRight: '2px solid #808080',
-              boxShadow: '0 18px 44px rgba(0, 0, 0, 0.42)',
-              padding: '12px',
+              background: 'var(--m-elev)',
+              borderRadius: '20px',
+              border: '1px solid var(--m-hair-strong)',
+              boxShadow: 'var(--m-shadow)',
+              padding: '14px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '8px',
+              gap: '10px',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontSize: '12px', fontWeight: 800, color: '#000080', fontFamily: 'Consolas, monospace' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--m-ink)', fontFamily: 'var(--m-mono)' }}>
                   {cellPreview.col}
                 </span>
-                <span style={{ fontSize: '9px', background: '#dbeafe', color: '#1e40af', padding: '1px 6px', borderRadius: '9999px', fontWeight: 700 }}>
+                <span style={{ fontSize: '9px', background: 'var(--m-accent-soft)', color: 'var(--m-kw)', padding: '2px 7px', borderRadius: '999px', fontWeight: 600 }}>
                   {cellPreview.typeLabel}
                 </span>
               </div>
-              <button
-                type="button"
-                className="ex-pill-btn"
-                style={{ minHeight: '26px', padding: '0 8px', fontSize: '10px' }}
-                onClick={() => setCellPreview(null)}
-              >
-                Close
+              <button type="button" className="ex-m-hdr-btn" style={{ width: '28px', height: '28px' }} onClick={() => setCellPreview(null)} aria-label="Close">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
               </button>
             </div>
             <div
-              className="win95-sunken"
               style={{
-                backgroundColor: '#ffffff',
-                borderRadius: '10px',
-                padding: '10px',
-                fontFamily: 'Consolas, monospace',
+                background: 'var(--m-bg)',
+                border: '1px solid var(--m-hair)',
+                borderRadius: '12px',
+                padding: '11px 12px',
+                fontFamily: 'var(--m-mono)',
                 fontSize: '12px',
-                color: '#0f172a',
+                color: 'var(--m-ink)',
                 maxHeight: '220px',
                 overflowY: 'auto',
                 whiteSpace: 'pre-wrap',
@@ -2411,14 +2210,10 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
             <button
               type="button"
               className="ex-pill-primary"
-              onClick={() => {
-                copyToClipboard(cellPreview.value, 'Copied cell value');
-                setCellPreview(null);
-              }}
+              onClick={() => { copyToClipboard(cellPreview.value, 'Copied cell value'); setCellPreview(null); }}
               style={{ width: '100%', minHeight: '38px' }}
             >
-              <CopySheetsIcon size={13} color="#ffffff" />
-              <span>Copy Value</span>
+              Copy Value
             </button>
           </div>
         </div>

@@ -1,8 +1,7 @@
 'use client';
 
 /**
- * MobileQuotaCard.tsx — Inline BYOK Courtesy Quota Card in Mobile Chat Stream
- * Styled in OG Windows 95 Classic Silver & Navy with smooth curves.
+ * MobileQuotaCard.tsx — Inline Flagship BYOK Quota Card in Mobile Chat Stream
  */
 
 import React, { useState } from 'react';
@@ -12,14 +11,6 @@ import {
   removeUserApiKey,
   verifyAndSaveUserApiKey,
 } from '../../utils/apiQuota';
-import {
-  AlertHexIcon,
-  EyeClosedIcon,
-  EyeOpenIcon,
-  KeyArtifactIcon,
-  TrashCanIcon,
-  VerifiedSealIcon,
-} from '../Brand/ExIcons';
 
 interface MobileQuotaCardProps {
   onKeySaved?: () => void;
@@ -50,41 +41,31 @@ export const MobileQuotaCard: React.FC<MobileQuotaCardProps> = ({ onKeySaved }) 
     onKeySaved?.();
   };
 
-  const handleRemove = () => {
-    removeUserApiKey();
-    setSavedMasked('');
-    setKeyDraft('');
-  };
-
   if (savedMasked) {
     return (
       <div
         style={{
-          padding: '10px 12px',
-          backgroundColor: '#dcfce7',
-          borderTop: '2px solid #ffffff',
-          borderLeft: '2px solid #ffffff',
-          borderBottom: '2px solid #166534',
-          borderRight: '2px solid #166534',
-          borderRadius: '16px 16px 16px 4px',
-          maxWidth: '92%',
+          padding: '12px 14px',
+          background: 'var(--m-ok-soft)',
+          border: '1px solid rgba(52, 211, 153, 0.25)',
+          borderRadius: '16px',
+          maxWidth: '94%',
           display: 'flex',
           flexDirection: 'column',
-          gap: '6px',
+          gap: '8px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 'bold', color: '#166534' }}>
-          <VerifiedSealIcon size={15} color="#166534" />
-          <span>Key saved ({savedMasked}). AI Copilot is now unlimited for you.</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 600, color: 'var(--m-ok)' }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4.5 4.5L19 7" /></svg>
+          <span>Key saved ({savedMasked}). Copilot is now unlimited.</span>
         </div>
         <button
           type="button"
-          className="ex-pill-btn"
-          onClick={handleRemove}
-          style={{ alignSelf: 'flex-start', minHeight: '34px', color: '#b91c1c', padding: '0 12px' }}
+          className="ex-pill-danger"
+          onClick={() => { removeUserApiKey(); setSavedMasked(''); setKeyDraft(''); }}
+          style={{ alignSelf: 'flex-start', minHeight: '30px' }}
         >
-          <TrashCanIcon size={13} color="#b91c1c" />
-          <span>Remove Key</span>
+          Remove Key
         </button>
       </div>
     );
@@ -93,154 +74,67 @@ export const MobileQuotaCard: React.FC<MobileQuotaCardProps> = ({ onKeySaved }) 
   return (
     <div
       style={{
-        backgroundColor: '#c0c0c0',
-        borderTop: '2px solid #ffffff',
-        borderLeft: '2px solid #ffffff',
-        borderBottom: '2px solid #808080',
-        borderRight: '2px solid #808080',
-        borderRadius: '16px 16px 16px 4px',
-        maxWidth: '94%',
-        overflow: 'hidden',
-        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.18)',
+        background: 'var(--m-elev)',
+        border: '1px solid var(--m-hair-strong)',
+        borderRadius: '18px',
+        width: '100%',
+        padding: '13px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+        boxSizing: 'border-box',
       }}
     >
-        <div
-          style={{
-            background: 'linear-gradient(90deg, #000080 0%, #1084d0 100%)',
-            color: '#ffffff',
-            padding: '6px 10px',
-            fontSize: '11px',
-            fontWeight: 'bold',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-          }}
-        >
-          <KeyArtifactIcon size={14} color="#ffffff" />
-          <span>5 Free Shared AI Calls Used Today</span>
-        </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--m-ink)', display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--m-kw)" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="8" cy="14" r="4" /><path d="m11 11 9-9" /><path d="m16 6 3 3" />
+          </svg>
+          5 Free AI Calls Used Today
+        </span>
+        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px', color: 'var(--m-accent)', textDecoration: 'none', fontWeight: 550 }}>
+          Get key →
+        </a>
+      </div>
 
-      <div style={{ padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <div style={{ fontSize: '11px', color: '#111827', lineHeight: 1.4 }}>
-          Add your free Gemini API key to continue using AI Copilot. SQL queries continue to run without a key.
-        </div>
+      <div style={{ fontSize: '12px', color: 'var(--m-ink-2)', lineHeight: 1.48 }}>
+        Add your free Gemini API key for unlimited Copilot. SQL queries always run offline without a key.
+      </div>
 
-        {isEditing ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <div style={{ display: 'flex', gap: '4px' }}>
-              <input
-                type={showKey ? 'text' : 'password'}
-                value={keyDraft}
-                onChange={(e) => setKeyDraft(e.target.value)}
-                placeholder="Paste AIzaSy... key"
-                autoComplete="off"
-                spellCheck={false}
-                style={{
-                  flex: 1,
-                  minHeight: '44px',
-                  padding: '6px 10px',
-                  fontSize: '16px',
-                  backgroundColor: '#ffffff',
-                  color: '#000000',
-                  borderRadius: '10px',
-                  borderTop: '2px solid #808080',
-                  borderLeft: '2px solid #808080',
-                  borderBottom: '2px solid #ffffff',
-                  borderRight: '2px solid #ffffff',
-                  boxSizing: 'border-box',
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => setShowKey((v) => !v)}
-                style={{
-                  minWidth: '44px',
-                  minHeight: '44px',
-                  borderRadius: '10px',
-                  backgroundColor: '#d4d0c8',
-                  borderTop: '2px solid #ffffff',
-                  borderLeft: '2px solid #ffffff',
-                  borderBottom: '2px solid #808080',
-                  borderRight: '2px solid #808080',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-                title={showKey ? 'Hide key' : 'Show key'}
-              >
-                {showKey ? <EyeClosedIcon size={16} /> : <EyeOpenIcon size={16} />}
-              </button>
-            </div>
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <button
-                type="button"
-                className="ex-pill-primary"
-                onClick={handleSave}
-                disabled={!keyDraft.trim() || isValidating}
-                style={{ flex: 1, minHeight: '42px', fontSize: '11.5px' }}
-              >
-                <VerifiedSealIcon size={14} color="#ffffff" />
-                <span>{isValidating ? 'Verifying...' : 'Verify & Save'}</span>
-              </button>
-              <button
-                type="button"
-                className="ex-pill-btn"
-                onClick={() => { setIsEditing(false); setValidationError(''); }}
-                style={{ minHeight: '42px', fontSize: '11px', padding: '0 12px' }}
-              >
-                Cancel
-              </button>
-            </div>
-            {validationError && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10.5px', color: '#b91c1c', fontWeight: 'bold' }}>
-                <AlertHexIcon size={12} color="#b91c1c" />
-                <span>{validationError}</span>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="ex-pill-primary"
-              onClick={() => setIsEditing(true)}
-              style={{ flex: 1, minHeight: '44px', fontSize: '11px' }}
-            >
-              <KeyArtifactIcon size={14} color="#ffffff" />
-              <span>Add My Gemini Key</span>
+      {isEditing ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', height: '42px', padding: '0 6px 0 11px', borderRadius: '11px', background: 'var(--m-bg)', border: '1px solid var(--m-hair-strong)' }}>
+            <input
+              type={showKey ? 'text' : 'password'}
+              value={keyDraft}
+              onChange={(e) => setKeyDraft(e.target.value)}
+              placeholder="Paste AIzaSy… key"
+              autoComplete="off"
+              spellCheck={false}
+              style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: '16px', fontFamily: 'var(--m-mono)', color: 'var(--m-ink)' }}
+            />
+            <button type="button" onClick={() => setShowKey((v) => !v)} className="ex-m-act" style={{ width: '32px', height: '32px', justifyContent: 'center' }} aria-label="Toggle key visibility">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z" /><circle cx="12" cy="12" r="2.8" /></svg>
             </button>
-            <a
-              href="https://aistudio.google.com/app/apikey"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                minHeight: '44px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '0 12px',
-                borderRadius: '10px',
-                backgroundColor: '#d4d0c8',
-                borderTop: '2px solid #ffffff',
-                borderLeft: '2px solid #ffffff',
-                borderBottom: '2px solid #808080',
-                borderRight: '2px solid #808080',
-                fontSize: '11px',
-                textDecoration: 'none',
-                color: '#000080',
-                fontWeight: 'bold',
-                boxSizing: 'border-box',
-              }}
-            >
-              Get free key →
-            </a>
           </div>
-        )}
-
-        <div style={{ fontSize: '9.5px', color: '#374151', lineHeight: 1.35 }}>
-          {API_KEY_PRIVACY_DISCLOSURE}
+          <div style={{ display: 'flex', gap: '7px' }}>
+            <button type="button" className="ex-pill-primary" onClick={handleSave} disabled={!keyDraft.trim() || isValidating} style={{ flex: 1, minHeight: '36px' }}>
+              {isValidating ? 'Verifying…' : 'Verify & Save'}
+            </button>
+            <button type="button" className="ex-pill-btn" onClick={() => { setIsEditing(false); setValidationError(''); }} style={{ minHeight: '36px', padding: '0 14px' }}>
+              Cancel
+            </button>
+          </div>
+          {validationError && <div style={{ fontSize: '11px', color: 'var(--m-danger)', fontWeight: 550 }}>{validationError}</div>}
         </div>
+      ) : (
+        <button type="button" className="ex-pill-primary" onClick={() => setIsEditing(true)} style={{ width: '100%', minHeight: '38px' }}>
+          Add My Gemini Key
+        </button>
+      )}
+
+      <div style={{ fontSize: '10.5px', color: 'var(--m-ink-3)', lineHeight: 1.4 }}>
+        {API_KEY_PRIVACY_DISCLOSURE}
       </div>
     </div>
   );

@@ -1,279 +1,454 @@
-/* mobileFlow.css — Smooth Liquid-Flow Glass Motion & Tactile Pill Primitives */
+/* mobileFlow.css — ExNihilo Pocket Flagship Design System (Obsidian Dark & Warm Paper Light) */
 
 @keyframes exFlowEnter {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  from { opacity: 0; transform: translateY(8px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes exBubbleFlow {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  from { opacity: 0; transform: translateY(7px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes exSheetRise {
-  from {
-    opacity: 0.3;
-    transform: translateY(38px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  from { opacity: 0.45; transform: translateY(34px) scale(0.988); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes exPopoverDrop {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-10px) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0) scale(1);
-  }
+  from { opacity: 0; transform: translateX(-50%) translateY(-8px) scale(0.95); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
 }
 
 @keyframes exFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes exOrbitSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 @keyframes exOrbitReverse {
-  from {
-    transform: rotate(360deg) scale(1);
-  }
-  to {
-    transform: rotate(0deg) scale(1);
-  }
+  from { transform: rotate(360deg) scale(1); }
+  to { transform: rotate(0deg) scale(1); }
 }
 
 @keyframes exNodePulse {
-  0%,
-  100% {
-    opacity: 0.55;
-    transform: scale(0.9);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.18);
-  }
+  0%, 100% { opacity: 0.55; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.18); }
 }
 
 @keyframes exAuroraSweep {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
 @keyframes exEqBar {
-  0%,
-  100% {
-    transform: scaleY(0.45);
-    opacity: 0.65;
-  }
-  50% {
-    transform: scaleY(1);
-    opacity: 1;
-  }
+  0%, 100% { transform: scaleY(0.42); opacity: 0.6; }
+  50% { transform: scaleY(1); opacity: 1; }
 }
 
-.ex-flow-stage {
-  animation: exFlowEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+/* ── Flagship Theme Tokens (Exact Match to Approved Preview) ── */
+.ex-m-shell {
+  --m-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+  --m-mono: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, Consolas, monospace;
+  font-family: var(--m-sans);
+  background: var(--m-bg);
+  color: var(--m-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-.ex-flow-bubble {
-  animation: exBubbleFlow 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.ex-m-shell,
+.ex-m-shell[data-studio-theme="dark"] {
+  --m-bg: #0c0d10;
+  --m-elev: #15171c;
+  --m-soft: #1b1e25;
+  --m-user: #22262f;
+  --m-hair: rgba(255, 255, 255, 0.075);
+  --m-hair-strong: rgba(255, 255, 255, 0.13);
+  --m-ink: #f3f4f6;
+  --m-ink-2: #b4bac5;
+  --m-ink-3: #78808f;
+  --m-accent: #3b82f6;
+  --m-accent-soft: rgba(59, 130, 246, 0.14);
+  --m-accent-ink: #ffffff;
+  --m-ai: #a78bfa;
+  --m-ai-soft: rgba(167, 139, 250, 0.12);
+  --m-ok: #34d399;
+  --m-ok-soft: rgba(52, 211, 153, 0.12);
+  --m-danger: #f87171;
+  --m-danger-soft: rgba(248, 113, 113, 0.11);
+  --m-kw: #8ab4f8;
+  --m-fn: #7dd3fc;
+  --m-num: #fcd34d;
+  --m-str: #86efac;
+  --m-op: #94a3b8;
+  --m-nav-bg: rgba(22, 24, 30, 0.80);
+  --m-nav-active: rgba(255, 255, 255, 0.11);
+  --m-comp-bg: rgba(22, 24, 30, 0.92);
+  --m-send-bg: #f3f4f6;
+  --m-send-ink: #0c0d10;
+  --m-row-alt: rgba(255, 255, 255, 0.018);
+  --m-sub-bg: rgba(0, 0, 0, 0.18);
+  --m-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+  --m-glow-blue: radial-gradient(ellipse, rgba(59, 130, 246, 0.13) 0%, transparent 70%);
+  --m-glow-ai: radial-gradient(ellipse, rgba(139, 92, 246, 0.17) 0%, rgba(59, 130, 246, 0.06) 45%, transparent 75%);
 }
 
-.ex-flow-sheet {
-  animation: exSheetRise 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.ex-m-shell[data-studio-theme="light"] {
+  --m-bg: #fbfbfa;
+  --m-elev: #ffffff;
+  --m-soft: #f3f4f6;
+  --m-user: #f1f3f5;
+  --m-hair: rgba(15, 23, 42, 0.075);
+  --m-hair-strong: rgba(15, 23, 42, 0.13);
+  --m-ink: #0f172a;
+  --m-ink-2: #334155;
+  --m-ink-3: #64748b;
+  --m-accent: #2563eb;
+  --m-accent-soft: rgba(37, 99, 235, 0.09);
+  --m-accent-ink: #ffffff;
+  --m-ai: #7c3aed;
+  --m-ai-soft: rgba(124, 58, 237, 0.09);
+  --m-ok: #059669;
+  --m-ok-soft: rgba(5, 150, 105, 0.10);
+  --m-danger: #dc2626;
+  --m-danger-soft: rgba(220, 38, 38, 0.08);
+  --m-kw: #1d4ed8;
+  --m-fn: #6d28d9;
+  --m-num: #b45309;
+  --m-str: #047857;
+  --m-op: #475569;
+  --m-nav-bg: rgba(255, 255, 255, 0.84);
+  --m-nav-active: rgba(15, 23, 42, 0.07);
+  --m-comp-bg: rgba(255, 255, 255, 0.96);
+  --m-send-bg: #0f172a;
+  --m-send-ink: #ffffff;
+  --m-row-alt: rgba(15, 23, 42, 0.02);
+  --m-sub-bg: rgba(15, 23, 42, 0.02);
+  --m-shadow: 0 12px 30px rgba(15, 23, 42, 0.11);
+  --m-glow-blue: radial-gradient(ellipse, rgba(37, 99, 235, 0.07) 0%, transparent 72%);
+  --m-glow-ai: radial-gradient(ellipse, rgba(124, 58, 237, 0.09) 0%, rgba(37, 99, 235, 0.04) 45%, transparent 75%);
 }
 
-.ex-flow-backdrop {
-  animation: exFadeIn 240ms ease both;
+/* Neutralize legacy Win95 / themes.css global !important leakage inside mobile shell */
+.ex-m-shell button,
+.ex-m-shell input,
+.ex-m-shell textarea {
+  font-family: inherit;
 }
 
-.ex-flow-popover {
-  animation: exPopoverDrop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+html[data-theme] .ex-m-shell pre,
+.ex-m-shell pre {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--m-ink) !important;
+  padding: 0 !important;
 }
+
+html[data-theme] .ex-m-shell pre.ex-m-code-pad,
+.ex-m-shell pre.ex-m-code-pad {
+  padding: 10px 12px !important;
+}
+
+html[data-theme] .ex-m-shell textarea,
+.ex-m-shell textarea {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: var(--m-ink) !important;
+  caret-color: var(--m-ink) !important;
+}
+
+html[data-theme] .ex-m-shell textarea:focus,
+html[data-theme] .ex-m-shell input:focus,
+.ex-m-shell textarea:focus,
+.ex-m-shell input:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] .ex-m-shell input,
+.ex-m-shell input {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--m-ink) !important;
+}
+
+html[data-theme] .ex-m-shell textarea::placeholder,
+html[data-theme] .ex-m-shell input::placeholder,
+.ex-m-shell textarea::placeholder,
+.ex-m-shell input::placeholder {
+  color: var(--m-ink-3) !important;
+  opacity: 1 !important;
+}
+
+html[data-theme] .ex-m-shell table,
+.ex-m-shell table {
+  background: transparent !important;
+  color: var(--m-ink) !important;
+}
+
+html[data-theme] .ex-m-shell table thead th,
+.ex-m-shell table thead th {
+  background: var(--m-soft) !important;
+  color: var(--m-ink-3) !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-top: none !important;
+  border-bottom: 1px solid var(--m-hair) !important;
+}
+
+html[data-theme] .ex-m-shell table tbody tr,
+.ex-m-shell table tbody tr {
+  background: transparent !important;
+}
+
+html[data-theme] .ex-m-shell table tbody td,
+.ex-m-shell table tbody td {
+  background: transparent !important;
+  color: var(--m-ink) !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-top: none !important;
+  border-bottom: 1px solid var(--m-hair) !important;
+}
+
+html[data-theme] .ex-m-shell table tbody tr:last-child td,
+.ex-m-shell table tbody tr:last-child td {
+  border-bottom: none !important;
+}
+
+html[data-theme] .ex-m-shell code,
+.ex-m-shell code {
+  background: var(--m-soft) !important;
+  color: var(--m-ink) !important;
+}
+
+.ex-m-shell *::-webkit-scrollbar { width: 4px; height: 4px; }
+.ex-m-shell *::-webkit-scrollbar-track { background: transparent; }
+.ex-m-shell *::-webkit-scrollbar-thumb { background: var(--m-hair-strong); border-radius: 999px; }
+
+/* Ambient top glow behind floating header */
+.ex-m-ambient {
+  position: absolute;
+  top: -54px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 320px;
+  height: 170px;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 280ms ease;
+}
+
+/* Motion helpers */
+.ex-flow-stage { animation: exFlowEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both; will-change: transform, opacity; }
+.ex-flow-bubble { animation: exBubbleFlow 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ex-flow-sheet { animation: exSheetRise 290ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ex-flow-backdrop { animation: exFadeIn 200ms ease both; }
+.ex-flow-popover { animation: exPopoverDrop 230ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 .ex-flow-press {
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 240ms ease,
-    opacity 200ms ease;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    opacity 150ms ease;
   -webkit-tap-highlight-color: transparent;
 }
+.ex-flow-press:active { transform: scale(0.955); }
 
-.ex-flow-press:active {
-  transform: scale(0.955);
+/* Floating Header Buttons & Centered Brand/Dialect Pill */
+.ex-m-hdr-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--m-soft);
+  border: 1px solid var(--m-hair);
+  color: var(--m-ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  pointer-events: auto;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
+.ex-m-hdr-pill {
+  height: 34px;
+  padding: 0 13px 0 9px;
+  border-radius: 999px;
+  background: var(--m-elev);
+  border: 1px solid var(--m-hair);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  color: var(--m-ink);
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Primary, Ghost & Danger Pills (zero Win95 bevels) */
 .ex-glass-pill {
-  background: linear-gradient(135deg, rgba(0, 0, 128, 0.9) 0%, rgba(16, 132, 208, 0.84) 100%);
-  backdrop-filter: blur(14px) saturate(165%);
-  -webkit-backdrop-filter: blur(14px) saturate(165%);
-  box-shadow:
-    inset 0 1px 1.5px rgba(255, 255, 255, 0.6),
-    inset 0 -1px 2px rgba(0, 0, 48, 0.35),
-    0 4px 14px rgba(0, 81, 212, 0.34);
-  border: 1px solid rgba(255, 255, 255, 0.44);
+  background: linear-gradient(135deg, #7c3aed 0%, #3b82f6 100%);
+  box-shadow: 0 4px 16px rgba(124, 58, 237, 0.30);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
 }
 
-/* Unified Curved OG Win95 Pill Buttons (Zero sharp corners inside curved cards) */
 .ex-pill-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 32px;
-  padding: 0 11px;
+  min-height: 28px;
+  padding: 0 10px;
   border-radius: 9999px;
-  background-color: #d4d0c8;
-  border-top: 2px solid #ffffff;
-  border-left: 2px solid #ffffff;
-  border-bottom: 2px solid #808080;
-  border-right: 2px solid #808080;
-  color: #111827;
-  font-weight: 700;
-  font-size: 10.5px;
+  background: var(--m-elev, #15171c);
+  border: 1px solid var(--m-hair-strong, rgba(255, 255, 255, 0.13));
+  color: var(--m-ink-2, #b4bac5);
+  font-weight: 500;
+  font-size: 11px;
   cursor: pointer;
   white-space: nowrap;
   box-sizing: border-box;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 180ms ease,
-    box-shadow 180ms ease;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, color 150ms ease;
   -webkit-tap-highlight-color: transparent;
 }
-
-.ex-pill-btn:active {
-  transform: scale(0.95);
-  border-top-color: #808080;
-  border-left-color: #808080;
-  border-bottom-color: #ffffff;
-  border-right-color: #ffffff;
-}
+.ex-pill-btn:active { transform: scale(0.95); background: var(--m-soft); color: var(--m-ink); }
 
 .ex-pill-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 34px;
+  min-height: 30px;
   padding: 0 13px;
   border-radius: 9999px;
-  background: linear-gradient(135deg, #000080 0%, #1084d0 100%);
-  border-top: 2px solid #93c5fd;
-  border-left: 2px solid #93c5fd;
-  border-bottom: 2px solid #000048;
-  border-right: 2px solid #000048;
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 11px;
+  background: var(--m-send-bg, #f3f4f6);
+  border: 1px solid transparent;
+  color: var(--m-send-ink, #0c0d10);
+  font-weight: 600;
+  font-size: 11.5px;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 3px 10px rgba(0, 81, 212, 0.28);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms ease;
+  box-sizing: border-box;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease;
   -webkit-tap-highlight-color: transparent;
 }
+.ex-pill-primary:active { transform: scale(0.95); opacity: 0.9; }
+.ex-pill-primary:disabled { opacity: 0.4; cursor: default; }
 
-.ex-pill-primary:active {
-  transform: scale(0.95);
+.ex-pill-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  background: var(--m-danger-soft, rgba(248, 113, 113, 0.11));
+  border: 1px solid transparent;
+  color: var(--m-danger, #f87171);
+  font-weight: 600;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, color 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.ex-pill-danger.is-armed {
+  background: var(--m-danger, #f87171);
+  color: #ffffff;
 }
 
-/* Signature AI Thinking Aurora Card */
+/* Quiet Action Bar Icon Buttons (ChatGPT / Claude message footer) */
+.ex-m-act {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 7px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--m-ink-3);
+  font-size: 11px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.ex-m-act:active { background: var(--m-soft); color: var(--m-ink); }
+
+/* Floating Composer Capsule */
+.ex-m-composer {
+  border-radius: 26px;
+  background: var(--m-comp-bg);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid var(--m-hair-strong);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  padding: 10px 11px 9px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.ex-m-composer.is-ai {
+  border-color: rgba(167, 139, 250, 0.42);
+  box-shadow: 0 10px 30px rgba(124, 58, 237, 0.16), inset 0 1px 0 rgba(167, 139, 250, 0.12);
+}
+
+/* Signature AI Thinking & SQL Kernel Cards */
 .ex-ai-aurora-card {
-  background: linear-gradient(125deg, rgba(245, 243, 255, 0.96), rgba(238, 242, 255, 0.96), rgba(224, 242, 254, 0.96));
+  background: linear-gradient(125deg, rgba(139, 92, 246, 0.13), rgba(59, 130, 246, 0.08), rgba(20, 184, 166, 0.07));
   background-size: 200% 200%;
-  animation: exAuroraSweep 4.5s ease infinite, exBubbleFlow 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  border-top: 2px solid rgba(255, 255, 255, 0.95);
-  border-left: 2px solid rgba(255, 255, 255, 0.95);
-  border-bottom: 2px solid #a78bfa;
-  border-right: 2px solid #a78bfa;
-  box-shadow: 0 6px 20px rgba(91, 33, 182, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  animation: exAuroraSweep 4.5s ease infinite, exBubbleFlow 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  border: 1px solid rgba(167, 139, 250, 0.28);
 }
 
 .ex-sql-pulse-card {
-  background: linear-gradient(135deg, rgba(236, 233, 216, 0.96) 0%, rgba(224, 242, 254, 0.94) 100%);
-  border-top: 2px solid #ffffff;
-  border-left: 2px solid #ffffff;
-  border-bottom: 2px solid #808080;
-  border-right: 2px solid #808080;
-  box-shadow: 0 4px 14px rgba(0, 0, 128, 0.14);
+  background: var(--m-elev, #15171c);
+  border: 1px solid var(--m-hair, rgba(255, 255, 255, 0.075));
 }
 
-.ex-orbit-cw {
-  animation: exOrbitSpin 14s linear infinite;
-}
+.ex-orbit-cw { animation: exOrbitSpin 14s linear infinite; }
+.ex-orbit-ccw { animation: exOrbitReverse 9s linear infinite; }
+.ex-node-pulse { transform-box: fill-box; transform-origin: center; animation: exNodePulse 1.8s ease-in-out infinite; }
 
-.ex-orbit-ccw {
-  animation: exOrbitReverse 9s linear infinite;
-}
-
-.ex-node-pulse {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: exNodePulse 1.8s ease-in-out infinite;
-}
-
-.ex-eq-bars {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 11px;
-}
-
+.ex-eq-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
 .ex-eq-bars i {
   display: block;
   width: 2.5px;
   height: 100%;
   border-radius: 2px;
-  background: linear-gradient(180deg, #7c3aed, #2563eb);
+  background: linear-gradient(180deg, var(--m-ai, #a78bfa), var(--m-accent, #3b82f6));
   transform-origin: bottom;
   animation: exEqBar 0.9s ease-in-out infinite;
 }
-
-.ex-eq-bars i:nth-child(2) {
-  animation-delay: 0.18s;
-}
-
-.ex-eq-bars i:nth-child(3) {
-  animation-delay: 0.36s;
-}
+.ex-eq-bars i:nth-child(2) { animation-delay: 0.18s; }
+.ex-eq-bars i:nth-child(3) { animation-delay: 0.36s; }
 
 /* Soft horizontal scroll edge hint mask */
 .ex-scroll-fade-x {
@@ -282,23 +457,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ex-flow-stage,
-  .ex-flow-bubble,
-  .ex-flow-sheet,
-  .ex-flow-backdrop,
-  .ex-flow-popover,
-  .ex-ai-aurora-card,
-  .ex-orbit-cw,
-  .ex-orbit-ccw,
-  .ex-node-pulse,
-  .ex-eq-bars i {
-    animation: none !important;
-  }
-  .ex-flow-press,
-  .ex-pill-btn,
-  .ex-pill-primary {
-    transition: none !important;
-  }
+  .ex-flow-stage, .ex-flow-bubble, .ex-flow-sheet, .ex-flow-backdrop, .ex-flow-popover,
+  .ex-ai-aurora-card, .ex-orbit-cw, .ex-orbit-ccw, .ex-node-pulse, .ex-eq-bars i { animation: none !important; }
+  .ex-flow-press, .ex-pill-btn, .ex-pill-primary, .ex-pill-danger, .ex-m-composer { transition: none !important; }
 }
 
 html[data-safe-mode="true"] .ex-flow-stage,
@@ -310,6 +471,4 @@ html[data-safe-mode="true"] .ex-ai-aurora-card,
 html[data-safe-mode="true"] .ex-orbit-cw,
 html[data-safe-mode="true"] .ex-orbit-ccw,
 html[data-safe-mode="true"] .ex-node-pulse,
-html[data-safe-mode="true"] .ex-eq-bars i {
-  animation: none !important;
-}
+html[data-safe-mode="true"] .ex-eq-bars i { animation: none !important; }
