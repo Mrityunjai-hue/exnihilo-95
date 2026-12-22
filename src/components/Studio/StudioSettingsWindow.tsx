@@ -16,9 +16,17 @@ import type { Dialect } from '../../engine/parser';
 import {
   getMaskedApiKey,
   getUserApiKey,
+  remainingSharedCalls,
   removeUserApiKey,
   verifyAndSaveUserApiKey,
 } from '../../utils/apiQuota';
+import {
+  checkDesktopUpdate,
+  installReadyDesktopUpdate,
+  isRealTauriWindow,
+  type DesktopUpdateState,
+} from '../../utils/desktopRuntime';
+import { useCatalog } from '../../hooks/useCatalog';
 import { useAuth } from '../../hooks/useAuth';
 import { getStoredCookiePreferences, type CookiePreferences } from '../Win95/CookieConsentDialog';
 import {
@@ -40,7 +48,22 @@ export type StudioSettingsSection =
   | 'cookies'
   | 'legal'
   | 'team'
-  | 'about';
+  | 'about'
+  | 'updates'
+  | 'uninstall';
+
+const APP_VERSION = '2.3.1';
+
+function isNewerVersion(remoteTag: string, current: string): boolean {
+  const clean = (v: string) => v.replace(/^(desktop-)?v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const r = clean(remoteTag);
+  const c = clean(current);
+  for (let i = 0; i < Math.max(r.length, c.length); i++) {
+    if ((r[i] || 0) > (c[i] || 0)) return true;
+    if ((r[i] || 0) < (c[i] || 0)) return false;
+  }
+  return false;
+}
 
 export interface StudioSettingsWindowProps {
   isOpen: boolean;
@@ -82,6 +105,8 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'legal', label: 'Terms & Legal', group: 'Privacy & Legal', subtitle: 'Licensing, privacy policy, ownership, and attribution notice', keywords: 'terms privacy license copyright dmca attribution' },
   { id: 'team', label: 'Join the Team', group: 'Community', subtitle: 'Open-source roadmap, contributor roles, and repository links', keywords: 'contributors github roadmap open source team' },
   { id: 'about', label: 'About ExNihilo', group: 'Community', subtitle: 'Version info, local-first architecture, and credits', keywords: 'version about info wasm mit' },
+  { id: 'updates', label: 'Updates', group: 'System', subtitle: 'Check for new desktop or web releases and restart to apply updates', keywords: 'update version upgrade release check restart latest' },
+  { id: 'uninstall', label: 'Uninstall & Reset', group: 'System', subtitle: 'Remove local app data, unregister cache, or uninstall the desktop app', keywords: 'uninstall remove delete wipe reset apps' },
 ];
 
 const ATTRIBUTION_TEXT = `Original Concept, Architecture & Design by Mrityunjai (@Mrityunjai-hue)
@@ -123,6 +148,25 @@ export const StudioSettingsWindow: React.FC<StudioSettingsWindowProps> = ({
   const [apiKey, setApiKey] = useState('');
   const [savedMasked, setSavedMasked] = useState('');
   const [keyStatus, setKeyStatus] = useState<string | null>(null);
+  const [freeRemaining, setFreeRemaining] = useState(5);
+
+  // Local diagnostics / confirm states
+  const [storageKb, setStorageKb] = useState(0);
+  const [snippetCount, setSnippetCount] = useState(0);
+  const [historyCount, setHistoryCount] = useState(0);
+  const [confirmDeleteAcct, setConfirmDeleteAcct] = useState(false);
+  const [confirmWipe, setConfirmWipe] = useState(false);
+  const [generalMsg, setGeneralMsg] = useState<string | null>(null);
+  const [copiedUninstallCmd, setCopiedUninstallCmd] = useState(false);
+  const [isTauri, setIsTauri] = useState(false);
+
+  // Updates section state
+  const [updateState, setUpdateState] = useState<DesktopUpdateState>({ status: 'idle' });
+  const [updateCheckedAt, setUpdateCheckedAt] = useState<string | null>(null);
+  const [updateMessage, setUpdateMessage] = useState<string | null>(null);
+  const [webLatestVersion, setWebLatestVersion] = useState<string | null>(null);
+
+  const { tables: catalogTables } = useCatalog();
 
   // Account & Auth state (real useAuth hook)
   const auth = useAuth();
@@ -153,9 +197,27 @@ export const StudioSettingsWindow: React.FC<StudioSettingsWindowProps> = ({
     const key = getUserApiKey();
     setApiKey(key);
     setSavedMasked(getMaskedApiKey(key));
+    setFreeRemaining(remainingSharedCalls());
     setKeyStatus(null);
     setAuthMsg(null);
     setCookieSavedMsg(null);
+    setGeneralMsg(null);
+    setConfirmDeleteAcct(false);
+    setConfirmWipe(false);
+    setIsTauri(isRealTauriWindow());
+    try {
+      let totalBytes = 0;
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || '';
+        const v = localStorage.getItem(k) || '';
+        totalBytes += (k.length + v.length) * 2;
+      }
+      setStorageKb(Math.max(1, Math.round(totalBytes / 1024)));
+      const snips = JSON.parse(localStorage.getItem('exnihilo_snippets') || '[]');
+      setSnippetCount(Array.isArray(snips) ? snips.length : 0);
+      const wb = JSON.parse(localStorage.getItem('exnihilo_studio_workbench_v1') || '{}');
+      setHistoryCount(Array.isArray(wb?.history) ? wb.history.length : 0);
+    } catch {}
     const stored = getStoredCookiePreferences();
     if (stored) {
       setPrefStorage(Boolean(stored.preferences));
@@ -168,8 +230,23 @@ export const StudioSettingsWindow: React.FC<StudioSettingsWindowProps> = ({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
+    const onUpdateEv = (ev: Event) => {
+      const detail = (ev as CustomEvent<DesktopUpdateState>).detail;
+      if (detail?.status) {
+        setUpdateState(detail);
+        if (detail.status === 'ready') {
+          setUpdateMessage(`Update v${detail.version || ''} is downloaded and ready to install.`);
+        } else if (detail.status === 'error') {
+          setUpdateMessage(detail.notes || 'Unable to check for updates right now.');
+        }
+      }
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('exnihilo-desktop-update', onUpdateEv);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('exnihilo-desktop-update', onUpdateEv);
+    };
   }, [isOpen, onClose]);
 
   const filteredNav = useMemo(() => {
@@ -397,6 +474,65 @@ export const StudioSettingsWindow: React.FC<StudioSettingsWindowProps> = ({
 
                 <div className="ex-settings-row">
                   <div>
+                    <div className="ex-row-title">Local Storage Usage</div>
+                    <div className="ex-row-desc">
+                      {storageKb} KB stored locally · {catalogTables.length} active tables · {snippetCount} snippets · {historyCount} history items
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <StudioButton
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        try {
+                          const dump: Record<string, string | null> = {};
+                          for (let i = 0; i < localStorage.length; i++) {
+                            const k = localStorage.key(i);
+                            if (k && k.startsWith('exnihilo_') && !k.includes('api_key')) {
+                              dump[k] = localStorage.getItem(k);
+                            }
+                          }
+                          const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `exnihilo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                          setGeneralMsg('Exported workspace backup (API keys excluded).');
+                        } catch {
+                          setGeneralMsg('Unable to export backup.');
+                        }
+                      }}
+                    >
+                      Export Backup
+                    </StudioButton>
+                    <StudioButton
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        try {
+                          const raw = localStorage.getItem('exnihilo_studio_workbench_v1');
+                          if (raw) {
+                            const wb = JSON.parse(raw);
+                            wb.history = [];
+                            localStorage.setItem('exnihilo_studio_workbench_v1', JSON.stringify(wb));
+                          }
+                          setHistoryCount(0);
+                          setGeneralMsg('Cleared query history.');
+                        } catch {}
+                      }}
+                    >
+                      Clear History
+                    </StudioButton>
+                  </div>
+                </div>
+                {generalMsg && (
+                  <div style={{ fontSize: 12, color: 'var(--ex-info)', padding: '6px 0' }}>{generalMsg}</div>
+                )}
+
+                <div className="ex-settings-row">
+                  <div>
                     <div className="ex-row-title" style={{ color: 'var(--ex-danger)' }}>Reset In-Memory Database</div>
                     <div className="ex-row-desc">Drops all synthesized and imported tables from this session.</div>
                   </div>
@@ -483,16 +619,51 @@ export const StudioSettingsWindow: React.FC<StudioSettingsWindowProps> = ({
               <div className="ex-settings-stack">
                 {auth.isLoggedIn && auth.currentUser ? (
                   <>
-                    <StudioCard className="ex-profile-card">
-                      <div className="ex-profile-avatar">
+                    <StudioCard className="ex-profile-card" style={{ gap: 14 }}>
+                      <div
+                        className="ex-profile-avatar"
+                        style={{
+                          width: 48,
+                          height: 48,
+                          fontSize: 19,
+                          background: 'linear-gradient(135deg, #3b82f6, #10b981)',
+                          color: '#ffffff',
+                          position: 'relative',
+                        }}
+                      >
                         {(auth.currentUser.displayName || auth.currentUser.usernameNorm).slice(0, 1).toUpperCase()}
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="ex-row-title">{auth.currentUser.displayName}</div>
+                        <div className="ex-row-title" style={{ fontSize: 15 }}>{auth.currentUser.displayName}</div>
                         <div className="ex-row-desc">@{auth.currentUser.usernameNorm} · {auth.currentUser.email}</div>
+                        <div style={{ fontSize: 11, color: 'var(--ex-text-muted)', marginTop: 3 }}>
+                          Joined {new Date(auth.currentUser.joinDate).toLocaleDateString()}
+                          {auth.activeSession?.expiresAt
+                            ? ` · Session valid until ${new Date(auth.activeSession.expiresAt).toLocaleDateString()}`
+                            : ''}
+                        </div>
                       </div>
-                      <StudioBadge tone="success">Local Keychain</StudioBadge>
+                      <StudioBadge tone="success">Active</StudioBadge>
                     </StudioCard>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
+                      <StudioCard style={{ padding: '10px 12px' }}>
+                        <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--ex-text-primary)' }}>{catalogTables.length}</div>
+                        <div style={{ fontSize: 11, color: 'var(--ex-text-muted)' }}>Tables</div>
+                      </StudioCard>
+                      <StudioCard style={{ padding: '10px 12px' }}>
+                        <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--ex-text-primary)' }}>{snippetCount}</div>
+                        <div style={{ fontSize: 11, color: 'var(--ex-text-muted)' }}>Snippets</div>
+                      </StudioCard>
+                      <StudioCard style={{ padding: '10px 12px' }}>
+                        <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--ex-text-primary)' }}>{historyCount}</div>
+                        <div style={{ fontSize: 11, color: 'var(--ex-text-muted)' }}>History</div>
+                      </StudioCard>
+                      <StudioCard style={{ padding: '10px 12px' }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ex-accent)' }}>PBKDF2</div>
+                        <div style={{ fontSize: 11, color: 'var(--ex-text-muted)' }}>600k rounds</div>
+                      </StudioCard>
+                    </div>
 
                     <StudioCard className="ex-settings-card">
                       <div className="ex-row-title">Change Password</div>
@@ -511,16 +682,29 @@ export const StudioSettingsWindow: React.FC<StudioSettingsWindowProps> = ({
                       <StudioButton size="sm" variant="secondary" onClick={auth.logout}>
                         Sign Out
                       </StudioButton>
-                      <StudioButton
-                        size="sm"
-                        variant="danger"
-                        onClick={async () => {
-                          const r = await auth.deleteAccount();
-                          setAuthMsg(r.success ? { text: 'Local account deleted.', tone: 'ok' } : { text: r.error || 'Delete failed.', tone: 'err' });
-                        }}
-                      >
-                        Delete Local Account
-                      </StudioButton>
+                      {confirmDeleteAcct ? (
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                          <span style={{ fontSize: 11.5, color: 'var(--ex-danger)' }}>Confirm delete?</span>
+                          <StudioButton size="sm" variant="ghost" onClick={() => setConfirmDeleteAcct(false)}>
+                            Cancel
+                          </StudioButton>
+                          <StudioButton
+                            size="sm"
+                            variant="danger"
+                            onClick={async () => {
+                              const r = await auth.deleteAccount();
+                              setConfirmDeleteAcct(false);
+                              setAuthMsg(r.success ? { text: 'Local account deleted.', tone: 'ok' } : { text: r.error || 'Delete failed.', tone: 'err' });
+                            }}
+                          >
+                            Yes, Delete
+                          </StudioButton>
+                        </div>
+                      ) : (
+                        <StudioButton size="sm" variant="danger" onClick={() => setConfirmDeleteAcct(true)}>
+                          Delete Local Account
+                        </StudioButton>
+                      )}
                     </div>
                   </>
                 ) : (
@@ -565,30 +749,79 @@ export const StudioSettingsWindow: React.FC<StudioSettingsWindowProps> = ({
             )}
 
             {section === 'ai' && (
-              <StudioCard className="ex-settings-card">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div className="ex-row-title">Gemini API Key (BYOK)</div>
-                  <StudioBadge tone={savedMasked ? 'success' : 'neutral'}>
-                    {savedMasked ? `Saved ${savedMasked}` : 'Shared Quota'}
-                  </StudioBadge>
-                </div>
-                <div className="ex-row-desc">
-                  Stored only in your browser and verified against Google AI Studio before saving. Clear it anytime to fall back to the daily free quota.
-                </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <StudioInput
-                    type="password"
-                    placeholder="AIzaSy…"
-                    value={apiKey}
-                    onChange={(e) => setApiKey(e.target.value)}
-                    style={{ flex: 1 }}
-                  />
-                  <StudioButton variant="primary" size="sm" onClick={handleSaveKey}>
-                    Verify & Save
-                  </StudioButton>
-                </div>
-                {keyStatus && <div style={{ fontSize: 12, color: 'var(--ex-info)' }}>{keyStatus}</div>}
-              </StudioCard>
+              <div className="ex-settings-stack">
+                <StudioCard className="ex-settings-card">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <div className="ex-row-title">Gemini API Key (BYOK)</div>
+                    <StudioBadge tone={savedMasked ? 'success' : 'neutral'}>
+                      {savedMasked ? `Saved ${savedMasked}` : 'Shared Quota'}
+                    </StudioBadge>
+                  </div>
+                  <div className="ex-row-desc">
+                    Stored only in your browser and verified against Google AI Studio before saving. Clear it anytime to fall back to the daily free quota.
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <StudioInput
+                      type="password"
+                      placeholder="AIzaSy…"
+                      value={apiKey}
+                      onChange={(e) => setApiKey(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleSaveKey();
+                        }
+                      }}
+                      style={{ flex: 1 }}
+                    />
+                    <StudioButton variant="primary" size="sm" onClick={handleSaveKey}>
+                      Verify & Save
+                    </StudioButton>
+                    {savedMasked && (
+                      <StudioButton
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          removeUserApiKey();
+                          setApiKey('');
+                          setSavedMasked('');
+                          setKeyStatus('Removed custom key — using daily free quota.');
+                        }}
+                      >
+                        Remove
+                      </StudioButton>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>
+                      Get a free Gemini API key →
+                    </a>
+                    {keyStatus && <span style={{ fontSize: 12, color: 'var(--ex-info)' }}>{keyStatus}</span>}
+                  </div>
+                </StudioCard>
+
+                <StudioCard className="ex-settings-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div className="ex-row-title">Daily Free Quota</div>
+                    <span style={{ fontSize: 12, fontFamily: 'var(--ex-font-mono)', color: 'var(--ex-text-secondary)' }}>
+                      {freeRemaining} / 5 remaining
+                    </span>
+                  </div>
+                  <div style={{ height: 6, borderRadius: 999, background: 'var(--ex-bg-elevated)', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${Math.min(100, Math.max(0, (freeRemaining / 5) * 100))}%`,
+                        background: 'var(--ex-accent)',
+                        borderRadius: 999,
+                      }}
+                    />
+                  </div>
+                  <div className="ex-row-desc">
+                    Add your own Gemini key above for unlimited grounded SQL generation and query optimization.
+                  </div>
+                </StudioCard>
+              </div>
             )}
 
             {section === 'cookies' && (
@@ -678,7 +911,7 @@ export const StudioSettingsWindow: React.FC<StudioSettingsWindowProps> = ({
             {section === 'about' && (
               <StudioCard className="ex-settings-card">
                 <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--ex-text-primary)' }}>
-                  ExNihilo SQL Studio v2.3.1
+                  ExNihilo SQL Studio v{APP_VERSION}
                 </div>
                 <p className="ex-row-desc" style={{ lineHeight: 1.65, margin: 0 }}>
                   Zero-config in-browser and desktop SQL IDE powered by SQLite WebAssembly (sql.js), AST relational synthesis, cross-table invariant reconciliation, and Faker.js. Designed and built by Mrityunjai (@Mrityunjai-hue).
@@ -689,6 +922,240 @@ export const StudioSettingsWindow: React.FC<StudioSettingsWindowProps> = ({
                   <StudioBadge>Zero Backend</StudioBadge>
                 </div>
               </StudioCard>
+            )}
+
+            {section === 'updates' && (
+              <div className="ex-settings-stack">
+                <StudioCard className="ex-settings-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                    <div>
+                      <div className="ex-row-title" style={{ fontSize: 15 }}>
+                        ExNihilo SQL Studio v{APP_VERSION}
+                      </div>
+                      <div className="ex-row-desc">
+                        {isTauri ? 'Windows Desktop App (Tauri v2 Auto-Updater)' : 'Web Studio (Live Vercel & Service Worker)'}
+                      </div>
+                    </div>
+                    <StudioBadge
+                      tone={
+                        updateState.status === 'ready' || webLatestVersion
+                          ? 'warning'
+                          : updateState.status === 'error'
+                            ? 'danger'
+                            : 'success'
+                      }
+                    >
+                      {updateState.status === 'checking'
+                        ? 'Checking…'
+                        : updateState.status === 'downloading'
+                          ? `Downloading ${updateState.percent ?? 0}%`
+                          : updateState.status === 'ready'
+                            ? `v${updateState.version || ''} Ready`
+                            : updateState.status === 'error'
+                              ? 'Check Failed'
+                              : webLatestVersion
+                                ? `v${webLatestVersion} Available`
+                                : 'Current'}
+                    </StudioBadge>
+                  </div>
+
+                  {updateState.status === 'downloading' && (
+                    <div style={{ height: 6, borderRadius: 999, background: 'var(--ex-bg-elevated)', overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          height: '100%',
+                          width: `${Math.min(100, Math.max(0, updateState.percent ?? 0))}%`,
+                          background: 'var(--ex-accent)',
+                          borderRadius: 999,
+                          transition: 'width 0.2s linear',
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  {updateMessage && (
+                    <div className="ex-row-desc" style={{ color: 'var(--ex-text-primary)', lineHeight: 1.55 }}>
+                      {updateMessage}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    {updateState.status === 'ready' ? (
+                      <StudioButton
+                        variant="primary"
+                        size="sm"
+                        onClick={() => void installReadyDesktopUpdate()}
+                      >
+                        ↻ Restart to Update
+                      </StudioButton>
+                    ) : (
+                      <StudioButton
+                        variant="primary"
+                        size="sm"
+                        disabled={updateState.status === 'checking' || updateState.status === 'downloading'}
+                        onClick={async () => {
+                          setUpdateState({ status: 'checking' });
+                          setUpdateMessage(null);
+                          setWebLatestVersion(null);
+                          try {
+                            if (isTauri) {
+                              const status = await checkDesktopUpdate();
+                              setUpdateCheckedAt(new Date().toLocaleTimeString());
+                              if (status === 'up_to_date') {
+                                setUpdateState({ status: 'idle' });
+                                setUpdateMessage(`You're on the latest desktop release (v${APP_VERSION}).`);
+                              } else if (status === 'ready') {
+                                setUpdateState({ status: 'ready' });
+                              } else if (status === 'checking') {
+                                setUpdateMessage('Update check already in progress…');
+                              } else {
+                                setUpdateState({ status: 'idle' });
+                                setUpdateMessage('Update check finished.');
+                              }
+                            } else {
+                              if ('serviceWorker' in navigator) {
+                                const regs = await navigator.serviceWorker.getRegistrations();
+                                await Promise.all(regs.map((r) => r.update().catch(() => {})));
+                              }
+                              const res = await fetch(
+                                'https://api.github.com/repos/Mrityunjai-hue/exnihilo-95/releases/latest',
+                                { cache: 'no-store' }
+                              );
+                              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                              const data = (await res.json()) as { tag_name?: string };
+                              const tag = String(data?.tag_name || '').trim();
+                              const cleanVer = tag.replace(/^(desktop-)?v/i, '');
+                              setUpdateCheckedAt(new Date().toLocaleTimeString());
+                              setUpdateState({ status: 'idle' });
+                              if (tag && isNewerVersion(tag, APP_VERSION)) {
+                                setWebLatestVersion(cleanVer);
+                                setUpdateMessage(`A newer desktop release (v${cleanVer}) is available on GitHub Releases.`);
+                              } else {
+                                setUpdateMessage(`You're up to date on v${APP_VERSION}.`);
+                              }
+                            }
+                          } catch (err) {
+                            setUpdateState({ status: 'error' });
+                            setUpdateMessage(err instanceof Error ? err.message : 'Unable to reach update server.');
+                          }
+                        }}
+                      >
+                        {updateState.status === 'checking' ? 'Checking…' : 'Check for Updates'}
+                      </StudioButton>
+                    )}
+
+                    {webLatestVersion && (
+                      <a href="/download" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                        Open Download Page →
+                      </a>
+                    )}
+                    <a
+                      href="https://github.com/Mrityunjai-hue/exnihilo-95/releases"
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ fontSize: 12.5 }}
+                    >
+                      Release Notes →
+                    </a>
+                  </div>
+
+                  {updateCheckedAt && (
+                    <div style={{ fontSize: 11.5, color: 'var(--ex-text-muted)' }}>
+                      Last checked at {updateCheckedAt}
+                    </div>
+                  )}
+                </StudioCard>
+
+                <StudioCard className="ex-settings-card">
+                  <div className="ex-row-title">How Updates Work</div>
+                  <div className="ex-row-desc" style={{ lineHeight: 1.6 }}>
+                    <strong>Desktop App (.exe):</strong> Automatically checks signed GitHub Releases in the background and shows a <em>Restart to Update</em> pill in the top bar.<br />
+                    <strong>Web Studio:</strong> Updates automatically on every deployment — reload anytime to pick up the newest Service Worker bundle.
+                  </div>
+                </StudioCard>
+              </div>
+            )}
+
+            {section === 'uninstall' && (
+              <div className="ex-settings-stack">
+                <StudioCard className="ex-settings-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <div className="ex-row-title">
+                      {isTauri ? 'Uninstall Windows Desktop App' : 'Uninstall Web App / PWA'}
+                    </div>
+                    <StudioBadge tone="warning">System</StudioBadge>
+                  </div>
+                  <p className="ex-row-desc" style={{ lineHeight: 1.6, margin: 0 }}>
+                    {isTauri
+                      ? 'ExNihilo uses the standard Windows NSIS uninstaller. Open Windows Settings → Apps → Installed apps → ExNihilo 95 → Uninstall.'
+                      : 'If installed as a PWA, open your browser menu (⋮) → Uninstall ExNihilo 95 (or remove it from your home screen on mobile).'}
+                  </p>
+                  {isTauri && (
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <StudioButton
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          navigator.clipboard?.writeText('start ms-settings:appsfeatures');
+                          setCopiedUninstallCmd(true);
+                          setTimeout(() => setCopiedUninstallCmd(false), 2200);
+                        }}
+                      >
+                        {copiedUninstallCmd ? 'Copied Command!' : 'Copy Installed Apps Command'}
+                      </StudioButton>
+                      <span style={{ fontSize: 11.5, fontFamily: 'var(--ex-font-mono)', color: 'var(--ex-text-muted)' }}>
+                        start ms-settings:appsfeatures
+                      </span>
+                    </div>
+                  )}
+                </StudioCard>
+
+                <StudioCard className="ex-settings-card">
+                  <div className="ex-row-title" style={{ color: 'var(--ex-danger)' }}>
+                    Wipe All Local App Data & Reset
+                  </div>
+                  <p className="ex-row-desc" style={{ lineHeight: 1.6, margin: 0 }}>
+                    Permanently deletes all local accounts, saved tabs, snippets, query history, cached offline assets, and stored API keys ({storageKb} KB), then reloads fresh.
+                  </p>
+                  {confirmWipe ? (
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 12, color: 'var(--ex-danger)', fontWeight: 600 }}>
+                        This cannot be undone.
+                      </span>
+                      <StudioButton size="sm" variant="ghost" onClick={() => setConfirmWipe(false)}>
+                        Cancel
+                      </StudioButton>
+                      <StudioButton
+                        size="sm"
+                        variant="danger"
+                        onClick={async () => {
+                          try {
+                            if ('serviceWorker' in navigator) {
+                              const regs = await navigator.serviceWorker.getRegistrations();
+                              await Promise.all(regs.map((r) => r.unregister()));
+                            }
+                            if ('caches' in window) {
+                              const keys = await caches.keys();
+                              await Promise.all(keys.map((k) => caches.delete(k)));
+                            }
+                            localStorage.clear();
+                            sessionStorage.clear();
+                          } catch {}
+                          window.location.reload();
+                        }}
+                      >
+                        Yes, Wipe & Reload
+                      </StudioButton>
+                    </div>
+                  ) : (
+                    <div>
+                      <StudioButton size="sm" variant="danger" onClick={() => setConfirmWipe(true)}>
+                        Wipe All Local Data
+                      </StudioButton>
+                    </div>
+                  )}
+                </StudioCard>
+              </div>
             )}
           </div>
         </div>

@@ -21,7 +21,6 @@ import {
   startDesktopDrag,
   startDesktopResize,
   readOpenedDesktopFile,
-  setDesktopWin11Acrylic,
   checkDesktopUpdate,
   installReadyDesktopUpdate,
   type DesktopResizeDirection,
@@ -57,7 +56,6 @@ export const DesktopShellFrame: React.FC<DesktopShellFrameProps> = ({
   const [desktopActive, setDesktopActive] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
   const [glassPerf, setGlassPerf] = useState<'refractive' | 'lite'>('refractive');
-  const [nativeBlur, setNativeBlur] = useState(false);
   const [hoveredTraffic, setHoveredTraffic] = useState(false);
   const [updateState, setUpdateState] = useState<DesktopUpdateState>({ status: 'idle' });
 
@@ -188,20 +186,6 @@ export const DesktopShellFrame: React.FC<DesktopShellFrameProps> = ({
     }
   };
 
-  const togglePerf = () => {
-    const next = glassPerf === 'refractive' ? 'lite' : 'refractive';
-    setGlassPerf(next);
-    try {
-      localStorage.setItem('exnihilo_glass_perf', next);
-    } catch {}
-  };
-
-  const toggleWin11Acrylic = async () => {
-    const next = !nativeBlur;
-    const ok = await setDesktopWin11Acrylic(next);
-    if (ok) setNativeBlur(next);
-  };
-
   return (
     <div
       className={`desktop-glass-slab-viewport ${isMaximized ? 'is-maximized' : ''}`}
@@ -326,24 +310,6 @@ export const DesktopShellFrame: React.FC<DesktopShellFrameProps> = ({
                 Restarting to update...
               </span>
             )}
-            {isRealTauriWindow() && (
-              <button
-                type="button"
-                className="desktop-slab-pill"
-                onClick={toggleWin11Acrylic}
-                title="Toggle native Windows 11 DWM Acrylic blur"
-              >
-                {nativeBlur ? 'OS Acrylic On' : 'OS Acrylic'}
-              </button>
-            )}
-            <button
-              type="button"
-              className="desktop-slab-pill"
-              onClick={togglePerf}
-              title="Switch between full Chromatic Refractive edges and low-GPU Lite Glass"
-            >
-              {glassPerf === 'refractive' ? 'Refractive Glass' : 'Lite Glass'}
-            </button>
           </div>
         </header>
 

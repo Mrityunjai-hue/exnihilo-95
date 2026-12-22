@@ -20,6 +20,7 @@ const Desktop = dynamic(
 );
 
 const SHELL_MODE_KEY = 'exnihilo_shell_mode';
+const SESSION_CLASSIC_KEY = 'exnihilo_session_classic';
 
 function resolveInitialMode(): 'studio' | 'classic' {
   if (typeof window === 'undefined') return 'studio';
@@ -29,14 +30,22 @@ function resolveInitialMode(): 'studio' | 'classic' {
   const queryMode = params.get('shell') || params.get('mode');
   if (queryMode === 'classic' || queryMode === 'win95' || queryMode === 'safe') return 'classic';
   if (queryMode === 'studio') {
-    try { localStorage.setItem(SHELL_MODE_KEY, 'studio'); } catch {}
+    try {
+      sessionStorage.removeItem(SESSION_CLASSIC_KEY);
+      localStorage.setItem(SHELL_MODE_KEY, 'studio');
+    } catch {}
     return 'studio';
   }
   if (params.get('pvp') || params.get('ghost')) return 'classic';
   if (window.location.hash.includes('share=')) return 'classic';
 
+  // Always default fresh browser visits to the latest Modern Studio design;
+  // Classic Win95 only stays active if explicitly launched during this session.
   try {
-    if (localStorage.getItem(SHELL_MODE_KEY) === 'classic') return 'classic';
+    if (localStorage.getItem(SHELL_MODE_KEY) === 'classic') {
+      localStorage.setItem(SHELL_MODE_KEY, 'studio');
+    }
+    if (sessionStorage.getItem(SESSION_CLASSIC_KEY) === '1') return 'classic';
   } catch {}
   return 'studio';
 }
@@ -48,6 +57,8 @@ export const AppShellRouter: React.FC = () => {
     const onResize = () => {
       if (window.innerWidth < 1024) {
         setMode('classic');
+      } else {
+        setMode(resolveInitialMode());
       }
     };
     window.addEventListener('resize', onResize);
@@ -56,7 +67,7 @@ export const AppShellRouter: React.FC = () => {
 
   const handleSwitchToClassic = (openTarget?: string) => {
     try {
-      localStorage.setItem(SHELL_MODE_KEY, 'classic');
+      sessionStorage.setItem(SESSION_CLASSIC_KEY, '1');
       if (!openTarget) {
         localStorage.setItem('exnihilo_active_theme', 'win95-classic');
       }

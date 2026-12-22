@@ -50,6 +50,7 @@ export interface StudioCopilotDrawerProps {
   activeResult: ExecutionSuccess | null;
   onInsertSql: (sql: string) => void;
   onInsertAndRun: (sql: string) => void;
+  onOpenAiSettings?: () => void;
 }
 
 export const StudioCopilotDrawer: React.FC<StudioCopilotDrawerProps> = ({
@@ -60,6 +61,7 @@ export const StudioCopilotDrawer: React.FC<StudioCopilotDrawerProps> = ({
   activeResult,
   onInsertSql,
   onInsertAndRun,
+  onOpenAiSettings,
 }) => {
   const { tables, refresh: refreshCatalog } = useCatalog();
   const [prompt, setPrompt] = useState('');
@@ -222,6 +224,72 @@ export const StudioCopilotDrawer: React.FC<StudioCopilotDrawerProps> = ({
       width={440}
       footer={
         <>
+          {showKeyBox && (
+            <StudioCard style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ex-text-primary)' }}>
+                  Bring Your Own Gemini API Key
+                </div>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  {onOpenAiSettings && (
+                    <StudioButton size="sm" variant="ghost" onClick={onOpenAiSettings}>
+                      Settings →
+                    </StudioButton>
+                  )}
+                  <StudioButton size="sm" variant="ghost" onClick={() => setShowKeyBox(false)} aria-label="Close API key box">
+                    ×
+                  </StudioButton>
+                </div>
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--ex-text-muted)', lineHeight: 1.45 }}>
+                {API_KEY_PRIVACY_DISCLOSURE}
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <StudioInput
+                  type="password"
+                  placeholder="AIzaSy…"
+                  autoFocus
+                  value={apiKeyInput}
+                  onChange={(e) => setApiKeyInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleSaveKey();
+                    }
+                  }}
+                  style={{ flex: 1 }}
+                />
+                <StudioButton size="sm" variant="primary" onClick={handleSaveKey}>
+                  Verify & Save
+                </StudioButton>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <a
+                  href="https://aistudio.google.com/app/apikey"
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ fontSize: 11.5, color: 'var(--ex-info)' }}
+                >
+                  Get a free Gemini key →
+                </a>
+                {savedMaskedKey && (
+                  <StudioButton
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      removeUserApiKey();
+                      setApiKeyInput('');
+                      setSavedMaskedKey('');
+                      setKeyNotice('API key removed. Using shared free quota.');
+                    }}
+                  >
+                    Remove Key
+                  </StudioButton>
+                )}
+              </div>
+              {keyNotice && <div style={{ fontSize: 11.5, color: 'var(--ex-info)' }}>{keyNotice}</div>}
+            </StudioCard>
+          )}
           <StudioTextarea
             placeholder="Ask in plain English — e.g. top 5 customers by revenue with order count…"
             value={prompt}
@@ -236,7 +304,12 @@ export const StudioCopilotDrawer: React.FC<StudioCopilotDrawerProps> = ({
           />
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <StudioButton size="sm" variant="ghost" onClick={() => setShowKeyBox((v) => !v)}>
+              <StudioButton
+                size="sm"
+                variant={showKeyBox ? 'secondary' : 'ghost'}
+                data-testid="copilot-add-key-btn"
+                onClick={() => setShowKeyBox((v) => !v)}
+              >
                 {savedMaskedKey ? `Key ${savedMaskedKey}` : `${remainingCalls}/5 free · Add Key`}
               </StudioButton>
               {history.length > 0 && (
@@ -252,30 +325,6 @@ export const StudioCopilotDrawer: React.FC<StudioCopilotDrawerProps> = ({
         </>
       }
     >
-      {showKeyBox && (
-        <StudioCard style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ex-text-primary)' }}>
-            Bring Your Own Gemini API Key
-          </div>
-          <div style={{ fontSize: 11.5, color: 'var(--ex-text-muted)', lineHeight: 1.5 }}>
-            {API_KEY_PRIVACY_DISCLOSURE}
-          </div>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <StudioInput
-              type="password"
-              placeholder="AIzaSy…"
-              value={apiKeyInput}
-              onChange={(e) => setApiKeyInput(e.target.value)}
-              style={{ flex: 1 }}
-            />
-            <StudioButton size="sm" variant="secondary" onClick={handleSaveKey}>
-              Verify & Save
-            </StudioButton>
-          </div>
-          {keyNotice && <div style={{ fontSize: 11.5, color: 'var(--ex-info)' }}>{keyNotice}</div>}
-        </StudioCard>
-      )}
-
       {errorMsg && (
         <div className="ex-error-box" style={{ margin: 0 }}>
           {errorMsg}

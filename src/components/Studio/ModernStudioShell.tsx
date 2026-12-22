@@ -102,6 +102,7 @@ export interface ModernStudioShellProps {
 export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   onSwitchToClassic,
 }) => {
+  const studioRootRef = useRef<HTMLDivElement | null>(null);
   const initialWb = useMemo(() => loadWorkbenchState(), []);
   const extStore = useExtensionsStore();
   const { snippets } = useSnippetsStorage();
@@ -955,8 +956,69 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
                 ? 'Extensions'
                 : 'Data & Worlds';
 
+  // Click-and-drag horizontal scroll for any overflowing Studio result/data table
+  useEffect(() => {
+    const root = studioRootRef.current;
+    if (!root) return;
+    let scroller: HTMLElement | null = null;
+    let startX = 0;
+    let startLeft = 0;
+    let dragged = false;
+
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (!target || target.closest('button, a, input, select, textarea, [role="button"]')) return;
+      const wrap = target.closest('.ex-table-scroll, .ex-table-wrap, .ex-table-scroll-x') as HTMLElement | null;
+      if (!wrap || wrap.scrollWidth <= wrap.clientWidth + 2) return;
+      scroller = wrap;
+      startX = e.clientX;
+      startLeft = wrap.scrollLeft;
+      dragged = false;
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      if (!scroller) return;
+      const dx = e.clientX - startX;
+      if (!dragged && Math.abs(dx) > 5) {
+        dragged = true;
+        scroller.classList.add('is-dragging-scroll');
+      }
+      if (dragged) {
+        e.preventDefault();
+        scroller.scrollLeft = startLeft - dx;
+      }
+    };
+
+    const endDrag = () => {
+      if (!scroller) return;
+      scroller.classList.remove('is-dragging-scroll');
+      const didDrag = dragged;
+      scroller = null;
+      dragged = false;
+      if (didDrag) {
+        const suppressClick = (ev: MouseEvent) => {
+          ev.stopPropagation();
+          ev.preventDefault();
+        };
+        root.addEventListener('click', suppressClick, { capture: true, once: true });
+        window.setTimeout(() => root.removeEventListener('click', suppressClick, { capture: true }), 0);
+      }
+    };
+
+    root.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', endDrag);
+    return () => {
+      root.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', endDrag);
+    };
+  }, []);
+
   return (
     <div
+      ref={studioRootRef}
       className={`ex-studio ${glassPolishOn ? 'ex-glass-polish' : ''} ${zenMode ? 'is-zen' : ''}`.trim()}
       data-studio-theme={studioTheme}
       style={themeStyle}
@@ -1559,6 +1621,11 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
         activeResult={activeTab.result}
         onInsertSql={(sql) => { setActiveView('editor'); updateActiveTab({ sql }); }}
         onInsertAndRun={(sql) => { setActiveView('editor'); updateActiveTab({ sql }); setTimeout(() => runQuery(sql), 20); }}
+        onOpenAiSettings={() => {
+          setIsCopilotOpen(false);
+          setSettingsSection('ai');
+          setIsSettingsOpen(true);
+        }}
       />
 
       {/* ── Native Studio Modals ──────────────────────────────────────────── */}

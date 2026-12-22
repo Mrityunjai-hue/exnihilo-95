@@ -15,7 +15,7 @@ const securityHeaders = [
       "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
       "style-src 'self' 'unsafe-inline'",
       "font-src 'self' data: https://fonts.gstatic.com",
-      "connect-src 'self' https://generativelanguage.googleapis.com https://vitals.vercel-insights.com",
+      "connect-src 'self' https://generativelanguage.googleapis.com https://vitals.vercel-insights.com https://api.github.com",
       "img-src 'self' data: blob:",
       "worker-src 'self' blob:",
     ].join("; "),

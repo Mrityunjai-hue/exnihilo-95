@@ -865,6 +865,7 @@ html[data-desktop-app="1"] .ex-studio {
   overflow: auto;
   padding: 0 20px 12px;
   scrollbar-gutter: stable;
+  cursor: grab;
 }
 
 .ex-studio[data-studio-theme="light"] .ex-table-wrap,
@@ -875,6 +876,17 @@ html[data-desktop-app="1"] .ex-studio {
 .ex-table-scroll-x {
   width: 100%;
   overflow-x: auto;
+  cursor: grab;
+}
+
+.ex-table-wrap.is-dragging-scroll,
+.ex-table-scroll.is-dragging-scroll,
+.ex-table-scroll-x.is-dragging-scroll,
+.ex-table-wrap.is-dragging-scroll *,
+.ex-table-scroll.is-dragging-scroll *,
+.ex-table-scroll-x.is-dragging-scroll * {
+  cursor: grabbing !important;
+  user-select: none !important;
 }
 
 .ex-error-banner {
