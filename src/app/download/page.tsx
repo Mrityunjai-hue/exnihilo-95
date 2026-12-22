@@ -120,7 +120,7 @@ export default function DownloadPage() {
         <section className="exm-section" style={{ borderTop: 0, paddingTop: 54, textAlign: 'center', position: 'relative', zIndex: 2 }}>
           <div className="exm-eyebrow">
             <span className="exm-live-dot" />
-            desktop-v2.3.1 · Latest GitHub Release
+            desktop-v2.3.2 · Latest GitHub Release
           </div>
           <h1 className="exm-hero-title" style={{ fontSize: 'clamp(36px, 5.4vw, 62px)' }}>
             Get ExNihilo on<br />every device.
@@ -292,8 +292,20 @@ export default function DownloadPage() {
             <h2 style={{ fontSize: 22, letterSpacing: '-0.025em', margin: '0 0 12px' }}>Release Notes</h2>
             <div className="exm-release-row">
               <div>
+                <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 13, fontWeight: 600 }}>desktop-v2.3.2</div>
+                <div style={{ fontSize: 12, color: 'var(--exm-ink-3)', marginTop: 2 }}>Dec 22, 2026 · Latest</div>
+              </div>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>Interactive Landing, Settings Updates/Uninstall, Copilot Key Fix &amp; Drag-Scroll</div>
+                <div style={{ fontSize: 13.5, color: 'var(--exm-ink-2)', lineHeight: 1.58 }}>
+                  Clean desktop titlebar, horizontal click-and-drag scrolling for wide tables, fixed sticky-footer Copilot Add Key box, upgraded Account/Profile, dedicated Updates &amp; Uninstall settings, and Studio-first browser routing.
+                </div>
+              </div>
+            </div>
+            <div className="exm-release-row">
+              <div>
                 <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 13, fontWeight: 600 }}>desktop-v2.3.1</div>
-                <div style={{ fontSize: 12, color: 'var(--exm-ink-3)', marginTop: 2 }}>Dec 20, 2026 · Latest</div>
+                <div style={{ fontSize: 12, color: 'var(--exm-ink-3)', marginTop: 2 }}>Dec 20, 2026</div>
               </div>
               <div>
                 <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>QueryEditor Crash Hotfix, Results Redesign &amp; Fixed Settings</div>

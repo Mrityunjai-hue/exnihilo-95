@@ -381,7 +381,7 @@ export default function LandingPage() {
 
               <div className="exm-eyebrow">
                 <span className="exm-live-dot" />
-                ExNihilo v2.3.1 · Local-first sql.js 1.14.2 WebAssembly
+                ExNihilo v2.3.2 · Local-first sql.js 1.14.2 WebAssembly
               </div>
 
               <h1 className="exm-hero-title">
@@ -885,7 +885,7 @@ export default function LandingPage() {
                 Open Studio (/) <span className="exm-arrow">→</span>
               </Link>
               <Link href="/download" className="exm-btn exm-btn-secondary exm-btn-lg">
-                Download v2.3.1 (.exe)
+                Download v2.3.2 (.exe)
               </Link>
             </div>
           </section>
