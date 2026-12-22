@@ -2,6 +2,13 @@
   <img src="public/icon.png" alt="ExNihilo SQL Studio Icon" width="92" height="92" />
   <h1 align="center">ExNihilo SQL Studio</h1>
   <p align="center">
+    <a href="https://exnihilo-95.vercel.app/landing"><strong>Landing Page</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://exnihilo-95.vercel.app/"><strong>Product (Open IDE)</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://exnihilo-95.vercel.app/download"><strong>Download Page</strong></a>
+  </p>
+  <p align="center">
     <strong>Zero-Config In-Browser & Desktop SQL IDE with Automatic Relational Synthesis</strong>
   </p>
   <p align="center">
@@ -19,8 +26,8 @@
   <a href="https://exnihilo-95.vercel.app"><img src="https://img.shields.io/badge/Live%20Demo-Vercel-10b981?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest"><img src="https://img.shields.io/badge/Windows%20.EXE-Tauri%20v2-1d4ed8?style=for-the-badge&logo=windows&logoColor=white" alt="Windows Desktop App .exe" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Build-Passing-2ea44f?style=for-the-badge&logo=githubactions&logoColor=white" alt="Build Status" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Vitest-56%20Suites%20Passed-success?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest Suites" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Unit%20Tests-381%20Passed-brightgreen?style=for-the-badge" alt="Unit Tests" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Vitest-61%20Suites%20Passed-success?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest Suites" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Unit%20Tests-400%20Passed-brightgreen?style=for-the-badge" alt="Unit Tests" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/TypeScript-0%20Errors-3178c6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 0 Errors" /></a>
   <a href="https://sql.js.org/"><img src="https://img.shields.io/badge/WebAssembly-SQLite-8A2BE2?style=for-the-badge&logo=webassembly&logoColor=white" alt="WebAssembly" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Code%20License-MIT-blue?style=for-the-badge" alt="License: MIT" /></a>

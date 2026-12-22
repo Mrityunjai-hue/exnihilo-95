@@ -1,602 +1,330 @@
-/**
- * src/app/download/page.tsx — ExNihilo 95 Offline PWA & Starter Depot
- * Genuine Progressive Web App installation portal and starter dataset repository.
- */
-
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ExNihiloLogo } from '../../components/Brand/ExNihiloLogo';
-import { PWAInstallButton } from '../../components/Win95/PWAInstallButton';
-import {
-  AlertHexIcon,
-  AppIcon,
-  BookGuideIcon,
-  CopySheetsIcon,
-  DownloadPngIcon,
-  GlobeNetIcon,
-  KernelSiliconIcon,
-  SaveDiskIcon,
-  TablesArtifactIcon,
-  VerifiedSealIcon,
-} from '../../components/Brand/ExIcons';
+import '../../styles/marketing.css';
+import { FloatingBlobs, MarketingFooter, MarketingHeader } from '../../components/Marketing/MarketingBrand';
+import { usePWAInstall } from '../../hooks/usePWAInstall';
 
+type OsKey = 'windows' | 'macos' | 'linux' | 'mobile' | 'web';
+
+const RELEASE_BASE = 'https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest/download';
+const SETUP_URL = `${RELEASE_BASE}/ExNihilo-95-Setup-x64.exe`;
+const PORTABLE_URL = `${RELEASE_BASE}/ExNihilo-95-Portable.exe`;
+const SHA_URL = `${RELEASE_BASE}/SHA256SUMS.txt`;
+const HASH_CMD = 'certutil -hashfile ExNihilo-95-Setup-x64.exe SHA256';
 const CLONE_CMD = 'git clone https://github.com/Mrityunjai-hue/exnihilo-95.git && cd exnihilo-95 && npm install && npm run dev';
 
-function detectClientOs(): 'windows' | 'macos' | 'linux' {
-  if (typeof navigator === 'undefined') return 'windows';
+function detectClientOs(): { key: OsKey; label: string } {
+  if (typeof navigator === 'undefined') return { key: 'windows', label: 'Windows (x64)' };
   const ua = navigator.userAgent.toLowerCase();
-  if (ua.includes('mac') || ua.includes('darwin')) return 'macos';
-  if (ua.includes('linux') && !ua.includes('android')) return 'linux';
-  return 'windows';
+  if (/iphone|ipad|ipod|android|mobile/.test(ua)) return { key: 'mobile', label: 'Mobile (iOS / Android)' };
+  if (ua.includes('mac') || ua.includes('darwin')) return { key: 'macos', label: 'macOS' };
+  if (ua.includes('linux')) return { key: 'linux', label: 'Linux' };
+  return { key: 'windows', label: 'Windows (x64)' };
 }
 
 export default function DownloadPage() {
-  const [detectedOs] = useState<'windows' | 'macos' | 'linux'>(detectClientOs);
-  const [copiedCli, setCopiedCli] = useState<boolean>(false);
-  const [timeStr, setTimeStr] = useState<string>('');
-  const [downloadSuccessMsg, setDownloadSuccessMsg] = useState<string | null>(null);
+  const [detected, setDetected] = useState<{ key: OsKey; label: string }>({ key: 'windows', label: 'Windows (x64)' });
+  const [selectedOs, setSelectedOs] = useState<OsKey>('windows');
+  const [hashOpen, setHashOpen] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const { isInstallable, isInstalled, promptInstall } = usePWAInstall();
 
   useEffect(() => {
-    const updateTime = () => {
-      const d = new Date();
-      setTimeStr(d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true }));
-    };
-    updateTime();
-    const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
+    const info = detectClientOs();
+    setDetected(info);
+    setSelectedOs(info.key);
   }, []);
 
-  const handleCopyCli = () => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(CLONE_CMD);
-      setCopiedCli(true);
-      setTimeout(() => setCopiedCli(false), 2000);
+  const flash = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2400);
+  };
+
+  const copyText = async (key: string, text: string, msg: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Clipboard may be blocked in restricted contexts
     }
+    setCopiedKey(key);
+    flash(msg);
+    window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2200);
   };
 
-  const handleDownloadStarterSql = () => {
-    const starterSql = `-- ExNihilo 95 Local Standalone Starter Kit
--- Synthesized Relational Analytics (Zero Config Needed)
-
--- 1. Customer & Order Revenue Analytics
-SELECT 
-    c.name AS customer_name,
-    COUNT(o.id) AS total_orders,
-    ROUND(SUM(o.total), 2) AS lifetime_value
-FROM customers c
-INNER JOIN orders o ON c.id = o.customer_id
-GROUP BY c.name
-ORDER BY lifetime_value DESC;
-
--- 2. Employee Hierarchy & Salary Analytics
-SELECT 
-    e.name,
-    e.department,
-    e.salary,
-    RANK() OVER (PARTITION BY e.department ORDER BY e.salary DESC) AS salary_rank,
-    ROUND(AVG(e.salary) OVER (PARTITION BY e.department), 2) AS dept_avg_salary
-FROM employees e;
-`;
-    const blob = new Blob([starterSql], { type: 'text/sql' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'exnihilo_starter_pack.sql';
-    a.click();
-    URL.revokeObjectURL(url);
-    setDownloadSuccessMsg('Downloaded "exnihilo_starter_pack.sql"');
-    setTimeout(() => setDownloadSuccessMsg(null), 3000);
+  const handlePwaClick = async () => {
+    if (isInstalled) {
+      flash('ExNihilo is already installed on this device.');
+      return;
+    }
+    if (isInstallable) {
+      const ok = await promptInstall();
+      if (ok) {
+        flash('Installed ExNihilo for offline use.');
+        return;
+      }
+    }
+    flash('Use your browser menu → "Add to Home Screen" or "Install app".');
   };
 
-  const handleDownloadSampleCsv = () => {
-    const csvContent = `id,sku,product_name,category,stock_qty,unit_price
-1,SKU-9501,486-DX2 66MHz Processor,Hardware,140,199.99
-2,SKU-9502,16MB EDO RAM Module,Memory,320,89.50
-3,SKU-9503,1.44MB 3.5" Floppy Drive,Storage,500,24.00
-4,SKU-9504,SoundBlaster 16 ISA Card,Audio,75,129.95
-5,SKU-9505,14" CRT SVGA Color Monitor,Display,60,249.00
-6,SKU-9506,US Robotics 28.8k Modem,Networking,210,149.95`;
-    const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'retro_hardware_inventory.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-    setDownloadSuccessMsg('Downloaded "retro_hardware_inventory.csv"');
-    setTimeout(() => setDownloadSuccessMsg(null), 3000);
+  const primaryMeta: Record<OsKey, { badge: string; title: string; desc: string; meta: string }> = {
+    windows: {
+      badge: '⊞',
+      title: 'Windows (x64)',
+      desc: 'Tauri v2 desktop build with a curved 20px glass-slab frame, NSIS installer & uninstaller, and built-in one-click top-bar auto-updates.',
+      meta: 'ExNihilo-95-Setup-x64.exe · 6.4 MB · Portable.exe · 15.9 MB · SHA256SUMS.txt',
+    },
+    macos: {
+      badge: '⌘',
+      title: 'macOS (Web / Build from Source)',
+      desc: 'Use the instant Web Studio offline PWA immediately, or compile a native Tauri v2 macOS build from source with one command.',
+      meta: CLONE_CMD,
+    },
+    linux: {
+      badge: '>_',
+      title: 'Linux (Web / Build from Source)',
+      desc: 'Run the full sql.js 1.14.2 WebAssembly IDE in any modern browser or clone the repo to run locally or build a Tauri bundle.',
+      meta: CLONE_CMD,
+    },
+    mobile: {
+      badge: '▯',
+      title: 'Mobile Pocket PWA',
+      desc: 'Chat-style mobile SQL workbench with real SQLite execution, Obsidian Dark & Warm Paper Light themes, and inline scrollable result grids.',
+      meta: 'iOS Safari & Android Chrome supported · Add to Home Screen',
+    },
+    web: {
+      badge: '◎',
+      title: 'Web Studio (Zero Install)',
+      desc: 'Launch the full sql.js 1.14.2 WebAssembly IDE directly at https://exnihilo-95.vercel.app/ with local persistence and zero backend.',
+      meta: 'Always latest · Offline Service Worker ready · Chrome / Edge / Firefox',
+    },
   };
+
+  const active = primaryMeta[selectedOs];
+  const osTabs: Array<[OsKey, string]> = [
+    ['windows', 'Windows'],
+    ['macos', 'macOS'],
+    ['linux', 'Linux'],
+    ['mobile', 'Mobile PWA'],
+    ['web', 'Web Studio'],
+  ];
 
   return (
-    <div
-      className="win95-desktop"
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: '#008080',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        userSelect: 'none',
-      }}
-    >
-      {/* Top Retro Navigation Header */}
-      <header
-        style={{
-          backgroundColor: '#000080',
-          color: '#ffffff',
-          padding: '6px 14px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          fontSize: '11px',
-          fontWeight: 'bold',
-          borderBottom: '2px solid #ffffff',
-          boxShadow: '0 2px 6px rgba(0,0,0,0.4)',
-          zIndex: 10,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <ExNihiloLogo size={18} showText={false} />
-          <span>Windows 95 Software Distribution Depot — ExNihilo Standalone Station</span>
-        </div>
+    <div className="exm-root">
+      <MarketingHeader activeTab="download" />
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Link href="/landing" className="win95-button" style={{ fontSize: '11px', padding: '2px 8px', textDecoration: 'none', color: '#000', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-            <BookGuideIcon size={12} />
-            <span>Interactive Showcase</span>
-          </Link>
-          <Link href="/" className="win95-button" style={{ fontSize: '11px', padding: '2px 12px', fontWeight: 'bold', background: '#ffffdf', textDecoration: 'none', color: '#000', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-            <AppIcon id="ide" variant="inline" size={12} />
-            <span>Open Web Studio 95</span>
-          </Link>
-        </div>
-      </header>
+      <main className="exm-page-enter" style={{ position: 'relative' }}>
+        <FloatingBlobs />
+        <section className="exm-section" style={{ borderTop: 0, paddingTop: 54, textAlign: 'center', position: 'relative', zIndex: 2 }}>
+          <div className="exm-eyebrow">
+            <span className="exm-live-dot" />
+            desktop-v2.3.1 · Latest GitHub Release
+          </div>
+          <h1 className="exm-hero-title" style={{ fontSize: 'clamp(36px, 5.4vw, 62px)' }}>
+            Get ExNihilo on<br />every device.
+          </h1>
+          <p className="exm-hero-sub" style={{ marginBottom: 8 }}>
+            Native Windows installer, instant zero-install web studio, and Pocket mobile chat — free and open source forever.
+          </p>
 
-      {/* Main Content Area */}
-      <main
-        style={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '16px',
-          overflowY: 'auto',
-        }}
-      >
-        <div
-          className="win95-window"
-          style={{
-            width: '820px',
-            maxWidth: '96vw',
-            maxHeight: 'calc(100vh - 80px)',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '6px 6px 20px rgba(0,0,0,0.6)',
-          }}
-        >
-          {/* Titlebar */}
-          <div className="win95-titlebar">
-            <div className="win95-titlebar-text">
-              <SaveDiskIcon size={13} />
-              <span>ExNihilo 95: Offline Desktop PWA &amp; Starter Depot</span>
+          <div>
+            <span className="exm-detected-chip">
+              <span className="exm-live-dot" />
+              Detected OS: {detected.label}
+            </span>
+          </div>
+
+          <div className="exm-dl-os-bar" role="tablist" aria-label="Select platform">
+            {osTabs.map(([k, lbl]) => {
+              const isDet = detected.key === k;
+              const isSel = selectedOs === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSel}
+                  className={`exm-nav-tab ${isSel ? 'active' : ''}`}
+                  style={isSel ? { background: '#fff', boxShadow: '0 2px 8px rgba(17,19,21,0.08)' } : undefined}
+                  onClick={() => setSelectedOs(k)}
+                >
+                  <span>{lbl}</span>
+                  {isDet && <span className="exm-detected-pill">Detected</span>}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="exm-dl-grid" style={{ textAlign: 'left' }}>
+            <div className="exm-dl-card featured">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                <div className="exm-dl-icon" style={{ marginBottom: 0, fontFamily: 'var(--font-mono), monospace', fontWeight: 700, fontSize: 16 }}>
+                  {active.badge}
+                </div>
+                {detected.key === selectedOs && (
+                  <span className="exm-tag emerald">Recommended for you</span>
+                )}
+              </div>
+              <h3>{active.title}</h3>
+              <p>{active.desc}</p>
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                {selectedOs === 'windows' && (
+                  <>
+                    <a href={SETUP_URL} className="exm-btn exm-btn-primary">
+                      <span>Download Setup .exe</span>
+                      <span>↓</span>
+                    </a>
+                    <a href={PORTABLE_URL} className="exm-btn exm-btn-secondary">Portable .exe</a>
+                    <a href={SHA_URL} className="exm-btn exm-btn-secondary">SHA256SUMS.txt</a>
+                  </>
+                )}
+                {selectedOs === 'web' && (
+                  <Link href="/" className="exm-btn exm-btn-primary">
+                    <span>Open Studio (/)</span>
+                    <span className="exm-arrow">→</span>
+                  </Link>
+                )}
+                {selectedOs === 'mobile' && (
+                  <>
+                    <button type="button" className="exm-btn exm-btn-primary" onClick={handlePwaClick}>
+                      {isInstalled ? '✓ App Installed' : 'Install Mobile PWA'}
+                    </button>
+                    <Link href="/" className="exm-btn exm-btn-secondary">Open Mobile Web</Link>
+                  </>
+                )}
+                {(selectedOs === 'macos' || selectedOs === 'linux') && (
+                  <>
+                    <Link href="/" className="exm-btn exm-btn-primary">
+                      <span>Open Web Studio (/)</span>
+                      <span className="exm-arrow">→</span>
+                    </Link>
+                    <button
+                      type="button"
+                      className="exm-btn exm-btn-secondary"
+                      onClick={() => copyText('cli', CLONE_CMD, 'Copied git clone command.')}
+                    >
+                      {copiedKey === 'cli' ? '✓ Copied Clone' : 'Copy Build Command'}
+                    </button>
+                  </>
+                )}
+              </div>
+              <div className="exm-dl-meta">{active.meta}</div>
             </div>
-            <div className="win95-window-controls">
-              <Link href="/" className="win95-control-btn" title="Back to Web Studio">
-                ✕
+
+            <div className="exm-dl-card">
+              <div className="exm-dl-icon">◎</div>
+              <h3>Web App</h3>
+              <p>Open the full offline-capable SQL Studio directly at the root URL (<code>/</code>) with zero installation.</p>
+              <Link href="/" className="exm-btn exm-btn-secondary">
+                Open Studio <span className="exm-arrow">→</span>
               </Link>
+              <div className="exm-dl-meta">Always latest · Chrome / Edge / Firefox</div>
+            </div>
+
+            <div className="exm-dl-card">
+              <div className="exm-dl-icon">▯</div>
+              <h3>Mobile PWA</h3>
+              <p>Visit from iOS or Android and tap &ldquo;Add to Home Screen&rdquo; for the Pocket chat SQL workbench.</p>
+              <button type="button" className="exm-btn exm-btn-secondary" onClick={handlePwaClick}>
+                {isInstalled ? '✓ Installed' : 'Install PWA'} <span className="exm-arrow">→</span>
+              </button>
+              <div className="exm-dl-meta">Obsidian Dark &amp; Warm Paper Light</div>
             </div>
           </div>
 
-          <div style={{ padding: '14px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {/* Header Banner */}
-            <div
-              className="win95-inset"
-              style={{
-                backgroundColor: '#ffffff',
-                padding: '12px 14px',
-                display: 'flex',
-                gap: '14px',
-                alignItems: 'center',
-              }}
-            >
-              <AppIcon id="ide" variant="tile" size={44} />
-              <div style={{ flex: 1, fontSize: '11px', lineHeight: '1.45' }}>
-                <h2 style={{ margin: '0 0 4px 0', fontSize: '14px', color: '#000080' }}>
-                  Install ExNihilo 95 Offline PWA or Native Desktop App (.exe)
-                </h2>
-                <div>
-                  ExNihilo 95 runs 100% locally using compiled SQLite WebAssembly — zero paid servers, zero setup, and works offline. Download the lightweight Rust + Tauri Windows <strong>.exe</strong> (opens straight into the curved Mac-style Refractive Glass Slab) or install the browser PWA.
-                </div>
-              </div>
-            </div>
-
-            {/* Native Windows Desktop App (.exe) Download Card */}
-            <div
-              className="win95-window"
-              style={{
-                padding: '12px 14px',
-                display: 'flex',
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '14px',
-                flexWrap: 'wrap',
-                flexShrink: 0,
-                border: '2px solid #1d4ed8',
-              }}
-            >
-              <div style={{ flex: '1 1 320px', minWidth: '260px', fontSize: '11px', lineHeight: '1.45' }}>
-                <div style={{ fontWeight: 'bold', fontSize: '13px', color: '#000080', marginBottom: '3px' }}>
-                  Native Desktop Application — Windows (.exe, ~15 MB)
-                </div>
-                <div style={{ color: '#333' }}>
-                  Curved 20px Glass Slab window, Chrome/Edge offline engine, double-click <code>.sql</code> / <code>.sqlite</code> files, and <code>exnihilo://</code> PvP invite support. Includes full Start Menu &amp; Windows Settings uninstaller. Free &amp; open source via GitHub Releases.
-                </div>
-                <div
-                  style={{
-                    fontSize: '10px',
-                    color: '#334155',
-                    marginTop: '6px',
-                    padding: '6px 8px',
-                    background: '#f8fafc',
-                    border: '1px solid #cbd5e1',
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '6px',
-                  }}
-                >
-                  <AlertHexIcon size={13} color="#b45309" />
-                  <span>
-                    <strong>Unsigned open-source build:</strong> Because this indie <code>.exe</code> is not yet Authenticode-signed, Windows SmartScreen may prompt on first launch — click <strong>More info</strong> &rarr; <strong>Run anyway</strong>, or verify hashes via{' '}
-                    <a
-                      href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ color: '#000080', fontWeight: 'bold' }}
-                    >
-                      SHA256SUMS.txt
-                    </a>
-                    . Prefer zero warnings? Install the browser <strong>PWA</strong> below.
-                  </span>
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                <a
-                  href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest/download/ExNihilo-95-Setup-x64.exe"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="win95-button"
-                  style={{ padding: '6px 12px', fontWeight: 'bold', textDecoration: 'none', color: '#ffffff', background: '#1d4ed8' }}
-                >
-                  Download Setup (.exe)
-                </a>
-                <a
-                  href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest/download/ExNihilo-95-Portable.exe"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="win95-button"
-                  style={{ padding: '6px 12px', fontWeight: 'bold', textDecoration: 'none', color: '#000000' }}
-                >
-                  Portable (.exe)
-                </a>
-                <a
-                  href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="win95-button"
-                  style={{ padding: '6px 10px', textDecoration: 'none', color: '#000000' }}
-                >
-                  Releases &amp; SHA-256
-                </a>
-              </div>
-            </div>
-
-            {/* Platform PWA Installation Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
-              {/* Windows PWA */}
-              <div
-                className="win95-window"
-                style={{
-                  padding: '12px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  textAlign: 'center',
-                  gap: '6px',
-                  border: detectedOs === 'windows' ? '2px solid #000080' : undefined,
-                  position: 'relative',
-                }}
-              >
-                {detectedOs === 'windows' && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: '-8px',
-                      backgroundColor: '#ffff00',
-                      color: '#000000',
-                      fontSize: '9px',
-                      fontWeight: 'bold',
-                      padding: '1px 6px',
-                      border: '1px solid #808080',
-                    }}
-                  >
-                    ★ DETECTED OS
-                  </div>
-                )}
-                <div style={{ marginTop: '4px' }}><AppIcon id="ide" variant="tile" size={36} /></div>
-                <strong style={{ fontSize: '12px' }}>Microsoft Windows</strong>
-                <div style={{ fontSize: '10px', color: '#444' }}>Desktop App (PWA)</div>
-                <div style={{ fontSize: '10px', color: '#555', margin: '4px 0', minHeight: '36px' }}>
-                  Standalone window, Start Menu integration, taskbar pinning, and 100% offline querying.
-                </div>
-                <div style={{ marginTop: 'auto', width: '100%' }}>
-                  <PWAInstallButton label="Install on Windows" style={{ width: '100%', justifyContent: 'center' }} />
-                </div>
-              </div>
-
-              {/* macOS PWA */}
-              <div
-                className="win95-window"
-                style={{
-                  padding: '12px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  textAlign: 'center',
-                  gap: '6px',
-                  border: detectedOs === 'macos' ? '2px solid #000080' : undefined,
-                  position: 'relative',
-                }}
-              >
-                {detectedOs === 'macos' && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: '-8px',
-                      backgroundColor: '#ffff00',
-                      color: '#000000',
-                      fontSize: '9px',
-                      fontWeight: 'bold',
-                      padding: '1px 6px',
-                      border: '1px solid #808080',
-                    }}
-                  >
-                    ★ DETECTED OS
-                  </div>
-                )}
-                <div style={{ marginTop: '4px' }}><AppIcon id="launchpad" variant="tile" size={36} /></div>
-                <strong style={{ fontSize: '12px' }}>Apple macOS</strong>
-                <div style={{ fontSize: '10px', color: '#444' }}>Native Web App (PWA)</div>
-                <div style={{ fontSize: '10px', color: '#555', margin: '4px 0', minHeight: '36px' }}>
-                  Runs via Chrome/Edge or Safari &ldquo;Add to Dock&rdquo;, with dedicated icon and offline cache.
-                </div>
-                <div style={{ marginTop: 'auto', width: '100%' }}>
-                  <PWAInstallButton label="Install on macOS" style={{ width: '100%', justifyContent: 'center' }} />
-                </div>
-              </div>
-
-              {/* Linux PWA */}
-              <div
-                className="win95-window"
-                style={{
-                  padding: '12px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  textAlign: 'center',
-                  gap: '6px',
-                  border: detectedOs === 'linux' ? '2px solid #000080' : undefined,
-                  position: 'relative',
-                }}
-              >
-                {detectedOs === 'linux' && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: '-8px',
-                      backgroundColor: '#ffff00',
-                      color: '#000000',
-                      fontSize: '9px',
-                      fontWeight: 'bold',
-                      padding: '1px 6px',
-                      border: '1px solid #808080',
-                    }}
-                  >
-                    ★ DETECTED OS
-                  </div>
-                )}
-                <div style={{ marginTop: '4px' }}><GlobeNetIcon size={32} color="#0f766e" /></div>
-                <strong style={{ fontSize: '12px' }}>Linux &amp; ChromeOS</strong>
-                <div style={{ fontSize: '10px', color: '#444' }}>Desktop PWA</div>
-                <div style={{ fontSize: '10px', color: '#555', margin: '4px 0', minHeight: '36px' }}>
-                  Direct desktop launcher icon for Ubuntu, Fedora, Debian, Arch, and Chromebooks.
-                </div>
-                <div style={{ marginTop: 'auto', width: '100%' }}>
-                  <PWAInstallButton label="Install on Linux" style={{ width: '100%', justifyContent: 'center' }} />
-                </div>
-              </div>
-            </div>
-
-            {/* Starter Data Packs Download Section */}
-            <fieldset style={{ border: '1px solid #808080', padding: '10px', backgroundColor: '#ffffff' }}>
-              <legend style={{ padding: '0 4px', fontSize: '11px', fontWeight: 'bold', color: '#000080', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <TablesArtifactIcon size={12} />
-                <span>Offline Starter Data Packs (Direct Downloads)</span>
-              </legend>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 'bold' }}>
-                    1. SQL Starter Schemas &amp; Queries (.sql)
-                  </div>
-                  <div style={{ fontSize: '10px', color: '#555' }}>
-                    Includes pre-configured multi-table JOINs, CTEs, and financial ledgers.
-                  </div>
-                  <button
-                    type="button"
-                    className="win95-button"
-                    style={{ fontSize: '11px', padding: '3px 8px', alignSelf: 'flex-start', marginTop: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                    onClick={handleDownloadStarterSql}
-                  >
-                    <DownloadPngIcon size={12} />
-                    <span>Download starter_pack.sql</span>
-                  </button>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 'bold' }}>
-                    2. Sample Tabular Hardware Inventory (.csv)
-                  </div>
-                  <div style={{ fontSize: '10px', color: '#555' }}>
-                    RFC-4180 CSV dataset ready for drag-and-drop into ExNihilo Studio.
-                  </div>
-                  <button
-                    type="button"
-                    className="win95-button"
-                    style={{ fontSize: '11px', padding: '3px 8px', alignSelf: 'flex-start', marginTop: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                    onClick={handleDownloadSampleCsv}
-                  >
-                    <DownloadPngIcon size={12} />
-                    <span>Download sample_inventory.csv</span>
-                  </button>
-                </div>
-              </div>
-              {downloadSuccessMsg && (
-                <div style={{ marginTop: '8px', color: '#15803d', fontWeight: 'bold', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <VerifiedSealIcon size={12} color="#15803d" />
-                  <span>{downloadSuccessMsg}</span>
-                </div>
-              )}
-            </fieldset>
-
-            {/* Terminal CLI Command */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <div style={{ fontSize: '11px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <KernelSiliconIcon size={12} />
-                <span>Or run standalone offline locally with Node.js &amp; Next.js:</span>
-              </div>
-              <div
-                className="win95-inset"
-                style={{
-                  backgroundColor: '#000000',
-                  color: '#00ff00',
-                  padding: '8px 12px',
-                  fontFamily: 'monospace',
-                  fontSize: '12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <div>
-                  <span style={{ color: '#888' }}>$ </span>
-                  <span>git clone https://github.com/Mrityunjai-hue/exnihilo-95.git</span>
-                </div>
+          <div className="exm-smartscreen" style={{ textAlign: 'left' }}>
+            <div className="exm-ss-head">
+              <div style={{ fontSize: 13.5, color: 'var(--exm-amber-ink)', maxWidth: 580 }}>
+                <strong>Unsigned Open-Source Build:</strong> Windows SmartScreen may warn on first launch because ExNihilo is a free MIT project without a paid Authenticode certificate.{' '}
                 <button
                   type="button"
-                  className="win95-button"
-                  style={{ fontSize: '10px', padding: '2px 8px', color: '#000', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                  onClick={handleCopyCli}
+                  style={{ border: 0, background: 'transparent', color: '#92400e', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}
+                  onClick={() => setHashOpen((o) => !o)}
                 >
-                  {copiedCli ? <VerifiedSealIcon size={11} color="#15803d" /> : <CopySheetsIcon size={11} />}
-                  <span>{copiedCli ? 'Copied' : 'Copy'}</span>
+                  {hashOpen ? 'Hide verification ↑' : 'How to verify ↓'}
                 </button>
+              </div>
+              <button
+                type="button"
+                className={`exm-copy-cmd ${copiedKey === 'hash' ? 'copied' : ''}`}
+                onClick={() => copyText('hash', HASH_CMD, 'Copied certutil SHA-256 command.')}
+              >
+                <span>{HASH_CMD}</span>
+                <strong>{copiedKey === 'hash' ? '✓ Copied' : 'Copy'}</strong>
+              </button>
+            </div>
+            {hashOpen && (
+              <div style={{ marginTop: 14, fontSize: 13, color: 'var(--exm-amber-ink)', lineHeight: 1.65 }}>
+                1. Download <a href={SHA_URL} style={{ color: '#92400e', fontWeight: 600 }}>SHA256SUMS.txt</a> from the latest GitHub Release alongside the installer.<br />
+                2. Run the <code>certutil</code> command above in PowerShell or CMD and compare the output hash.<br />
+                3. On the SmartScreen prompt, click <strong>More info</strong> → <strong>Run anyway</strong> to complete installation.
+              </div>
+            )}
+          </div>
+
+          <div style={{ textAlign: 'left', marginTop: 44 }}>
+            <h2 style={{ fontSize: 21, letterSpacing: '-0.02em', margin: '0 0 6px' }}>Starter Datasets</h2>
+            <p style={{ margin: 0, color: 'var(--exm-ink-2)', fontSize: 14 }}>
+              Drop these ready-made files into ExNihilo to test relational joins and CSV imports completely offline.
+            </p>
+            <div className="exm-starter-grid">
+              <div className="exm-starter-card">
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 14.5 }}>exnihilo_starter_pack.sql</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--exm-ink-3)' }}>Customer LTV + Window salary queries</div>
+                </div>
+                <a href="/demo/exnihilo_starter_pack.sql" download className="exm-btn exm-btn-secondary">Download .sql</a>
+              </div>
+              <div className="exm-starter-card">
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 14.5 }}>retro_hardware_inventory.csv</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--exm-ink-3)' }}>Sample CSV catalog for instant import</div>
+                </div>
+                <a href="/demo/retro_hardware_inventory.csv" download className="exm-btn exm-btn-secondary">Download .csv</a>
               </div>
             </div>
           </div>
 
-          {/* Footer Actions */}
-          <div
-            style={{
-              padding: '8px 14px',
-              backgroundColor: '#c0c0c0',
-              borderTop: '2px solid #808080',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              fontSize: '11px',
-            }}
-          >
-            <Link href="/landing" style={{ color: '#000080', textDecoration: 'underline' }}>
-              ← Return to Architecture Showcase
-            </Link>
-
-            <Link
-              href="/"
-              className="win95-button"
-              style={{
-                padding: '4px 18px',
-                fontWeight: 'bold',
-                background: '#ffffdf',
-                textDecoration: 'none',
-                color: '#000',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-              }}
-            >
-              <AppIcon id="ide" variant="inline" size={13} />
-              <span>Launch Web Studio 95</span>
-            </Link>
+          <div style={{ textAlign: 'left', marginTop: 52 }}>
+            <h2 style={{ fontSize: 22, letterSpacing: '-0.025em', margin: '0 0 12px' }}>Release Notes</h2>
+            <div className="exm-release-row">
+              <div>
+                <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 13, fontWeight: 600 }}>desktop-v2.3.1</div>
+                <div style={{ fontSize: 12, color: 'var(--exm-ink-3)', marginTop: 2 }}>Dec 20, 2026 · Latest</div>
+              </div>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>QueryEditor Crash Hotfix, Results Redesign &amp; Fixed Settings</div>
+                <div style={{ fontSize: 13.5, color: 'var(--exm-ink-2)', lineHeight: 1.58 }}>
+                  Fixed the CodeMirror RangeError crash on single-character / EOF syntax errors, added clamped error marks, and shipped a fixed-size Settings &amp; Account dialog.
+                </div>
+              </div>
+            </div>
+            <div className="exm-release-row">
+              <div>
+                <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 13, fontWeight: 600 }}>desktop-v2.3.0</div>
+                <div style={{ fontSize: 12, color: 'var(--exm-ink-3)', marginTop: 2 }}>Dec 2026</div>
+              </div>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>VS Code Workbench &amp; Extensions Marketplace</div>
+                <div style={{ fontSize: 13.5, color: 'var(--exm-ink-2)', lineHeight: 1.58 }}>
+                  Flush 36px tabs, split side-by-side editor (Ctrl+\), Explorer query history &amp; snippets, and modular Theme &amp; Feature Marketplace.
+                </div>
+              </div>
+            </div>
+            <div style={{ marginTop: 18 }}>
+              <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases" target="_blank" rel="noreferrer" className="exm-btn exm-btn-secondary">
+                All GitHub Releases →
+              </a>
+            </div>
           </div>
-        </div>
+        </section>
       </main>
 
-      {/* Taskbar */}
-      <footer
-        className="win95-taskbar"
-        style={{
-          height: '28px',
-          backgroundColor: '#c0c0c0',
-          borderTop: '2px solid #ffffff',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '2px 4px',
-          boxSizing: 'border-box',
-          zIndex: 10,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <Link
-            href="/"
-            className="win95-button win95-start-btn"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '2px 6px',
-              textDecoration: 'none',
-              color: '#000',
-              fontWeight: 'bold',
-            }}
-          >
-            <ExNihiloLogo size={14} showText={false} />
-            <span>Start</span>
-          </Link>
-
-          <div
-            className="win95-task-tab active"
-            style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '2px 8px', fontSize: '11px' }}
-          >
-            <SaveDiskIcon size={12} />
-            <span>Software Depot</span>
-          </div>
-        </div>
-
-        <div className="win95-systray" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '2px 6px' }}>
-          <span title="PWA Offline Engine Ready" style={{ display: 'inline-flex', alignItems: 'center' }}>
-            <KernelSiliconIcon size={12} color="#047857" />
-          </span>
-          <span style={{ borderLeft: '1px solid #808080', height: '12px' }} />
-          <span style={{ fontSize: '11px' }}>{timeStr || '12:00 PM'}</span>
-        </div>
-      </footer>
+      <MarketingFooter />
+      {toast && <div className="exm-toast" role="status">{toast}</div>}
     </div>
   );
 }

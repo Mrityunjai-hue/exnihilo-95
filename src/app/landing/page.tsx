@@ -1,870 +1,1047 @@
-/**
- * src/app/landing/page.tsx — ExNihilo 95 Interactive Showcase & Architecture Tour
- * Living Windows 95 introductory website explaining zero-schema inference, WASM engine, and local desktop execution.
- */
-
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ExNihiloLogo } from '../../components/Brand/ExNihiloLogo';
+import '../../styles/marketing.css';
+import type { Dialect } from '../../engine/parser';
 import type { ExecutionSuccess } from '../../engine/executor';
 import { sqlWorkerClient } from '../../engine/worker/SQLWorkerClient';
-import { PWAInstallButton } from '../../components/Win95/PWAInstallButton';
+import {
+  ConstellationCanvas,
+  ExNihiloLightLogo,
+  FloatingBlobs,
+  MarketingFooter,
+  MarketingHeader,
+} from '../../components/Marketing/MarketingBrand';
+import {
+  InteractiveArenaWidget,
+  InteractiveInsightsWidget,
+  InteractiveNoirWidget,
+  InteractiveThemeWidget,
+  NOIR_CASES,
+} from '../../components/Marketing/InteractiveShowcases';
 
-type LandingTab = 'sandbox' | 'architecture' | 'compare' | 'download';
+type ViewTab = 'overview' | 'architecture' | 'compare';
+type SurfaceKey = 'dark' | 'light' | 'chart' | 'steps' | 'explain' | 'noir' | 'pvp' | 'settings';
+type PresetKey = 'flights' | 'customers' | 'employees' | 'noir';
+type OutTab = 'data' | 'chart' | 'tables';
 
-interface QueryPreset {
-  id: string;
-  name: string;
-  icon: string;
-  desc: string;
-  sql: string;
-}
-
-const PRESET_QUERIES: QueryPreset[] = [
+const SURFACES: Array<{ key: SurfaceKey; label: string; src: string; caption: string; alt: string }> = [
   {
-    id: 'joins',
-    name: 'Multi-Table Joins',
-    icon: '🛒',
-    desc: 'Joins customers, orders, and order_items with aggregations without creating any tables.',
-    sql: `SELECT 
-    c.name AS customer_name,
-    COUNT(o.id) AS total_orders,
-    ROUND(SUM(o.total), 2) AS lifetime_value
-FROM customers c
-INNER JOIN orders o ON c.id = o.customer_id
-WHERE c.age >= 21
-GROUP BY c.name
-ORDER BY lifetime_value DESC;`,
+    key: 'dark',
+    label: 'Dark IDE',
+    src: '/showcase/fix_01_scrollable_output.png',
+    caption: 'Real capture — Dark Studio IDE with sticky-header scrollable 20-row flights result grid.',
+    alt: 'ExNihilo Dark IDE with scrollable 20-row flights output',
   },
   {
-    id: 'window',
-    name: 'Window Functions',
-    icon: '👥',
-    desc: 'Partitions department salaries and computes rankings using modern SQL syntax.',
-    sql: `SELECT 
-    e.name,
-    e.department,
-    e.salary,
-    RANK() OVER (PARTITION BY e.department ORDER BY e.salary DESC) AS salary_rank,
-    ROUND(AVG(e.salary) OVER (PARTITION BY e.department), 2) AS dept_avg
-FROM employees e
-WHERE e.status = 'ACTIVE';`,
+    key: 'light',
+    label: 'Light Precision',
+    src: '/showcase/polish_out_07_light_reset.png',
+    caption: 'Real capture — Light Precision mode with full tab, typography, and table parity.',
+    alt: 'ExNihilo Light Precision workspace',
   },
   {
-    id: 'inventory',
-    name: 'Inventory Aggregations',
-    icon: '📦',
-    desc: 'Analyzes warehouse stock, reorder levels, and calculates total inventory value.',
-    sql: `SELECT 
-    p.category,
-    COUNT(p.id) AS item_count,
-    SUM(p.stock_qty) AS total_units,
-    ROUND(AVG(p.unit_price), 2) AS avg_price
-FROM products p
-GROUP BY p.category
-HAVING item_count > 1
-ORDER BY total_units DESC;`,
+    key: 'chart',
+    label: 'Chart Donut',
+    src: '/showcase/polish_out_04_chart_donut.png',
+    caption: 'Real capture — Interactive Chart Donut visualization paired with KPI summary strip.',
+    alt: 'ExNihilo interactive Chart Donut view',
   },
   {
-    id: 'financial',
-    name: 'Financial Ledger',
-    icon: '💼',
-    desc: 'Ledger debit/credit reconciliation with subqueries and case expressions.',
-    sql: `SELECT 
-    t.account_number,
-    SUM(CASE WHEN t.direction = 'CREDIT' THEN t.amount ELSE 0 END) AS total_credits,
-    SUM(CASE WHEN t.direction = 'DEBIT' THEN t.amount ELSE 0 END) AS total_debits,
-    ROUND(SUM(CASE WHEN t.direction = 'CREDIT' THEN t.amount ELSE -t.amount END), 2) AS net_balance
-FROM transactions t
-GROUP BY t.account_number
-ORDER BY net_balance DESC;`,
+    key: 'steps',
+    label: 'Steps Pipeline',
+    src: '/showcase/polish_out_05_steps.png',
+    caption: 'Real capture — Step-by-step logical SQL execution pipeline inside Results.',
+    alt: 'ExNihilo step-by-step logical execution pipeline',
+  },
+  {
+    key: 'explain',
+    label: 'Explain Plan',
+    src: '/showcase/polish_out_06_explain.png',
+    caption: 'Real capture — Visual SQLite query plan and scan inspection.',
+    alt: 'ExNihilo SQLite visual explain plan',
+  },
+  {
+    key: 'noir',
+    label: 'SQL Noir',
+    src: '/showcase/polish_noir_dark.png',
+    caption: 'Real capture — Deep-dive forensic SQL Noir case study workbench.',
+    alt: 'ExNihilo SQL Noir detective case files',
+  },
+  {
+    key: 'pvp',
+    label: 'PvP Duels',
+    src: '/showcase/polish_pvp_dark.png',
+    caption: 'Real capture — Head-to-head real-time PvP Duels matching Studio polish.',
+    alt: 'ExNihilo PvP Duels head-to-head mode',
+  },
+  {
+    key: 'settings',
+    label: 'Themes',
+    src: '/showcase/settings_03_appearance_light.png',
+    caption: 'Real capture — Fixed-size Settings & Account dialog with Theme Marketplace.',
+    alt: 'ExNihilo fixed-size Settings and Theme Marketplace',
   },
 ];
 
+const DIALECT_OPTIONS: Array<{ value: Dialect; label: string }> = [
+  { value: 'PostgreSQL', label: 'PostgreSQL' },
+  { value: 'MySQL', label: 'MySQL' },
+  { value: 'SQLite', label: 'SQLite' },
+  { value: 'TransactSQL', label: 'T-SQL' },
+];
+
+const PRESETS: Record<PresetKey, { label: string; sql: Record<string, string> }> = {
+  flights: {
+    label: 'Flights Revenue',
+    sql: {
+      PostgreSQL: `SELECT airline, COUNT(*) AS flights,\n  ROUND(AVG(ticket_price), 2) AS avg_fare\nFROM flights\nGROUP BY airline\nORDER BY avg_fare DESC\nLIMIT 6;`,
+      MySQL: `SELECT airline, COUNT(*) AS flights,\n  ROUND(AVG(ticket_price), 2) AS avg_fare\nFROM flights\nGROUP BY airline\nORDER BY avg_fare DESC\nLIMIT 6;`,
+      SQLite: `SELECT airline, COUNT(*) AS flights,\n  ROUND(AVG(ticket_price), 2) AS avg_fare\nFROM flights\nGROUP BY airline\nORDER BY avg_fare DESC\nLIMIT 6;`,
+      TransactSQL: `SELECT TOP 6 airline, COUNT(*) AS flights,\n  ROUND(AVG(ticket_price), 2) AS avg_fare\nFROM flights\nGROUP BY airline\nORDER BY avg_fare DESC;`,
+    },
+  },
+  customers: {
+    label: 'Customer JOIN',
+    sql: {
+      PostgreSQL: `SELECT c.name, COUNT(o.id) AS orders,\n  ROUND(SUM(o.total), 2) AS revenue\nFROM customers c\nINNER JOIN orders o ON c.id = o.customer_id\nGROUP BY c.name\nORDER BY revenue DESC\nLIMIT 6;`,
+      MySQL: `SELECT c.name, COUNT(o.id) AS orders,\n  ROUND(SUM(o.total), 2) AS revenue\nFROM customers c\nINNER JOIN orders o ON c.id = o.customer_id\nGROUP BY c.name\nORDER BY revenue DESC\nLIMIT 6;`,
+      SQLite: `SELECT c.name, COUNT(o.id) AS orders,\n  ROUND(SUM(o.total), 2) AS revenue\nFROM customers c\nINNER JOIN orders o ON c.id = o.customer_id\nGROUP BY c.name\nORDER BY revenue DESC\nLIMIT 6;`,
+      TransactSQL: `SELECT TOP 6 c.name, COUNT(o.id) AS orders,\n  ROUND(SUM(o.total), 2) AS revenue\nFROM customers c\nINNER JOIN orders o ON c.id = o.customer_id\nGROUP BY c.name\nORDER BY revenue DESC;`,
+    },
+  },
+  employees: {
+    label: 'Window Rank',
+    sql: {
+      PostgreSQL: `SELECT name, department, salary,\n  RANK() OVER (PARTITION BY department ORDER BY salary DESC) AS rnk\nFROM employees\nLIMIT 6;`,
+      MySQL: `SELECT name, department, salary,\n  RANK() OVER (PARTITION BY department ORDER BY salary DESC) AS rnk\nFROM employees\nLIMIT 6;`,
+      SQLite: `SELECT name, department, salary,\n  RANK() OVER (PARTITION BY department ORDER BY salary DESC) AS rnk\nFROM employees\nLIMIT 6;`,
+      TransactSQL: `SELECT TOP 6 name, department, salary,\n  RANK() OVER (PARTITION BY department ORDER BY salary DESC) AS rnk\nFROM employees;`,
+    },
+  },
+  noir: {
+    label: 'Noir Clues',
+    sql: {
+      PostgreSQL: `SELECT s.name AS suspect, c.location, c.confidence\nFROM suspects s\nINNER JOIN clues c ON s.id = c.suspect_id\nORDER BY c.confidence DESC\nLIMIT 5;`,
+      MySQL: `SELECT s.name AS suspect, c.location, c.confidence\nFROM suspects s\nINNER JOIN clues c ON s.id = c.suspect_id\nORDER BY c.confidence DESC\nLIMIT 5;`,
+      SQLite: `SELECT s.name AS suspect, c.location, c.confidence\nFROM suspects s\nINNER JOIN clues c ON s.id = c.suspect_id\nORDER BY c.confidence DESC\nLIMIT 5;`,
+      TransactSQL: `SELECT TOP 5 s.name AS suspect, c.location, c.confidence\nFROM suspects s\nINNER JOIN clues c ON s.id = c.suspect_id\nORDER BY c.confidence DESC;`,
+    },
+  },
+};
+
+const ARCH_STAGES = [
+  {
+    idx: 'STAGE 01',
+    kicker: 'STAGE 01 · PARSER & TRANSPILER',
+    title: 'Multi-dialect SQL AST parsing',
+    short: 'parser.ts & transpiler.ts normalize 4 SQL dialects into SQLite-safe ASTs.',
+    desc: 'Incoming PostgreSQL, MySQL, SQLite, or T-SQL is parsed into an abstract syntax tree via node-sql-parser, then rewritten into valid SQLite syntax without breaking CTEs or window functions.',
+    files: ['src/engine/parser.ts', 'src/engine/transpiler.ts', 'src/engine/dialect_translator.ts'],
+    code: `// Input (T-SQL)\nSELECT TOP 5 airline, AVG(ticket_price)\nFROM flights WHERE status = 'ON_TIME';\n\n// Normalized SQLite AST output\nSELECT airline, AVG(ticket_price)\nFROM flights WHERE status = 'ON_TIME'\nLIMIT 5;`,
+  },
+  {
+    idx: 'STAGE 02',
+    kicker: 'STAGE 02 · INFERENCE',
+    title: 'Zero-schema relationship recovery',
+    short: 'inference.ts & relationships.ts recover tables, types, and foreign keys.',
+    desc: 'Column names, JOIN ON predicates, WHERE literals, and GROUP BY expressions are inspected to infer primary keys, foreign keys, types, and domain category signals automatically.',
+    files: ['src/engine/inference.ts', 'src/engine/relationships.ts', 'src/engine/column_intelligence.ts'],
+    code: `// Detected Graph\nflights (id PK, airline TEXT, status TEXT, ticket_price REAL)\ncustomers (id PK, name TEXT) <- orders.customer_id FK\n\n// Constraint Satisfaction\nstatus IN ('ON_TIME', 'DELAYED', 'BOARDING')`,
+  },
+  {
+    idx: 'STAGE 03',
+    kicker: 'STAGE 03 · SYNTHESIS',
+    title: 'Domain-authentic correlated rows',
+    short: 'generator.ts & row_correlator.ts generate realistic, correlated rows.',
+    desc: 'Instead of lorem ipsum, our row correlator and domain dictionaries populate realistic airlines, currencies, departments, names, and dates that satisfy your WHERE filters.',
+    files: ['src/engine/generator.ts', 'src/engine/row_correlator.ts', 'src/engine/domain_catalog_data.ts'],
+    code: `[\n  { id: 15, airline: "Air India",\n    status: "ON_TIME", fare: 892 },\n  { id: 16, airline: "Air France",\n    status: "ON_TIME", fare: 1105 },\n  { id: 17, airline: "British Airways",\n    status: "DELAYED", fare: 1422 }\n]`,
+  },
+  {
+    idx: 'STAGE 04',
+    kicker: 'STAGE 04 · WASM EXECUTION',
+    title: 'Local SQLite WebAssembly Worker',
+    short: 'executor.ts runs inside sql.js 1.14.2 with logical steps & explain plans.',
+    desc: 'Synthesized DDL and rows load inside sql.js 1.14.2 on a dedicated Web Worker. Execution yields rows, EXPLAIN QUERY PLAN nodes, and step-by-step logical clause snapshots.',
+    files: ['src/engine/executor.ts', 'src/engine/logical_stepper.ts', 'src/engine/worker/SQLWorkerClient.ts'],
+    code: `{\n  dialect: "sqlite-wasm (sql.js 1.14.2)",\n  rowsReturned: 20,\n  tablesSynthesized: ["flights", "customers"],\n  explainNodes: ["SCAN flights", "USE TEMP B-TREE"]\n}`,
+  },
+];
+
+const COMPARE_ROWS: Array<{
+  cat: 'speed' | 'privacy' | 'learning';
+  feat: string;
+  ex: [boolean, string];
+  docker: [boolean, string];
+  fiddle: [boolean, string];
+}> = [
+  { cat: 'speed', feat: 'Run SQL without CREATE TABLE', ex: [true, 'Instant'], docker: [false, 'Manual DDL'], fiddle: [false, 'Manual DDL'] },
+  { cat: 'speed', feat: 'Zero container / install required', ex: [true, 'Browser & .exe'], docker: [false, 'Docker Desktop'], fiddle: [true, 'Browser only'] },
+  { cat: 'privacy', feat: 'Works 100% offline', ex: [true, 'WASM + PWA'], docker: [true, 'Local daemon'], fiddle: [false, 'Cloud required'] },
+  { cat: 'privacy', feat: 'Zero query data sent to servers', ex: [true, '0 bytes'], docker: [true, 'Local only'], fiddle: [false, 'Server executed'] },
+  { cat: 'learning', feat: 'Interactive Chart + Steps + Explain', ex: [true, 'Built in'], docker: [false, 'Separate tools'], fiddle: [false, 'Raw table only'] },
+  { cat: 'learning', feat: '130 SQL Challenges & Mock Interviews', ex: [true, 'Integrated'], docker: [false, 'None'], fiddle: [false, 'None'] },
+  { cat: 'learning', feat: 'SQL Noir Case Studies & PvP Duels', ex: [true, 'Integrated'], docker: [false, 'None'], fiddle: [false, 'None'] },
+  { cat: 'speed', feat: 'Multi-dialect (PG / MySQL / SQLite / T-SQL)', ex: [true, 'Auto-transpiled'], docker: [false, 'Single engine'], fiddle: [true, 'Separate tabs'] },
+];
+
 export default function LandingPage() {
-  const [activeTab, setActiveTab] = useState<LandingTab>('sandbox');
-  const [selectedPreset, setSelectedPreset] = useState<QueryPreset>(PRESET_QUERIES[0]);
-  const [querySql, setQuerySql] = useState<string>(PRESET_QUERIES[0].sql);
-  const [crtEnabled, setCrtEnabled] = useState<boolean>(false);
-  const [copiedCli, setCopiedCli] = useState<boolean>(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const heroRef = useRef<HTMLElement | null>(null);
 
-  // In-browser execution state
-  const [isExecuting, setIsExecuting] = useState<boolean>(false);
-  const [executionResult, setExecutionResult] = useState<ExecutionSuccess | null>(null);
-  const [execPipelineStep, setExecPipelineStep] = useState<number>(0);
+  const [activeTab, setActiveTab] = useState<ViewTab>('overview');
+  const [replayToken, setReplayToken] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [selectedNoirId, setSelectedNoirId] = useState(NOIR_CASES[0].id);
 
-  // Time state for taskbar
-  const [timeStr, setTimeStr] = useState<string>('');
+  // Surface switcher state
+  const [surface, setSurface] = useState<SurfaceKey>('dark');
+  const activeSurface = SURFACES.find((s) => s.key === surface) ?? SURFACES[0];
 
+  // Architecture & Compare state
+  const [archIdx, setArchIdx] = useState(0);
+  const [compareCat, setCompareCat] = useState<'all' | 'speed' | 'privacy' | 'learning'>('all');
+
+  // Real Live SQL Playground state (wired to sqlWorkerClient)
+  const [preset, setPreset] = useState<PresetKey>('flights');
+  const [dialect, setDialect] = useState<Dialect>('PostgreSQL');
+  const [sqlText, setSqlText] = useState<string>(PRESETS.flights.sql.PostgreSQL);
+  const [outTab, setOutTab] = useState<OutTab>('data');
+  const [isRunning, setIsRunning] = useState(false);
+  const [pipeStep, setPipeStep] = useState(0);
+  const [execResult, setExecResult] = useState<ExecutionSuccess | null>(null);
+  const [execError, setExecError] = useState<string | null>(null);
+  const [sortCol, setSortCol] = useState<number | null>(null);
+  const [sortDir, setSortDir] = useState<1 | -1>(-1);
+
+  // Sync hash routing (#architecture, #compare)
   useEffect(() => {
-    const updateTime = () => {
-      const d = new Date();
-      setTimeStr(d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true }));
+    const syncHash = () => {
+      const h = window.location.hash.replace('#', '');
+      if (h === 'architecture' || h === 'compare') setActiveTab(h);
+      else setActiveTab('overview');
     };
-    updateTime();
-    const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
   }, []);
 
-  const handleSelectPreset = (preset: QueryPreset) => {
-    setSelectedPreset(preset);
-    setQuerySql(preset.sql);
-    setExecutionResult(null);
-    setExecPipelineStep(0);
+  const switchTab = (tab: ViewTab) => {
+    setActiveTab(tab);
+    if (typeof window !== 'undefined') {
+      const url = tab === 'overview' ? '/landing' : `/landing#${tab}`;
+      window.history.replaceState(null, '', url);
+    }
+    rootRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleRunQuery = async () => {
-    setIsExecuting(true);
-    setExecPipelineStep(1);
+  // Scroll-reveal observer scoped to .exm-root
+  useEffect(() => {
+    const scroller = rootRef.current;
+    if (!scroller || activeTab !== 'overview') return;
+    const els = Array.from(scroller.querySelectorAll('.exm-reveal'));
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) {
+          if (en.isIntersecting) {
+            en.target.classList.add('in-view');
+            io.unobserve(en.target);
+          }
+        }
+      },
+      { root: scroller, threshold: 0.06 }
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [activeTab]);
 
-    // Simulate 4-step visible engine pipeline for educational insight
-    await new Promise((res) => setTimeout(res, 220));
-    setExecPipelineStep(2);
-    await new Promise((res) => setTimeout(res, 220));
-    setExecPipelineStep(3);
-    await new Promise((res) => setTimeout(res, 220));
-    setExecPipelineStep(4);
+  const runLiveQuery = useCallback(
+    async (queryToRun: string, activeDialect: Dialect) => {
+      setIsRunning(true);
+      setExecError(null);
+      setSortCol(null);
+      setPipeStep(1);
+      const t1 = window.setTimeout(() => setPipeStep(2), 110);
+      const t2 = window.setTimeout(() => setPipeStep(3), 240);
 
-    try {
-      const res = await sqlWorkerClient.execute(querySql, 'MySQL', { rowsPerTable: 8 });
-      if (res && res.ok) {
-        setExecutionResult(res as ExecutionSuccess);
+      try {
+        const res = await sqlWorkerClient.execute(queryToRun, activeDialect, { rowsPerTable: 24 });
+        window.clearTimeout(t1);
+        window.clearTimeout(t2);
+        setPipeStep(4);
+        if (res.ok) {
+          setExecResult(res);
+          setExecError(null);
+        } else {
+          setExecResult(null);
+          setExecError(res.message);
+        }
+      } catch (err) {
+        window.clearTimeout(t1);
+        window.clearTimeout(t2);
+        setPipeStep(0);
+        setExecError(err instanceof Error ? err.message : 'Unable to execute query.');
+      } finally {
+        setIsRunning(false);
       }
-    } catch {
-      // safe fallback
-    } finally {
-      setIsExecuting(false);
-    }
+    },
+    []
+  );
+
+  // Execute initial flights query once mounted so users see live WASM rows immediately
+  const didAutoRunRef = useRef(false);
+  useEffect(() => {
+    if (didAutoRunRef.current) return;
+    didAutoRunRef.current = true;
+    void runLiveQuery(PRESETS.flights.sql.PostgreSQL, 'PostgreSQL');
+  }, [runLiveQuery]);
+
+  const handleSelectPreset = (key: PresetKey) => {
+    setPreset(key);
+    const nextSql = PRESETS[key].sql[dialect] || PRESETS[key].sql.PostgreSQL;
+    setSqlText(nextSql);
+    void runLiveQuery(nextSql, dialect);
   };
 
-  const handleCopyCli = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText('git clone https://github.com/Mrityunjai-hue/exnihilo-95.git && cd exnihilo-95 && npm install && npm run dev');
-      setCopiedCli(true);
-      setTimeout(() => setCopiedCli(false), 2000);
-    }
+  const handleSelectDialect = (d: Dialect) => {
+    setDialect(d);
+    const nextSql = PRESETS[preset].sql[d] || PRESETS[preset].sql.PostgreSQL;
+    setSqlText(nextSql);
   };
+
+  // Derived sorted rows + chart metric column
+  const sortedRows = useMemo(() => {
+    if (!execResult) return [];
+    const copy = [...execResult.rows];
+    if (sortCol !== null) {
+      copy.sort((a, b) => {
+        const av = a[sortCol];
+        const bv = b[sortCol];
+        if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * sortDir;
+        return String(av ?? '').localeCompare(String(bv ?? '')) * sortDir;
+      });
+    }
+    return copy;
+  }, [execResult, sortCol, sortDir]);
+
+  const chartInfo = useMemo(() => {
+    if (!execResult || execResult.rows.length === 0) return null;
+    const numIdx = execResult.columns.findIndex((_, i) =>
+      execResult.rows.some((r) => typeof r[i] === 'number' && Number.isFinite(r[i]))
+    );
+    if (numIdx < 0) return null;
+    // Prefer last numeric column for revenue/fare/confidence charts
+    let bestNum = numIdx;
+    for (let i = execResult.columns.length - 1; i >= 0; i--) {
+      if (execResult.rows.some((r) => typeof r[i] === 'number' && Number.isFinite(r[i]))) {
+        bestNum = i;
+        break;
+      }
+    }
+    const labelIdx = execResult.columns.findIndex((_, i) => i !== bestNum) >= 0
+      ? execResult.columns.findIndex((_, i) => i !== bestNum)
+      : bestNum;
+    const max = Math.max(
+      ...execResult.rows.map((r) => Math.abs(Number(r[bestNum]) || 0)),
+      1
+    );
+    return { bestNum, labelIdx, max };
+  }, [execResult]);
+
+  const compareFiltered =
+    compareCat === 'all' ? COMPARE_ROWS : COMPARE_ROWS.filter((r) => r.cat === compareCat);
+
+  const stage = ARCH_STAGES[archIdx];
 
   return (
     <div
-      className={`win95-desktop ${crtEnabled ? 'crt-monitor-active' : ''}`}
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: '#008080',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        userSelect: 'none',
+      className="exm-root"
+      ref={rootRef}
+      data-reduce-motion={reduceMotion ? 'true' : 'false'}
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        const max = el.scrollHeight - el.clientHeight;
+        setScrollProgress(max > 0 ? (el.scrollTop / max) * 100 : 0);
       }}
     >
-      {/* Top Retro Navigation Strip */}
-      <header
-        style={{
-          backgroundColor: '#000080',
-          color: '#ffffff',
-          padding: '6px 14px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '8px',
-          fontSize: '11px',
-          fontWeight: 'bold',
-          borderBottom: '2px solid #ffffff',
-          boxShadow: '0 2px 6px rgba(0,0,0,0.4)',
-          zIndex: 10,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <ExNihiloLogo size={20} showText={false} />
-          <span>ExNihilo 95: Professional SQL Studio — Zero-Schema Relational Engine</span>
-        </div>
+      <MarketingHeader activeTab={activeTab} onSelectTab={switchTab} scrollProgress={scrollProgress} />
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="win95-button"
-            style={{ fontSize: '11px', padding: '2px 8px' }}
-            onClick={() => setCrtEnabled(!crtEnabled)}
-          >
-            📺 CRT Filter ({crtEnabled ? 'ON' : 'OFF'})
-          </button>
-          <Link href="/download" className="win95-button" style={{ fontSize: '11px', padding: '2px 10px', textDecoration: 'none', color: '#000' }}>
-            💾 Download Standalone
-          </Link>
-          <Link href="/" className="win95-button" style={{ fontSize: '11px', padding: '2px 12px', fontWeight: 'bold', background: '#ffffdf', textDecoration: 'none', color: '#000' }}>
-            🚀 Launch Web Studio 95
-          </Link>
-        </div>
-      </header>
+      {/* ==================== OVERVIEW (/landing) ==================== */}
+      {activeTab === 'overview' && (
+        <main className="exm-page-enter">
+          <section className="exm-hero" ref={heroRef}>
+            <FloatingBlobs />
+            <ConstellationCanvas hostRef={heroRef} reduceMotion={reduceMotion} />
+            <div className="exm-hero-inner">
+              {/* Official Animated Light-Source Logo Centerpiece */}
+              <ExNihiloLightLogo replayToken={replayToken} />
 
-      {/* Main Living Showcase Window */}
-      <main
-        style={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'center',
-          padding: '16px',
-          overflowY: 'auto',
-          boxSizing: 'border-box',
-        }}
-      >
-        <div
-          className="win95-window"
-          style={{
-            width: '920px',
-            maxWidth: '96vw',
-            margin: 'auto 0',
-            maxHeight: 'calc(100vh - 84px)',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '6px 6px 24px rgba(0,0,0,0.6)',
-          }}
-        >
-          {/* Window Titlebar */}
-          <div className="win95-titlebar">
-            <div className="win95-titlebar-text">
-              <span>✨</span>
-              <span>ExNihilo 95: Interactive Architecture &amp; Technology Tour</span>
-            </div>
-            <div className="win95-window-controls">
-              <Link href="/" className="win95-control-btn" title="Launch Web Studio">
-                ↗
-              </Link>
-            </div>
-          </div>
+              <div className="exm-eyebrow">
+                <span className="exm-live-dot" />
+                ExNihilo v2.3.1 · Local-first sql.js 1.14.2 WebAssembly
+              </div>
 
-          {/* Window Tabs Bar */}
-          <div
-            style={{
-              display: 'flex',
-              gap: '4px',
-              padding: '6px 8px 0 8px',
-              backgroundColor: '#c0c0c0',
-              borderBottom: '1px solid #808080',
-            }}
-          >
-            <button
-              type="button"
-              className={`win95-tab ${activeTab === 'sandbox' ? 'active' : ''}`}
-              onClick={() => setActiveTab('sandbox')}
-            >
-              🌟 The Magic (Live Sandbox)
-            </button>
-            <button
-              type="button"
-              className={`win95-tab ${activeTab === 'architecture' ? 'active' : ''}`}
-              onClick={() => setActiveTab('architecture')}
-            >
-              🏗️ How It Works (Engine Architecture)
-            </button>
-            <button
-              type="button"
-              className={`win95-tab ${activeTab === 'compare' ? 'active' : ''}`}
-              onClick={() => setActiveTab('compare')}
-            >
-              ⚡ Browser vs Local Desktop (16GB RAM)
-            </button>
-            <button
-              type="button"
-              className={`win95-tab ${activeTab === 'download' ? 'active' : ''}`}
-              onClick={() => setActiveTab('download')}
-            >
-              💾 Download Standalone &amp; CLI
-            </button>
-          </div>
+              <h1 className="exm-hero-title">
+                Query anything.<br />
+                <span className="exm-hero-grad">Zero schema required.</span>
+              </h1>
+              <p className="exm-hero-sub">
+                Write real SQL against tables that don&apos;t exist yet. ExNihilo parses your AST, infers foreign keys, synthesizes domain-authentic rows, and executes locally inside your browser or Windows app.
+              </p>
 
-          {/* Tab Content Area */}
-          <div
-            style={{
-              flex: 1,
-              padding: '14px',
-              overflowY: 'auto',
-              backgroundColor: '#c0c0c0',
-            }}
-          >
-            {/* ── TAB 1: LIVE INTERACTIVE SANDBOX ──────────────────────── */}
-            {activeTab === 'sandbox' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {/* Hero Headline Box */}
-                <div
-                  className="win95-inset"
-                  style={{
-                    backgroundColor: '#ffffff',
-                    padding: '10px 14px',
-                    borderLeft: '4px solid #000080',
-                  }}
+              <div className="exm-hero-ctas">
+                <Link href="/download" className="exm-btn exm-btn-primary exm-btn-lg">
+                  <span>Download for Windows</span>
+                  <span>↓</span>
+                </Link>
+                <button
+                  type="button"
+                  className="exm-btn exm-btn-secondary exm-btn-lg"
+                  onClick={() => document.getElementById('exm-sandbox')?.scrollIntoView({ behavior: 'smooth' })}
                 >
-                  <h2 style={{ margin: '0 0 4px 0', fontSize: '15px', color: '#000080' }}>
-                    Stop creating schemas before you write SQL.
-                  </h2>
-                  <p style={{ margin: 0, fontSize: '11px', color: '#333333', lineHeight: '1.45' }}>
-                    In ordinary SQL tools, writing a query against a new table throws{' '}
-                    <code style={{ background: '#f0f0f0', padding: '1px 4px', color: '#800000' }}>
-                      Table &quot;orders&quot; not found
-                    </code>
-                    . ExNihilo 95 reverses the workflow: write your query first, and our parser dynamically infers table structures, data types, foreign key relationships, and generates authentic mock records <strong>in memory in real-time</strong>.
-                  </p>
+                  Try Live SQL Playground <span className="exm-arrow">→</span>
+                </button>
+              </div>
+
+              <div className="exm-hero-meta">
+                <span>● Free &amp; MIT Open Source</span>
+                <span>● No backend or signup</span>
+                <span>● Works completely offline</span>
+                <span>● <code>/</code> opens IDE directly</span>
+              </div>
+
+              {/* Interactive 8-View Real Screenshot Stage */}
+              <div className="exm-stage-shell">
+                <div className="exm-stage-topbar">
+                  <div className="exm-stage-dots" aria-hidden="true">
+                    <i /><i /><i />
+                  </div>
+                  <div className="exm-stage-switcher" role="tablist" aria-label="Product surface views">
+                    {SURFACES.map((s) => (
+                      <button
+                        key={s.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={surface === s.key}
+                        className={`exm-surface-btn ${surface === s.key ? 'active' : ''}`}
+                        onClick={() => setSurface(s.key)}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {/* Preset Selector Buttons */}
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                  {PRESET_QUERIES.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className={`win95-button ${selectedPreset.id === p.id ? 'pressed' : ''}`}
-                      style={{
-                        padding: '4px 10px',
-                        fontSize: '11px',
-                        fontWeight: selectedPreset.id === p.id ? 'bold' : 'normal',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                      }}
-                      onClick={() => handleSelectPreset(p)}
-                    >
-                      <span>{p.icon}</span>
-                      <span>{p.name}</span>
-                    </button>
+                <div className="exm-stage-frame">
+                  {SURFACES.map((s) => (
+                    <img
+                      key={s.key}
+                      src={s.src}
+                      alt={s.alt}
+                      className={surface === s.key ? 'active' : ''}
+                      loading={s.key === 'dark' ? 'eager' : 'lazy'}
+                    />
                   ))}
                 </div>
 
-                {/* Preset Description */}
-                <div style={{ fontSize: '11px', color: '#444' }}>
-                  ℹ️ <em>{selectedPreset.desc}</em>
+                <div className="exm-stage-caption">
+                  <span>{activeSurface.caption}</span>
+                  <span>
+                    Press <span className="exm-kbd">Ctrl+K</span> in Studio
+                  </span>
                 </div>
+              </div>
+            </div>
+          </section>
 
-                {/* Query Editor & Action Strip */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <div
-                    className="win95-inset"
-                    style={{
-                      backgroundColor: '#ffffff',
-                      padding: '8px',
-                      fontFamily: 'var(--w95-mono, monospace)',
-                      fontSize: '12px',
-                      lineHeight: '1.4',
-                      maxHeight: '160px',
-                      overflowY: 'auto',
-                    }}
-                  >
-                    <textarea
-                      value={querySql}
-                      onChange={(e) => setQuerySql(e.target.value)}
-                      style={{
-                        width: '100%',
-                        height: '130px',
-                        border: 'none',
-                        outline: 'none',
-                        resize: 'none',
-                        fontFamily: 'inherit',
-                        fontSize: 'inherit',
-                      }}
-                      spellCheck={false}
-                    />
+          {/* Metrics Strip */}
+          <section className="exm-section exm-section-tight exm-reveal">
+            <div className="exm-metrics-grid">
+              <div>
+                <span className="exm-kicker">Local-First Engine</span>
+                <h2 className="exm-sec-title">Built to test queries in seconds, not spin up containers.</h2>
+                <p className="exm-sec-sub">
+                  Everything runs inside a Web Worker backed by <code>sql.js 1.14.2</code> WebAssembly. Your queries and synthesized tables never leave your machine.
+                </p>
+              </div>
+              <div className="exm-metrics-cards">
+                <div className="exm-metric-card">
+                  <div className="exm-metric-val">130</div>
+                  <div className="exm-metric-lbl">SQL challenges (77 Easy · 50 Med · 3 Hard)</div>
+                </div>
+                <div className="exm-metric-card">
+                  <div className="exm-metric-val">0 bytes</div>
+                  <div className="exm-metric-lbl">Query data sent to any server</div>
+                </div>
+                <div className="exm-metric-card">
+                  <div className="exm-metric-val">4 dialects</div>
+                  <div className="exm-metric-lbl">PostgreSQL, MySQL, SQLite &amp; T-SQL</div>
+                </div>
+                <div className="exm-metric-card">
+                  <div className="exm-metric-val">400 / 400</div>
+                  <div className="exm-metric-lbl">Vitest engine &amp; UI checks passing</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* REAL LIVE SQL PLAYGROUND (wired to sqlWorkerClient) */}
+          <section className="exm-section exm-reveal" id="exm-sandbox">
+            <span className="exm-kicker">Live WebAssembly Sandbox</span>
+            <h2 className="exm-sec-title">Feel zero-schema synthesis right here.</h2>
+            <p className="exm-sec-sub">
+              Edit any query, pick a preset, switch SQL dialects, and click <strong>Run Query</strong> — executed live inside your browser via <code>sql.js 1.14.2</code> WebAssembly with zero backend.
+            </p>
+
+            <div className="exm-playground">
+              <div className="exm-pg-top">
+                <div className="exm-pg-presets">
+                  {(Object.keys(PRESETS) as PresetKey[]).map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`exm-preset-pill ${preset === key ? 'active' : ''}`}
+                      onClick={() => handleSelectPreset(key)}
+                    >
+                      {PRESETS[key].label}
+                    </button>
+                  ))}
+                </div>
+                <div className="exm-dialect-group">
+                  {DIALECT_OPTIONS.map((d) => (
+                    <button
+                      key={d.value}
+                      type="button"
+                      className={`exm-dialect-btn ${dialect === d.value ? 'active' : ''}`}
+                      onClick={() => handleSelectDialect(d.value)}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="exm-pg-body">
+                <div className="exm-pg-editor">
+                  <div className="exm-pg-editor-bar">
+                    <span>query_sandbox.sql</span>
+                    <span>{dialect} · live WASM</span>
                   </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ fontSize: '11px', color: '#555' }}>
-                      Try editing the SQL above or click Run to see the 4-stage pipeline synthesize data!
+                  <textarea
+                    className="exm-pg-textarea"
+                    aria-label="Live SQL playground editor"
+                    spellCheck={false}
+                    value={sqlText}
+                    onChange={(e) => setSqlText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                        e.preventDefault();
+                        void runLiveQuery(sqlText, dialect);
+                      }
+                    }}
+                  />
+                  <div className="exm-pg-runbar">
+                    <div className="exm-pipe-strip">
+                      {['1. AST Parse', '2. Schema Infer', '3. Synthesize', '4. WASM Run'].map((lbl, i) => {
+                        const n = i + 1;
+                        const cls =
+                          pipeStep > n || (!isRunning && pipeStep === 4)
+                            ? 'done'
+                            : pipeStep === n && isRunning
+                            ? 'running'
+                            : '';
+                        return (
+                          <span key={lbl} className={`exm-pipe-step ${cls}`}>
+                            {lbl}
+                          </span>
+                        );
+                      })}
                     </div>
                     <button
                       type="button"
-                      className="win95-button"
-                      style={{
-                        padding: '5px 18px',
-                        fontSize: '12px',
-                        fontWeight: 'bold',
-                        background: '#ffffdf',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                      }}
-                      onClick={handleRunQuery}
-                      disabled={isExecuting}
+                      className="exm-run-btn"
+                      disabled={isRunning}
+                      onClick={() => void runLiveQuery(sqlText, dialect)}
                     >
-                      <span>{isExecuting ? '⏳' : '▶'}</span>
-                      <span>{isExecuting ? 'Synthesizing...' : 'Run Query (Zero Schema)'}</span>
+                      {isRunning ? 'Running…' : '▶ Run Query'}
                     </button>
                   </div>
                 </div>
 
-                {/* 4-Stage Live Pipeline Visualization */}
-                {execPipelineStep > 0 && (
-                  <div
-                    className="win95-inset"
-                    style={{
-                      backgroundColor: '#f7f7f7',
-                      padding: '8px 12px',
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(4, 1fr)',
-                      gap: '8px',
-                      fontSize: '11px',
-                    }}
-                  >
-                    <div
-                      style={{
-                        padding: '6px',
-                        border: '1px solid #d0d0d0',
-                        backgroundColor: execPipelineStep >= 1 ? '#e0f2fe' : '#ffffff',
-                      }}
-                    >
-                      <strong>1. AST Parser</strong>
-                      <div style={{ fontSize: '10px', color: '#666' }}>
-                        {execPipelineStep >= 1 ? '✓ Extracted tables & columns' : 'Pending...'}
-                      </div>
+                <div className="exm-pg-output">
+                  <div className="exm-pg-out-tabs">
+                    <div className="exm-out-tab-group">
+                      {([
+                        ['data', 'Data'],
+                        ['chart', 'Chart'],
+                        ['tables', 'Tables'],
+                      ] as Array<[OutTab, string]>).map(([k, lbl]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          className={`exm-out-tab ${outTab === k ? 'active' : ''}`}
+                          onClick={() => setOutTab(k)}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
                     </div>
-                    <div
-                      style={{
-                        padding: '6px',
-                        border: '1px solid #d0d0d0',
-                        backgroundColor: execPipelineStep >= 2 ? '#e0f2fe' : '#ffffff',
-                      }}
-                    >
-                      <strong>2. Type Inferrer</strong>
-                      <div style={{ fontSize: '10px', color: '#666' }}>
-                        {execPipelineStep >= 2 ? '✓ Deduced types & foreign keys' : 'Pending...'}
-                      </div>
-                    </div>
-                    <div
-                      style={{
-                        padding: '6px',
-                        border: '1px solid #d0d0d0',
-                        backgroundColor: execPipelineStep >= 3 ? '#e0f2fe' : '#ffffff',
-                      }}
-                    >
-                      <strong>3. Synthesizer</strong>
-                      <div style={{ fontSize: '10px', color: '#666' }}>
-                        {execPipelineStep >= 3 ? '✓ Generated domain mock data' : 'Pending...'}
-                      </div>
-                    </div>
-                    <div
-                      style={{
-                        padding: '6px',
-                        border: '1px solid #d0d0d0',
-                        backgroundColor: execPipelineStep >= 4 ? '#dcfce7' : '#ffffff',
-                      }}
-                    >
-                      <strong>4. SQLite WASM</strong>
-                      <div style={{ fontSize: '10px', color: '#666' }}>
-                        {execPipelineStep >= 4 ? '✓ Executed in-memory' : 'Pending...'}
-                      </div>
-                    </div>
+                    <span className="exm-pg-kpi">
+                      {execError
+                        ? 'Error'
+                        : execResult
+                        ? `${execResult.rowCount} rows · ${execResult.executionTimeMs.toFixed(1)} ms`
+                        : 'Initializing WASM…'}
+                    </span>
                   </div>
-                )}
 
-                {/* Results Grid Display */}
-                {executionResult && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <div style={{ fontSize: '11px', fontWeight: 'bold', display: 'flex', justifyContent: 'space-between' }}>
-                      <span>📊 Query Results ({executionResult.rowCount} rows generated on the fly):</span>
-                      <span style={{ color: '#008000' }}>⚡ Execution time: {executionResult.executionTimeMs.toFixed(1)}ms</span>
-                    </div>
+                  <div className="exm-pg-out-body">
+                    {execError && (
+                      <div
+                        style={{
+                          padding: 12,
+                          borderRadius: 12,
+                          background: '#fef2f2',
+                          border: '1px solid #fecaca',
+                          color: '#991b1b',
+                          fontSize: 13,
+                        }}
+                      >
+                        <strong>Execution error:</strong> {execError}
+                      </div>
+                    )}
 
-                    <div
-                      className="win95-inset"
-                      style={{
-                        backgroundColor: '#ffffff',
-                        maxHeight: '160px',
-                        overflow: 'auto',
-                      }}
-                    >
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
+                    {!execError && !execResult && (
+                      <div style={{ color: 'var(--exm-ink-3)', fontSize: 13, padding: 12 }}>
+                        Spinning up local WebAssembly SQLite engine and synthesizing tables…
+                      </div>
+                    )}
+
+                    {!execError && execResult && outTab === 'data' && (
+                      <table className="exm-table">
                         <thead>
-                          <tr style={{ backgroundColor: '#c0c0c0', borderBottom: '2px solid #808080' }}>
-                            {executionResult.columns.map((c) => (
+                          <tr>
+                            {execResult.columns.map((col, idx) => (
                               <th
-                                key={c}
-                                style={{
-                                  padding: '4px 8px',
-                                  textAlign: 'left',
-                                  borderRight: '1px solid #808080',
+                                key={`${col}-${idx}`}
+                                onClick={() => {
+                                  setSortDir(sortCol === idx ? (sortDir === 1 ? -1 : 1) : -1);
+                                  setSortCol(idx);
                                 }}
                               >
-                                {c}
+                                {col}
+                                {sortCol === idx ? (sortDir === 1 ? ' ↑' : ' ↓') : ''}
                               </th>
                             ))}
                           </tr>
                         </thead>
                         <tbody>
-                          {executionResult.rows.map((row, idx) => (
-                            <tr key={idx} style={{ borderBottom: '1px solid #e0e0e0' }}>
-                              {executionResult.columns.map((col) => (
-                                <td key={col} style={{ padding: '3px 8px', borderRight: '1px solid #f0f0f0' }}>
-                                  {String((row as Record<string, any>)[col] ?? 'NULL')}
+                          {sortedRows.map((row, rIdx) => (
+                            <tr key={rIdx}>
+                              {row.map((val, cIdx) => (
+                                <td
+                                  key={cIdx}
+                                  style={{
+                                    fontFamily:
+                                      typeof val === 'number'
+                                        ? 'var(--font-mono), monospace'
+                                        : 'inherit',
+                                  }}
+                                >
+                                  {val === null || val === undefined ? 'NULL' : String(val)}
                                 </td>
                               ))}
                             </tr>
                           ))}
                         </tbody>
                       </table>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+                    )}
 
-            {/* ── TAB 2: HOW IT WORKS (ARCHITECTURE) ────────────────────── */}
-            {activeTab === 'architecture' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '11px', lineHeight: '1.5' }}>
-                <div className="win95-inset" style={{ backgroundColor: '#ffffff', padding: '12px' }}>
-                  <h3 style={{ margin: '0 0 6px 0', fontSize: '13px', color: '#000080' }}>
-                    The ExNihilo Engine: From Nothingness into Relational Tables
-                  </h3>
-                  <p style={{ margin: '0 0 8px 0' }}>
-                    <em>Ex Nihilo</em> is Latin for <em>&quot;Out of nothing&quot;</em>. Traditional SQL clients require a remote connection string, user credentials, database creation, table DDL schemas, and mock data insertion scripts. ExNihilo eliminates all 5 prerequisites.
-                  </p>
-                </div>
+                    {!execError && execResult && outTab === 'chart' && (
+                      chartInfo ? (
+                        <div>
+                          {execResult.rows.slice(0, 10).map((row, i) => {
+                            const val = Number(row[chartInfo.bestNum]) || 0;
+                            const pct = Math.max(4, Math.round((Math.abs(val) / chartInfo.max) * 100));
+                            return (
+                              <div className="exm-bar-row" key={i}>
+                                <div className="exm-bar-head">
+                                  <span>{String(row[chartInfo.labelIdx] ?? `Row ${i + 1}`)}</span>
+                                  <span style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 12 }}>
+                                    {val}
+                                  </span>
+                                </div>
+                                <div className="exm-bar-track">
+                                  <div className="exm-bar-fill" style={{ width: `${pct}%` }} />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div style={{ color: 'var(--exm-ink-3)', fontSize: 13 }}>
+                          Include a numeric column (COUNT, SUM, AVG, etc.) to render a live chart.
+                        </div>
+                      )
+                    )}
 
-                {/* Step-by-Step Flowchart Cards */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
-                  <div className="win95-window" style={{ padding: '10px' }}>
-                    <div style={{ fontWeight: 'bold', color: '#000080', marginBottom: '4px' }}>
-                      1. AST Lexing &amp; Clause Extraction
-                    </div>
-                    <div>
-                      When you write a query, ExNihilo parses the raw SQL string into an Abstract Syntax Tree (AST). It inspects <code>FROM</code>, <code>JOIN</code>, <code>WHERE</code>, and <code>GROUP BY</code> clauses to locate table names and referenced column projections.
-                    </div>
-                  </div>
-
-                  <div className="win95-window" style={{ padding: '10px' }}>
-                    <div style={{ fontWeight: 'bold', color: '#000080', marginBottom: '4px' }}>
-                      2. Contextual Type Inference
-                    </div>
-                    <div>
-                      Columns compared with numbers become integers/floats. Columns compared with ISO strings become timestamps. Foreign key joins (e.g. <code>o.customer_id = c.id</code>) automatically link primary and foreign key domains to ensure join consistency!
-                    </div>
-                  </div>
-
-                  <div className="win95-window" style={{ padding: '10px' }}>
-                    <div style={{ fontWeight: 'bold', color: '#000080', marginBottom: '4px' }}>
-                      3. Authentic Procedural Data Synthesis
-                    </div>
-                    <div>
-                      Rather than placeholder garbage, columns named <code>email</code> get realistic emails; <code>name</code> gets real human names; <code>total</code> gets rounded currency values; <code>status</code> gets valid categorical enums.
-                    </div>
-                  </div>
-
-                  <div className="win95-window" style={{ padding: '10px' }}>
-                    <div style={{ fontWeight: 'bold', color: '#000080', marginBottom: '4px' }}>
-                      4. In-Memory SQLite WebAssembly Virtual Machine
-                    </div>
-                    <div>
-                      The generated tables and rows are compiled and materialized into a real, isolated in-memory SQLite WASM database inside your browser tab. Aggregations, window functions, and subqueries run at native compiled speed.
-                    </div>
-                  </div>
-                </div>
-
-                {/* Dialect Cross-Compilation Banner */}
-                <div className="win95-inset" style={{ backgroundColor: '#ffffdf', padding: '10px' }}>
-                  <strong>🌐 Multi-Dialect Cross-Compiler &amp; Universal Sugar:</strong>
-                  <div style={{ marginTop: '4px' }}>
-                    ExNihilo supports <strong>MySQL, PostgreSQL, SQLite, and Transact-SQL</strong> syntax, transpiling ILIKE, JSON operators (<code>-&gt;</code>, <code>-&gt;&gt;</code>), date arithmetic, NVL/IFNULL, and spatial functions transparently on the fly.
+                    {!execError && execResult && outTab === 'tables' && (
+                      <pre className="exm-ddl-pre">
+                        {`-- Synthesized on demand in this session\nInferred tables: ${
+                          execResult.inferredTables.length > 0
+                            ? execResult.inferredTables.join(', ')
+                            : 'none (reused existing session tables)'
+                        }\nReused tables:   ${
+                          execResult.reusedTables.length > 0
+                            ? execResult.reusedTables.join(', ')
+                            : 'none'
+                        }\n\nOutput columns:\n${execResult.columns.map((c) => `  • ${c}`).join('\n')}`}
+                      </pre>
+                    )}
                   </div>
                 </div>
               </div>
-            )}
+            </div>
+          </section>
 
-            {/* ── TAB 3: BROWSER VS LOCAL DESKTOP (16GB RAM) ────────────── */}
-            {activeTab === 'compare' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '11px' }}>
-                <div className="win95-inset" style={{ backgroundColor: '#ffffff', padding: '10px 14px' }}>
-                  <h3 style={{ margin: '0 0 4px 0', fontSize: '13px', color: '#000080' }}>
-                    Why Install ExNihilo Standalone on Your Machine?
-                  </h3>
-                  <p style={{ margin: 0, color: '#444', lineHeight: '1.4' }}>
-                    While the Web Studio is great for instant query prototyping and learning, web browsers enforce a strict ~50MB WebAssembly memory ceiling. The <strong>ExNihilo Native Desktop Edition</strong> unlocks your physical workstation hardware.
-                  </p>
+          {/* Feature Split: Interactive Instant Insights */}
+          <section className="exm-section exm-reveal">
+            <div className="exm-split">
+              <div>
+                <span className="exm-kicker">Instant Insights</span>
+                <h2 className="exm-sec-title">Go from SQL rows to clarity in one click.</h2>
+                <p className="exm-sec-sub">
+                  Toggle the live widget right here between an interactive <strong>Donut chart</strong>, animated <strong>Bars</strong>, logical <strong>Execution Steps</strong>, or a real Studio capture.
+                </p>
+                <ul className="exm-check-list">
+                  <li><span className="exm-check-ic">✓</span><span>Live row filtering, column sorting, and one-click CSV, Markdown, JSONL, and SQL export.</span></li>
+                  <li><span className="exm-check-ic">✓</span><span>Delete specific tables from Explorer hover actions or Data view with safe confirmation.</span></li>
+                  <li><span className="exm-check-ic">✓</span><span>Domain-aware synthesis generates correlated columns and foreign keys automatically.</span></li>
+                </ul>
+              </div>
+              <InteractiveInsightsWidget />
+            </div>
+          </section>
+
+          {/* Feature Split: Interactive Deep-Dive SQL Noir Case Studies */}
+          <section className="exm-section exm-reveal">
+            <div className="exm-split reverse">
+              <InteractiveNoirWidget selectedId={selectedNoirId} />
+              <div>
+                <span className="exm-kicker">Deep-Dive Case Studies</span>
+                <h2 className="exm-sec-title">Solve mysteries with real forensic SQL.</h2>
+                <p className="exm-sec-sub">
+                  Select any case below to load its forensic tables and reveal a clue query — or toggle straight to the real SQL Noir screenshot.
+                </p>
+                <div className="exm-case-list">
+                  {NOIR_CASES.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`exm-case-item ${selectedNoirId === c.id ? 'active' : ''}`}
+                      onClick={() => setSelectedNoirId(c.id)}
+                    >
+                      <div>
+                        <strong>{c.title}</strong>
+                        <span>{c.sub}</span>
+                      </div>
+                      <span className={`exm-tag ${c.tone}`}>{c.badge}</span>
+                    </button>
+                  ))}
                 </div>
+              </div>
+            </div>
+          </section>
 
-                {/* Comparison Matrix Table */}
-                <div className="win95-inset" style={{ backgroundColor: '#ffffff', overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
-                    <thead>
-                      <tr style={{ backgroundColor: '#c0c0c0', borderBottom: '2px solid #808080' }}>
-                        <th style={{ padding: '6px 10px', textAlign: 'left', width: '25%' }}>Capability</th>
-                        <th style={{ padding: '6px 10px', textAlign: 'left', width: '37%' }}>🌐 In-Browser Web Studio</th>
-                        <th style={{ padding: '6px 10px', textAlign: 'left', width: '38%', backgroundColor: '#ffffdf' }}>
-                          💾 Native Desktop Edition
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr style={{ borderBottom: '1px solid #e0e0e0' }}>
-                        <td style={{ padding: '6px 10px', fontWeight: 'bold' }}>Memory Allocation</td>
-                        <td style={{ padding: '6px 10px' }}>50 MB (Browser WASM sandbox limit)</td>
-                        <td style={{ padding: '6px 10px', backgroundColor: '#ffffdf', fontWeight: 'bold', color: '#008000' }}>
-                          Up to 16 GB+ RAM (Full Physical Memory)
-                        </td>
-                      </tr>
-                      <tr style={{ borderBottom: '1px solid #e0e0e0' }}>
-                        <td style={{ padding: '6px 10px', fontWeight: 'bold' }}>Max Processable Rows</td>
-                        <td style={{ padding: '6px 10px' }}>~10,000 synthetic rows</td>
-                        <td style={{ padding: '6px 10px', backgroundColor: '#ffffdf', fontWeight: 'bold', color: '#008000' }}>
-                          10,000,000+ rows (Multi-Million Records)
-                        </td>
-                      </tr>
-                      <tr style={{ borderBottom: '1px solid #e0e0e0' }}>
-                        <td style={{ padding: '6px 10px', fontWeight: 'bold' }}>Local File System Mounts</td>
-                        <td style={{ padding: '6px 10px' }}>Virtual Drive / Browser File Picker</td>
-                        <td style={{ padding: '6px 10px', backgroundColor: '#ffffdf', fontWeight: 'bold', color: '#008000' }}>
-                          Direct disk access (Mount .csv, .parquet, .db)
-                        </td>
-                      </tr>
-                      <tr style={{ borderBottom: '1px solid #e0e0e0' }}>
-                        <td style={{ padding: '6px 10px', fontWeight: 'bold' }}>Offline Guarantee</td>
-                        <td style={{ padding: '6px 10px' }}>100% Offline (Once PWA cached)</td>
-                        <td style={{ padding: '6px 10px', backgroundColor: '#ffffdf', fontWeight: 'bold', color: '#008000' }}>
-                          100% Offline Standalone Binary (Zero Internet)
-                        </td>
-                      </tr>
-                      <tr style={{ borderBottom: '1px solid #e0e0e0' }}>
-                        <td style={{ padding: '6px 10px', fontWeight: 'bold' }}>Telemetry &amp; Privacy</td>
-                        <td style={{ padding: '6px 10px' }}>Zero query logging / private browser tab</td>
-                        <td style={{ padding: '6px 10px', backgroundColor: '#ffffdf', fontWeight: 'bold', color: '#008000' }}>
-                          Zero network sockets opened / air-gapped safe
-                        </td>
-                      </tr>
-                      <tr>
-                        <td style={{ padding: '6px 10px', fontWeight: 'bold' }}>CLI Batch Processing</td>
-                        <td style={{ padding: '6px 10px' }}>Not Available</td>
-                        <td style={{ padding: '6px 10px', backgroundColor: '#ffffdf', fontWeight: 'bold', color: '#008000' }}>
-                          <code>exnihilo-sql query.sql --export csv</code>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
+          {/* Feature Split: Interactive PvP Duels & 130 Challenges */}
+          <section className="exm-section exm-reveal">
+            <div className="exm-split">
+              <div>
+                <span className="exm-kicker">Competitive Arena</span>
+                <h2 className="exm-sec-title">PvP duels, 130 coding challenges &amp; mock interviews.</h2>
+                <p className="exm-sec-sub">
+                  Try the live <strong>PvP Race simulator</strong> or browse challenge difficulty tiers right inside the widget — built on the same local WebAssembly grader.
+                </p>
+                <div className="exm-case-list">
+                  <div className="exm-case-item" style={{ cursor: 'default' }}>
+                    <div>
+                      <strong>Real-Time PvP Duels</strong>
+                      <span>Instant shareable rooms, live match status &amp; head-to-head grading</span>
+                    </div>
+                    <span className="exm-tag emerald">Multiplayer</span>
+                  </div>
+                  <div className="exm-case-item" style={{ cursor: 'default' }}>
+                    <div>
+                      <strong>SQL Coding Challenges</strong>
+                      <span>77 Easy · 50 Medium · 3 Hard graded deterministically</span>
+                    </div>
+                    <span className="exm-tag">130 Total</span>
+                  </div>
+                  <div className="exm-case-item" style={{ cursor: 'default' }}>
+                    <div>
+                      <strong>Mock Technical Interviews</strong>
+                      <span>Timed drills covering CTEs, window functions &amp; cohorts</span>
+                    </div>
+                    <span className="exm-tag amber">Interview Ready</span>
+                  </div>
                 </div>
+              </div>
+              <InteractiveArenaWidget />
+            </div>
+          </section>
 
-                <div style={{ display: 'flex', justifyContent: 'center', paddingTop: '6px' }}>
-                  <Link
-                    href="/download"
-                    className="win95-button"
-                    style={{
-                      padding: '6px 20px',
-                      fontSize: '12px',
-                      fontWeight: 'bold',
-                      textDecoration: 'none',
-                      color: '#000',
-                    }}
-                  >
-                    💾 Go to Desktop Download Station
+          {/* Feature Split: Interactive Live Theme Mini-Workbench */}
+          <section className="exm-section exm-reveal">
+            <div className="exm-split reverse">
+              <InteractiveThemeWidget />
+              <div>
+                <span className="exm-kicker">Built to Feel Native</span>
+                <h2 className="exm-sec-title">Your editor, your rules, your theme.</h2>
+                <p className="exm-sec-sub">
+                  Click any theme tab on the live mini-workbench to watch syntax colors, surfaces, and chrome morph instantly — with zero layout jump in Settings.
+                </p>
+                <ul className="exm-check-list">
+                  <li><span className="exm-check-ic">✓</span><span>Flush tabs, split side-by-side editor (<code>Ctrl+\</code>), Explorer history &amp; Command Palette (<code>Ctrl+K</code>).</span></li>
+                  <li><span className="exm-check-ic">✓</span><span>Modular Extensions Marketplace &amp; on-device encrypted BYOK Gemini Copilot.</span></li>
+                  <li><span className="exm-check-ic">✓</span><span>Native Windows <code>.exe</code> with built-in top-bar auto-updates and curved 20px glass-slab chrome.</span></li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          {/* Practice Summary Strip */}
+          <section className="exm-section exm-reveal">
+            <div style={{ textAlign: 'center', maxWidth: 640, margin: '0 auto' }}>
+              <span className="exm-kicker">Everything In One Studio</span>
+              <h2 className="exm-sec-title">Learn, investigate, compete &amp; ship offline.</h2>
+              <p className="exm-sec-sub" style={{ margin: '0 auto' }}>
+                Every mode shares the same local WebAssembly engine, modern Studio typography, and instant Dark / Light parity.
+              </p>
+            </div>
+            <div className="exm-practice-grid">
+              <div className="exm-practice-card">
+                <div className="exm-practice-num">01 · FORENSICS</div>
+                <h3>SQL Noir Cases</h3>
+                <p>3 deep-dive mystery investigations with multi-table clues, evidence logs, and forensic timelines.</p>
+              </div>
+              <div className="exm-practice-card">
+                <div className="exm-practice-num">02 · CHALLENGES</div>
+                <h3>130 SQL Drills</h3>
+                <p>Easy to Expert challenges graded deterministically against live SQLite reference outputs.</p>
+              </div>
+              <div className="exm-practice-card">
+                <div className="exm-practice-num">03 · HEAD-TO-HEAD</div>
+                <h3>PvP Duels</h3>
+                <p>Challenge friends in live shareable rooms with synchronized timers and instant result verification.</p>
+              </div>
+              <div className="exm-practice-card">
+                <div className="exm-practice-num">04 · AI COPILOT</div>
+                <h3>BYOK Gemini</h3>
+                <p>Generate, explain, and debug SQL queries using your own encrypted API key stored on-device.</p>
+              </div>
+            </div>
+          </section>
+
+          {/* Mobile Pocket Dual Showcase */}
+          <section className="exm-section exm-reveal">
+            <div className="exm-split">
+              <div>
+                <span className="exm-kicker">ExNihilo Pocket</span>
+                <h2 className="exm-sec-title">Full SQL power, right in your pocket.</h2>
+                <p className="exm-sec-sub">
+                  Our conversational mobile workbench pairs the speed of chat with real SQLite execution, inline scrollable result cards, dry-run verified Copilot, and Obsidian Dark + Warm Paper Light parity.
+                </p>
+                <div className="exm-hero-ctas" style={{ justifyContent: 'flex-start', marginTop: 24, marginBottom: 0 }}>
+                  <Link href="/download" className="exm-btn exm-btn-primary">
+                    Install Mobile PWA <span className="exm-arrow">→</span>
                   </Link>
-                </div>
-              </div>
-            )}
-
-            {/* ── TAB 4: DOWNLOAD STATION & CLI ─────────────────────────── */}
-            {activeTab === 'download' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '11px' }}>
-                <div className="win95-inset" style={{ backgroundColor: '#ffffff', padding: '12px' }}>
-                  <h3 style={{ margin: '0 0 6px 0', fontSize: '14px', color: '#000080' }}>
-                    ExNihilo 95 Offline PWA &amp; Starter Depot
-                  </h3>
-                  <p style={{ margin: 0, color: '#444' }}>
-                    ExNihilo 95 is an in-browser WebAssembly application that installs directly to your workstation or phone as a native Progressive Web App (PWA) with zero network dependencies.
-                  </p>
-                </div>
-
-                {/* 3 OS Download Cards */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
-                  {/* Windows Card */}
-                  <div
-                    className="win95-window"
-                    style={{
-                      padding: '12px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      textAlign: 'center',
-                      gap: '8px',
-                    }}
-                  >
-                    <span style={{ fontSize: '36px' }}>🪟</span>
-                    <strong>Windows Desktop</strong>
-                    <div style={{ fontSize: '10px', color: '#666' }}>Windows 95, 10, 11 (PWA)</div>
-                    <div style={{ fontSize: '10px', color: '#888' }}>Zero-Config • Standalone Window</div>
-                    <div style={{ marginTop: 'auto', width: '100%' }}>
-                      <PWAInstallButton label="Install on Windows" style={{ width: '100%', justifyContent: 'center' }} />
-                    </div>
-                  </div>
-
-                  {/* macOS Card */}
-                  <div
-                    className="win95-window"
-                    style={{
-                      padding: '12px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      textAlign: 'center',
-                      gap: '8px',
-                    }}
-                  >
-                    <span style={{ fontSize: '36px' }}>🍏</span>
-                    <strong>macOS Universal</strong>
-                    <div style={{ fontSize: '10px', color: '#666' }}>Apple Silicon &amp; Intel</div>
-                    <div style={{ fontSize: '10px', color: '#888' }}>PWA / Add to Dock</div>
-                    <div style={{ marginTop: 'auto', width: '100%' }}>
-                      <PWAInstallButton label="Install on macOS" style={{ width: '100%', justifyContent: 'center' }} />
-                    </div>
-                  </div>
-
-                  {/* Linux Card */}
-                  <div
-                    className="win95-window"
-                    style={{
-                      padding: '12px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      textAlign: 'center',
-                      gap: '8px',
-                    }}
-                  >
-                    <span style={{ fontSize: '36px' }}>🐧</span>
-                    <strong>Linux &amp; ChromeOS</strong>
-                    <div style={{ fontSize: '10px', color: '#666' }}>Ubuntu, Debian, Fedora, Arch</div>
-                    <div style={{ fontSize: '10px', color: '#888' }}>Desktop App Launcher</div>
-                    <div style={{ marginTop: 'auto', width: '100%' }}>
-                      <PWAInstallButton label="Install on Linux" style={{ width: '100%', justifyContent: 'center' }} />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Instant CLI Terminal Strip */}
-                <div
-                  className="win95-inset"
-                  style={{
-                    backgroundColor: '#000000',
-                    color: '#00ff00',
-                    padding: '10px 14px',
-                    fontFamily: 'monospace',
-                    fontSize: '12px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <div>
-                    <span style={{ color: '#888' }}>$ </span>
-                    <span>git clone https://github.com/Mrityunjai-hue/exnihilo-95.git</span>
-                    <span style={{ color: '#aaa', marginLeft: '12px', fontSize: '11px' }}>
-                      # Run offline local studio
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="win95-button"
-                    style={{ fontSize: '10px', padding: '2px 8px', color: '#000' }}
-                    onClick={handleCopyCli}
-                  >
-                    {copiedCli ? '✓ Copied' : '📋 Copy'}
+                  <button type="button" className="exm-btn exm-btn-secondary" onClick={() => switchTab('architecture')}>
+                    Explore Engine
                   </button>
                 </div>
               </div>
-            )}
-          </div>
-
-          {/* Window Footer Action Status */}
-          <div
-            style={{
-              padding: '8px 14px',
-              backgroundColor: '#c0c0c0',
-              borderTop: '2px solid #808080',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              fontSize: '11px',
-            }}
-          >
-            <div style={{ color: '#555' }}>
-              ExNihilo 95 • Built by{' '}
-              <a href="https://github.com/Mrityunjai-hue" target="_blank" rel="noopener noreferrer" style={{ color: '#000080', fontWeight: 'bold' }}>
-                Mrityunjai
-              </a>
+              <div className="exm-mobile-duo">
+                <div className="exm-phone">
+                  <img src="/showcase/mobile_live_01_dark_sql.png" alt="ExNihilo Pocket Obsidian Dark mode" loading="lazy" />
+                </div>
+                <div className="exm-phone">
+                  <img src="/showcase/mobile_live_03_light_sql.png" alt="ExNihilo Pocket Warm Paper Light mode" loading="lazy" />
+                </div>
+              </div>
             </div>
+          </section>
 
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <Link href="/download" className="win95-button" style={{ padding: '3px 12px', textDecoration: 'none', color: '#000' }}>
-                💾 Download Desktop
+          {/* Closing CTA */}
+          <section className="exm-section exm-reveal" style={{ textAlign: 'center' }}>
+            <h2 className="exm-sec-title">Ready to open ExNihilo?</h2>
+            <p className="exm-sec-sub" style={{ margin: '0 auto 28px' }}>
+              The root URL (<code>/</code>) launches the full SQL Studio instantly. Or install the native Windows desktop app for offline speed.
+            </p>
+            <div className="exm-hero-ctas" style={{ marginBottom: 0 }}>
+              <Link href="/" className="exm-btn exm-btn-primary exm-btn-lg">
+                Open Studio (/) <span className="exm-arrow">→</span>
               </Link>
-              <Link
-                href="/"
-                className="win95-button"
-                style={{
-                  padding: '3px 16px',
-                  fontWeight: 'bold',
-                  background: '#ffffdf',
-                  textDecoration: 'none',
-                  color: '#000',
-                }}
-              >
-                🚀 Open Web Studio 95
+              <Link href="/download" className="exm-btn exm-btn-secondary exm-btn-lg">
+                Download v2.3.1 (.exe)
               </Link>
             </div>
-          </div>
-        </div>
-      </main>
+          </section>
+        </main>
+      )}
 
-      {/* Windows 95 Taskbar */}
-      <footer
-        className="win95-taskbar"
-        style={{
-          height: '28px',
-          backgroundColor: '#c0c0c0',
-          borderTop: '2px solid #ffffff',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '2px 4px',
-          boxSizing: 'border-box',
-          zIndex: 10,
+      {/* ==================== ARCHITECTURE ==================== */}
+      {activeTab === 'architecture' && (
+        <main className="exm-page-enter">
+          <section className="exm-section" style={{ borderTop: 0, paddingTop: 58 }}>
+            <span className="exm-kicker">Under The Hood</span>
+            <h1 className="exm-sec-title">How zero-schema execution actually works.</h1>
+            <p className="exm-sec-sub">
+              Click any stage in the pipeline below to inspect the exact engine module and transformed representation powering ExNihilo.
+            </p>
+
+            <div className="exm-arch-grid">
+              {ARCH_STAGES.map((s, i) => (
+                <button
+                  key={s.idx}
+                  type="button"
+                  className={`exm-arch-node ${archIdx === i ? 'active' : ''}`}
+                  onClick={() => setArchIdx(i)}
+                >
+                  <div className="exm-arch-idx">{s.idx}</div>
+                  <h3>{s.title}</h3>
+                  <p>{s.short}</p>
+                </button>
+              ))}
+            </div>
+
+            <div className="exm-arch-detail">
+              <div>
+                <span className="exm-kicker">{stage.kicker}</span>
+                <h2 style={{ fontSize: 26, margin: '0 0 12px', letterSpacing: '-0.03em' }}>{stage.title}</h2>
+                <p style={{ margin: '0 0 18px', color: '#9ca3af', fontSize: 15, lineHeight: 1.65 }}>{stage.desc}</p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {stage.files.map((f) => (
+                    <code
+                      key={f}
+                      style={{
+                        background: 'rgba(255,255,255,0.08)',
+                        padding: '4px 9px',
+                        borderRadius: 8,
+                        fontSize: 11.5,
+                        color: '#93c5fd',
+                      }}
+                    >
+                      {f}
+                    </code>
+                  ))}
+                </div>
+              </div>
+              <pre>{stage.code}</pre>
+            </div>
+
+            <div className="exm-practice-grid" style={{ marginTop: 28 }}>
+              <div className="exm-practice-card">
+                <div className="exm-practice-num">SAFETY</div>
+                <h3>Web Worker Isolation</h3>
+                <p>Queries execute off the main UI thread so heavy aggregations never freeze editor typing.</p>
+              </div>
+              <div className="exm-practice-card">
+                <div className="exm-practice-num">PRIVACY</div>
+                <h3>Zero Telemetry Payload</h3>
+                <p>No SQL, rows, or API keys ever touch a remote database. Keys stay encrypted locally.</p>
+              </div>
+              <div className="exm-practice-card">
+                <div className="exm-practice-num">EXPLAIN</div>
+                <h3>Visual Execution Steps</h3>
+                <p><code>logical_stepper.ts</code> traces FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY.</p>
+              </div>
+              <div className="exm-practice-card">
+                <div className="exm-practice-num">RECOVERY</div>
+                <h3>Safe Error Boundaries</h3>
+                <p>Clamped CodeMirror error marks and one-click tab reset protect users from editor crashes.</p>
+              </div>
+            </div>
+          </section>
+        </main>
+      )}
+
+      {/* ==================== COMPARE ==================== */}
+      {activeTab === 'compare' && (
+        <main className="exm-page-enter">
+          <section className="exm-section" style={{ borderTop: 0, paddingTop: 58 }}>
+            <span className="exm-kicker">Why ExNihilo</span>
+            <h1 className="exm-sec-title">Built for instant iteration, not setup friction.</h1>
+            <p className="exm-sec-sub">
+              Filter the capability matrix to compare ExNihilo against Docker Postgres containers and online SQL fiddles.
+            </p>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '24px 0 20px' }}>
+              {([
+                ['all', 'All Capabilities'],
+                ['speed', 'Speed & Setup'],
+                ['privacy', 'Offline & Privacy'],
+                ['learning', 'Learning & Insights'],
+              ] as const).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`exm-preset-pill ${compareCat === k ? 'active' : ''}`}
+                  onClick={() => setCompareCat(k)}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+
+            <div className="exm-compare-wrap">
+              <table className="exm-compare-tbl">
+                <thead>
+                  <tr>
+                    <th>Capability</th>
+                    <th className="ex-col">ExNihilo</th>
+                    <th>Docker + Postgres</th>
+                    <th>Online SQL Fiddles</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {compareFiltered.map((r) => (
+                    <tr key={r.feat}>
+                      <td style={{ fontWeight: 500 }}>{r.feat}</td>
+                      <td className="ex-col">
+                        <span className={r.ex[0] ? 'exm-badge-yes' : 'exm-badge-no'}>
+                          {r.ex[0] ? '✓' : '—'} {r.ex[1]}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={r.docker[0] ? 'exm-badge-yes' : 'exm-badge-no'}>
+                          {r.docker[0] ? '✓' : '—'} {r.docker[1]}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={r.fiddle[0] ? 'exm-badge-yes' : 'exm-badge-no'}>
+                          {r.fiddle[0] ? '✓' : '—'} {r.fiddle[1]}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </main>
+      )}
+
+      <MarketingFooter
+        onReplayLogo={() => {
+          switchTab('overview');
+          setReplayToken((n) => n + 1);
         }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <Link
-            href="/"
-            className="win95-button win95-start-btn"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '2px 6px',
-              textDecoration: 'none',
-              color: '#000',
-              fontWeight: 'bold',
-            }}
-          >
-            <ExNihiloLogo size={14} showText={false} />
-            <span>Start</span>
-          </Link>
-
-          <div
-            className="win95-task-tab active"
-            style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '2px 8px', fontSize: '11px' }}
-          >
-            <span>✨</span>
-            <span>ExNihilo 95 Showcase</span>
-          </div>
-        </div>
-
-        <div className="win95-systray" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '2px 6px' }}>
-          <span title="Dial-Up Status: 28,800 bps Connected" style={{ fontSize: '11px' }}>
-            📟
-          </span>
-          <span style={{ borderLeft: '1px solid #808080', height: '12px' }} />
-          <span style={{ fontSize: '11px' }}>{timeStr || '12:00 PM'}</span>
-        </div>
-      </footer>
+        reduceMotion={reduceMotion}
+        onToggleMotion={() => setReduceMotion((v) => !v)}
+      />
     </div>
   );
 }
