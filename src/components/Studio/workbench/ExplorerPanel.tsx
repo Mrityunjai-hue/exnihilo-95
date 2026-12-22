@@ -15,7 +15,7 @@ import type { QueryHistoryEntry } from '../../../extensions/types';
 import type { SavedSnippet } from '../../../hooks/useSnippetsStorage';
 import type { ProSnippetItem } from '../../../extensions/packs/snippetsPackPro';
 import { TablesArtifactIcon } from '../../Brand/ExIcons';
-import { StudioAccordionSection, StudioInput } from '../ui';
+import { StudioAccordionSection, StudioContextMenu, StudioInput, type StudioContextMenuItem } from '../ui';
 
 function shortType(raw?: string): string {
   const t = (raw || 'text').toLowerCase();
@@ -41,6 +41,8 @@ export interface ExplorerPanelProps {
   expandedTable: string | null;
   onToggleTable: (name: string | null) => void;
   onQueryTable: (tableName: string) => void;
+  onDropTable?: (table: TableEntryDTO) => void;
+  onNotice?: (msg: string) => void;
   onOpenErd: () => void;
   erdEnabled: boolean;
   history: QueryHistoryEntry[];
@@ -59,6 +61,8 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
   expandedTable,
   onToggleTable,
   onQueryTable,
+  onDropTable,
+  onNotice,
   onOpenErd,
   erdEnabled,
   history,
@@ -71,6 +75,36 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
   onOpenMarketplaceSnippets,
 }) => {
   const [filter, setFilter] = useState('');
+  const [tableMenu, setTableMenu] = useState<{ x: number; y: number; table: TableEntryDTO } | null>(null);
+
+  const buildTableMenu = (tbl: TableEntryDTO): StudioContextMenuItem[] => [
+    { id: 'query', label: 'Query Table (LIMIT 50)', onSelect: () => onQueryTable(tbl.tableName) },
+    {
+      id: 'copy-name',
+      label: 'Copy Table Name',
+      onSelect: () => {
+        navigator.clipboard?.writeText(tbl.tableName);
+        onNotice?.(`Copied "${tbl.tableName}"`);
+      },
+    },
+    {
+      id: 'copy-drop',
+      label: 'Copy DROP TABLE SQL',
+      onSelect: () => {
+        navigator.clipboard?.writeText(`DROP TABLE IF EXISTS "${tbl.tableName}";`);
+        onNotice?.(`Copied DROP TABLE SQL for "${tbl.tableName}"`);
+      },
+    },
+    ...(onDropTable
+      ? [{
+          id: 'drop',
+          label: 'Delete Table…',
+          danger: true,
+          dividerBefore: true,
+          onSelect: () => onDropTable(tbl),
+        }]
+      : []),
+  ];
 
   const filteredTables = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -118,29 +152,57 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
           ) : (
             filteredTables.map((t) => {
               const isOpen = expandedTable === t.tableName;
-              const count = t.rowCount ?? t.columns.length;
+              const count = t.rowCount ?? 0;
               return (
                 <div key={t.tableName} className="ex-tree-group">
-                  <button
-                    type="button"
-                    className="ex-tree-item"
-                    data-active={isOpen ? 'true' : 'false'}
-                    onClick={() => onToggleTable(isOpen ? null : t.tableName)}
-                    onDoubleClick={() => onQueryTable(t.tableName)}
-                    title="Click to inspect · Double-click to query"
+                  <div
+                    className="ex-tree-row"
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setTableMenu({ x: e.clientX, y: e.clientY, table: t });
+                    }}
                   >
-                    <span className="ex-tree-label">
-                      <span className="ex-tree-chevron" aria-hidden="true">
-                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                          {isOpen ? <path d="m6 9 6 6 6-6" /> : <path d="m9 6 6 6-6 6" />}
+                    <button
+                      type="button"
+                      className="ex-tree-item"
+                      data-active={isOpen ? 'true' : 'false'}
+                      onClick={() => onToggleTable(isOpen ? null : t.tableName)}
+                      onDoubleClick={() => onQueryTable(t.tableName)}
+                      title="Click to inspect · Double-click to query · Right-click for actions"
+                    >
+                      <span className="ex-tree-label">
+                        <span className="ex-tree-chevron" aria-hidden="true">
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            {isOpen ? <path d="m6 9 6 6 6-6" /> : <path d="m9 6 6 6-6 6" />}
+                          </svg>
+                        </span>
+                        <TablesArtifactIcon size={13} />
+                        <span className="ex-tree-name">
+                          {t.tableName} <span className="ex-tree-paren">({count})</span>
+                        </span>
+                      </span>
+                    </button>
+                    {onDropTable && (
+                      <button
+                        type="button"
+                        className="ex-tree-del"
+                        aria-label={`Delete table ${t.tableName}`}
+                        title={`Delete table ${t.tableName}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDropTable(t);
+                        }}
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M3 6h18" />
+                          <path d="M8 6V4h8v2" />
+                          <path d="M19 6l-1 14H6L5 6" />
+                          <line x1="10" y1="11" x2="10" y2="17" />
+                          <line x1="14" y1="11" x2="14" y2="17" />
                         </svg>
-                      </span>
-                      <TablesArtifactIcon size={13} />
-                      <span className="ex-tree-name">
-                        {t.tableName} <span className="ex-tree-paren">({count})</span>
-                      </span>
-                    </span>
-                  </button>
+                      </button>
+                    )}
+                  </div>
                   {isOpen && (
                     <div className="ex-tree-children">
                       {t.columns.map((c) => {
@@ -279,6 +341,15 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
             <span>Visual ERD</span>
           </button>
         </div>
+      )}
+
+      {tableMenu && (
+        <StudioContextMenu
+          x={tableMenu.x}
+          y={tableMenu.y}
+          items={buildTableMenu(tableMenu.table)}
+          onClose={() => setTableMenu(null)}
+        />
       )}
     </aside>
   );

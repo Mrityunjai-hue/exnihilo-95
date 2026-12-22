@@ -29,6 +29,7 @@ export interface StudioDataViewProps {
   onLoadWorld: (world: StarterWorld) => void;
   onTriggerImport: () => void;
   onQueryTable: (tableName: string) => void;
+  onDropTable?: (table: TableEntryDTO) => void;
   onRefreshCatalog: () => void;
   onNotice: (msg: string) => void;
 }
@@ -39,6 +40,7 @@ export const StudioDataView: React.FC<StudioDataViewProps> = ({
   onLoadWorld,
   onTriggerImport,
   onQueryTable,
+  onDropTable,
   onRefreshCatalog,
   onNotice,
 }) => {
@@ -166,30 +168,39 @@ export const StudioDataView: React.FC<StudioDataViewProps> = ({
             </StudioCard>
           ) : (
             <StudioCard padded={false}>
-              <table className="ex-table">
-                <thead>
-                  <tr>
-                    <th>Table</th>
-                    <th className="is-num">Columns</th>
-                    <th className="is-num">Rows</th>
-                    <th className="is-num">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tables.map((t) => (
-                    <tr key={t.tableName}>
-                      <td style={{ fontWeight: 500, color: 'var(--ex-text-primary)' }}>{t.tableName}</td>
-                      <td className="is-num">{t.columns.length}</td>
-                      <td className="is-num">{t.rowCount ?? 0}</td>
-                      <td className="is-num">
-                        <StudioButton size="sm" variant="ghost" onClick={() => onQueryTable(t.tableName)}>
-                          Open in Studio
-                        </StudioButton>
-                      </td>
+              <div className="ex-table-scroll-x">
+                <table className="ex-table">
+                  <thead>
+                    <tr>
+                      <th>Table</th>
+                      <th className="is-num">Columns</th>
+                      <th className="is-num">Rows</th>
+                      <th className="is-num">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {tables.map((t) => (
+                      <tr key={t.tableName}>
+                        <td style={{ fontWeight: 500, color: 'var(--ex-text-primary)' }}>{t.tableName}</td>
+                        <td className="is-num">{t.columns.length}</td>
+                        <td className="is-num">{t.rowCount ?? 0}</td>
+                        <td className="is-num">
+                          <div style={{ display: 'inline-flex', gap: 6 }}>
+                            <StudioButton size="sm" variant="ghost" onClick={() => onQueryTable(t.tableName)}>
+                              Open in Studio
+                            </StudioButton>
+                            {onDropTable && (
+                              <StudioButton size="sm" variant="danger" onClick={() => onDropTable(t)}>
+                                Delete
+                              </StudioButton>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </StudioCard>
           )}
         </section>
@@ -213,35 +224,37 @@ export const StudioDataView: React.FC<StudioDataViewProps> = ({
             <div style={{ fontSize: 12.5, color: 'var(--ex-text-muted)' }}>No checkpoints saved yet.</div>
           ) : (
             <StudioCard padded={false}>
-              <table className="ex-table">
-                <thead>
-                  <tr>
-                    <th>Snapshot</th>
-                    <th>Created</th>
-                    <th className="is-num">Tables</th>
-                    <th className="is-num">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {snapshots.map((s) => (
-                    <tr key={s.id}>
-                      <td style={{ fontWeight: 500, color: 'var(--ex-text-primary)' }}>{s.name}</td>
-                      <td style={{ color: 'var(--ex-text-muted)' }}>{new Date(s.timestamp).toLocaleString()}</td>
-                      <td className="is-num">{s.tablesCount}</td>
-                      <td className="is-num">
-                        <div style={{ display: 'inline-flex', gap: 6 }}>
-                          <StudioButton size="sm" variant="secondary" onClick={() => handleRestore(s)} disabled={busy}>
-                            Restore
-                          </StudioButton>
-                          <StudioButton size="sm" variant="ghost" onClick={() => handleDeleteSnap(s)}>
-                            Delete
-                          </StudioButton>
-                        </div>
-                      </td>
+              <div className="ex-table-scroll-x">
+                <table className="ex-table">
+                  <thead>
+                    <tr>
+                      <th>Snapshot</th>
+                      <th>Created</th>
+                      <th className="is-num">Tables</th>
+                      <th className="is-num">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {snapshots.map((s) => (
+                      <tr key={s.id}>
+                        <td style={{ fontWeight: 500, color: 'var(--ex-text-primary)' }}>{s.name}</td>
+                        <td style={{ color: 'var(--ex-text-muted)' }}>{new Date(s.timestamp).toLocaleString()}</td>
+                        <td className="is-num">{s.tablesCount}</td>
+                        <td className="is-num">
+                          <div style={{ display: 'inline-flex', gap: 6 }}>
+                            <StudioButton size="sm" variant="secondary" onClick={() => handleRestore(s)} disabled={busy}>
+                              Restore
+                            </StudioButton>
+                            <StudioButton size="sm" variant="ghost" onClick={() => handleDeleteSnap(s)}>
+                              Delete
+                            </StudioButton>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </StudioCard>
           )}
         </section>

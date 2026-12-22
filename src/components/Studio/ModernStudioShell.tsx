@@ -56,6 +56,7 @@ import {
   StudioButton,
   StudioDropdown,
   StudioEmptyState,
+  StudioModal,
   StudioRailItem,
   StudioTabs,
   StudioToast,
@@ -158,6 +159,8 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
   const [isTranslateOpen, setIsTranslateOpen] = useState<boolean>(false);
   const [isShareOpen, setIsShareOpen] = useState<boolean>(false);
+  const [tableToDrop, setTableToDrop] = useState<TableEntryDTO | null>(null);
+  const [isDroppingTable, setIsDroppingTable] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [settingsSection, setSettingsSection] = useState<StudioSettingsSection>('general');
 
@@ -632,6 +635,29 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
       flashNotice('Database memory reset', 'success');
     } catch (err) {
       flashNotice(err instanceof Error ? err.message : 'Reset failed', 'danger');
+    }
+  };
+
+  const handleConfirmDropTable = async () => {
+    if (!tableToDrop || isDroppingTable) return;
+    const { tableName, dbName } = tableToDrop;
+    setIsDroppingTable(true);
+    try {
+      const ok = await sqlWorkerClient.dropUserTable(tableName, dbName || 'default');
+      if (ok) {
+        setExpandedTable((prev) => (prev === tableName ? null : prev));
+        setLogicalStages([]);
+        setExplainLines([]);
+        refreshCatalog();
+        flashNotice(`Deleted table "${tableName}"`, 'success');
+      } else {
+        flashNotice(`Table "${tableName}" could not be found`, 'danger');
+      }
+    } catch (err) {
+      flashNotice(err instanceof Error ? err.message : `Failed to delete "${tableName}"`, 'danger');
+    } finally {
+      setIsDroppingTable(false);
+      setTableToDrop(null);
     }
   };
 
@@ -1179,6 +1205,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
             onLoadWorld={handleLoadWorld}
             onTriggerImport={() => fileInputRef.current?.click()}
             onQueryTable={(name) => openQueryInStudio(`SELECT * FROM "${name}" LIMIT 50;`, `${name}.sql`, true)}
+            onDropTable={setTableToDrop}
             onRefreshCatalog={refreshCatalog}
             onNotice={(msg) => flashNotice(msg, 'success')}
           />
@@ -1211,6 +1238,8 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
                     updateActiveTab({ sql: q });
                     runQuery(q);
                   }}
+                  onDropTable={setTableToDrop}
+                  onNotice={(msg) => flashNotice(msg, 'success')}
                   onOpenErd={() => setActiveView('erd')}
                   erdEnabled={erdEnabled}
                   history={queryHistory}
@@ -1423,28 +1452,39 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
                               </tr>
                             </thead>
                             <tbody>
-                              {displayRows.map((row, ri) => (
-                                <tr key={ri}>
-                                  {resultCols.map((col, ci) => {
-                                    const val = row[ci];
-                                    const isNull = val === null || val === undefined;
-                                    const isNum = !isNull && typeof val === 'number';
-                                    const maxVal = numericMaxByCol[ci];
-                                    const pct = isNum && maxVal ? Math.min(100, Math.round((Math.abs(val) / maxVal) * 100)) : 0;
-                                    return (
-                                      <td
-                                        key={ci}
-                                        className={`${isNull ? 'is-null' : isNum ? 'is-num' : ''} ${pct > 0 ? 'has-spark' : ''}`.trim()}
-                                      >
-                                        {pct > 0 && <span className="ex-spark-bar" style={{ width: `${pct}%` }} aria-hidden="true" />}
-                                        <span className="ex-cell-text">
-                                          {isNull ? 'NULL' : isNum ? String(val) : String(val)}
-                                        </span>
-                                      </td>
-                                    );
-                                  })}
+                              {displayRows.length === 0 ? (
+                                <tr>
+                                  <td colSpan={Math.max(1, resultCols.length)} className="ex-filter-empty">
+                                    No rows match &ldquo;{rowFilter}&rdquo;.{' '}
+                                    <button type="button" className="ex-link-btn" onClick={() => setRowFilter('')}>
+                                      Clear filter
+                                    </button>
+                                  </td>
                                 </tr>
-                              ))}
+                              ) : (
+                                displayRows.map((row, ri) => (
+                                  <tr key={ri}>
+                                    {resultCols.map((col, ci) => {
+                                      const val = row[ci];
+                                      const isNull = val === null || val === undefined;
+                                      const isNum = !isNull && typeof val === 'number';
+                                      const maxVal = numericMaxByCol[ci];
+                                      const pct = isNum && maxVal ? Math.min(100, Math.round((Math.abs(val) / maxVal) * 100)) : 0;
+                                      return (
+                                        <td
+                                          key={ci}
+                                          className={`${isNull ? 'is-null' : isNum ? 'is-num' : ''} ${pct > 0 ? 'has-spark' : ''}`.trim()}
+                                        >
+                                          {pct > 0 && <span className="ex-spark-bar" style={{ width: `${pct}%` }} aria-hidden="true" />}
+                                          <span className="ex-cell-text">
+                                            {isNull ? 'NULL' : String(val)}
+                                          </span>
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                ))
+                              )}
                             </tbody>
                           </table>
                         </div>
@@ -1568,6 +1608,32 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
         onResetDatabase={handleResetDatabase}
         onSwitchToClassic={() => { setIsSettingsOpen(false); onSwitchToClassic(); }}
       />
+
+      <StudioModal
+        isOpen={Boolean(tableToDrop)}
+        title={tableToDrop ? `Delete table "${tableToDrop.tableName}"?` : 'Delete table'}
+        subtitle="Removes this table and all its rows from the current local session."
+        onClose={() => { if (!isDroppingTable) setTableToDrop(null); }}
+        width={420}
+        footer={
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <StudioButton variant="secondary" size="sm" onClick={() => setTableToDrop(null)} disabled={isDroppingTable}>
+              Cancel
+            </StudioButton>
+            <StudioButton variant="danger" size="sm" onClick={handleConfirmDropTable} disabled={isDroppingTable}>
+              {isDroppingTable ? 'Deleting…' : 'Delete Table'}
+            </StudioButton>
+          </div>
+        }
+      >
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--ex-text-secondary)', lineHeight: 1.55 }}>
+          You can always recreate it by running a query referencing{' '}
+          <code style={{ color: 'var(--ex-text-primary)', fontFamily: 'var(--ex-font-mono)' }}>
+            {tableToDrop?.tableName}
+          </code>{' '}
+          or restoring a saved snapshot.
+        </p>
+      </StudioModal>
 
       <StudioToast message={toast?.msg || null} tone={toast?.tone} />
     </div>
