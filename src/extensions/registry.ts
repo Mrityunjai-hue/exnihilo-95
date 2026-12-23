@@ -47,6 +47,8 @@ function themeToManifest(
 const THEME_TAGLINES: Record<string, string> = {
   'exnihilo.theme-calm-dark': 'Balanced neutral obsidian dark surface engineered for long SQL sessions.',
   'exnihilo.theme-clean-light': 'Crisp daylight white canvas with high-clarity syntax and hairline borders.',
+  'exnihilo.theme-obsidian-champagne': 'Warm dark editorial canvas with champagne gold accents and muted sage syntax.',
+  'exnihilo.theme-paper-cobalt': 'Warm sunlit ivory canvas with refined cobalt and deep teal editorial accents.',
   'exnihilo.theme-tokyo-night': 'Cool indigo midnight palette with soft lavender and sky-blue SQL highlights.',
   'exnihilo.theme-catppuccin-mocha': 'Warm pastel dark theme with gentle contrast and soothing pastel tokens.',
   'exnihilo.theme-catppuccin-latte': 'Airy pastel daylight theme with calm blue and sage accents.',
@@ -357,6 +359,22 @@ export const EXTENSION_CATALOG: ExExtensionManifest[] = [
     badge: 'Polish',
     changelog: [{ version: '1.0.0', date: '2026-12-20', notes: ['Hairline inline run & execution timing bar.'] }],
     contributes: { settingsFlags: ['codeLens'] },
+  },
+  {
+    id: 'exnihilo.polish-snowfall',
+    name: 'Interactive Snowfall',
+    publisher: 'ExNihilo Labs',
+    version: '1.0.0',
+    category: 'polish',
+    inspiredBy: 'Calm Ambient Workspace',
+    tagline: 'Soft ambient snow falls over the studio, settles on ledges, and sweeps away with your cursor.',
+    description: 'Adds a soothing, click-through canvas snowfall toggle in the status bar. Snow gently accumulates along top edges of toolbars, panes, and cards — move your cursor or finger across drifts to brush them off interactively.',
+    sizeLabel: '4 KB',
+    verified: true,
+    defaultInstalled: true,
+    badge: 'Ambient',
+    changelog: [{ version: '1.0.0', date: '2026-12-23', notes: ['Interactive ledge accumulation, cursor brush clearing, and dark/light frost palettes.'] }],
+    contributes: { settingsFlags: ['interactiveSnowfall'] },
   },
 ];
 

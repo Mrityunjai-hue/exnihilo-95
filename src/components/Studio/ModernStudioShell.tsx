@@ -74,6 +74,7 @@ import { StudioDictionaryView } from './views/StudioDictionaryView';
 import { StudioDataView } from './views/StudioDataView';
 import { StudioExtensionsView } from './views/StudioExtensionsView';
 import { StudioNotebookView } from './views/StudioNotebookView';
+import { SnowfallOverlay } from './workbench/SnowfallOverlay';
 import { ExplorerPanel } from './workbench/ExplorerPanel';
 import { EditorGroup, type StudioTabView } from './workbench/EditorGroup';
 import { StatusBar } from './workbench/StatusBar';
@@ -194,6 +195,20 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   const glassPolishOn = extStore.isEnabled('exnihilo.polish-glass');
   const focusDimmerOn = extStore.isEnabled('exnihilo.polish-focus-dimmer');
   const codeLensOn = extStore.isEnabled('exnihilo.polish-codelens');
+  const snowfallInstalled = extStore.isEnabled('exnihilo.polish-snowfall');
+
+  const [snowfallOn, setSnowfallOn] = useState<boolean>(() => {
+    try { return typeof window !== 'undefined' && window.localStorage.getItem('exnihilo_snowfall_enabled') === '1'; } catch { return false; }
+  });
+  const [snowClearNonce, setSnowClearNonce] = useState(0);
+
+  const toggleSnowfall = useCallback(() => {
+    setSnowfallOn((prev) => {
+      const next = !prev;
+      try { window.localStorage.setItem('exnihilo_snowfall_enabled', next ? '1' : '0'); } catch {}
+      return next;
+    });
+  }, []);
 
   const effectiveTheme = extStore.effectiveTheme;
   const studioTheme = effectiveTheme.scheme;
@@ -928,10 +943,11 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
       { id: 'cmd:team', label: 'Join the Team & Roadmap', badge: 'OSS', kind: 'command', action: () => { setSettingsSection('team'); setIsSettingsOpen(true); } },
       { id: 'cmd:settings', label: 'Open Settings & Preferences', badge: 'Config', kind: 'command', action: () => { setSettingsSection('general'); setIsSettingsOpen(true); } },
       { id: 'cmd:theme', label: `Switch to ${studioTheme === 'dark' ? 'Light' : 'Dark'} Base Theme`, badge: 'Theme', kind: 'command', action: () => extStore.setActiveThemeId(studioTheme === 'dark' ? 'exnihilo.theme-clean-light' : 'exnihilo.theme-calm-dark') },
+      ...(snowfallInstalled ? [{ id: 'cmd:snow', label: snowfallOn ? 'Disable Interactive Snowfall' : 'Enable Interactive Snowfall', badge: 'Ambient', kind: 'command' as const, action: toggleSnowfall }] : []),
       { id: 'cmd:classic', label: 'Switch to Classic Windows 95 Desktop', badge: 'Legacy', kind: 'command', action: () => onSwitchToClassic() }
     );
     return list;
-  }, [activeTab.sql, arenaEnabled, copilotEnabled, dataEnabled, dialect, dictEnabled, erdEnabled, errorCount, extStore, groups, handleCloseSplitGroup, handleSplitRight, noirEnabled, notebookEnabled, onSwitchToClassic, openQueryInStudio, panelOpen, proSnippets, queryHistory, runQuery, sidebarOpen, snippets, studioTheme, tables, translatorEnabled, updateActiveTab, zenMode]);
+  }, [activeTab.sql, arenaEnabled, copilotEnabled, dataEnabled, dialect, dictEnabled, erdEnabled, errorCount, extStore, groups, handleCloseSplitGroup, handleSplitRight, noirEnabled, notebookEnabled, onSwitchToClassic, openQueryInStudio, panelOpen, proSnippets, queryHistory, runQuery, sidebarOpen, snippets, snowfallInstalled, snowfallOn, studioTheme, tables, toggleSnowfall, translatorEnabled, updateActiveTab, zenMode]);
 
   const resultTabItems = useMemo(
     () => [
@@ -1266,7 +1282,9 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
             rowsPerTable={rowsPerTable}
             schemaTables={schemaMap}
             tableNames={tableNames}
+            tables={tables}
             studioTheme={studioTheme}
+            activeThemeId={extStore.state.activeThemeId}
             syntaxColors={syntaxColors}
             fontSize={fontSize}
             wrapLines={wrapLines}
@@ -1644,6 +1662,10 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
           onToggleQuickTheme={() =>
             extStore.setActiveThemeId(studioTheme === 'dark' ? 'exnihilo.theme-clean-light' : 'exnihilo.theme-calm-dark')
           }
+          snowfallInstalled={snowfallInstalled}
+          snowfallOn={snowfallOn}
+          onToggleSnowfall={toggleSnowfall}
+          onClearSnow={() => setSnowClearNonce((n) => n + 1)}
         />
       )}
 
@@ -1746,6 +1768,11 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
       </StudioModal>
 
       <StudioToast message={toast?.msg || null} tone={toast?.tone} />
+      <SnowfallOverlay
+        active={snowfallInstalled && snowfallOn}
+        scheme={studioTheme}
+        clearNonce={snowClearNonce}
+      />
     </div>
   );
 };

@@ -42,6 +42,10 @@ export interface StatusBarProps {
   onResetTheme: () => void;
   onOpenThemes: () => void;
   onToggleQuickTheme: () => void;
+  snowfallInstalled?: boolean;
+  snowfallOn?: boolean;
+  onToggleSnowfall?: () => void;
+  onClearSnow?: () => void;
 }
 
 export const StatusBar: React.FC<StatusBarProps> = ({
@@ -67,6 +71,10 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   onResetTheme,
   onOpenThemes,
   onToggleQuickTheme,
+  snowfallInstalled = false,
+  snowfallOn = false,
+  onToggleSnowfall,
+  onClearSnow,
 }) => (
   <footer className="ex-statusbar">
     <div className="ex-status-group">
@@ -162,6 +170,40 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         >
           Reset
         </button>
+      )}
+
+      {snowfallInstalled && onToggleSnowfall && (
+        <>
+          <button
+            type="button"
+            className={`ex-status-btn ex-status-snow ${snowfallOn ? 'is-active' : ''}`.trim()}
+            onClick={onToggleSnowfall}
+            aria-label={snowfallOn ? 'Turn off interactive snowfall' : 'Turn on interactive snowfall'}
+            aria-pressed={snowfallOn}
+            title={snowfallOn ? 'Interactive Snowfall ON — sweep cursor across snowdrifts to clean' : 'Turn on interactive snowfall'}
+            data-testid="status-snow-toggle"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="12" y1="2" x2="12" y2="22" />
+              <line x1="2" y1="12" x2="22" y2="12" />
+              <line x1="4.9" y1="4.9" x2="19.1" y2="19.1" />
+              <line x1="19.1" y1="4.9" x2="4.9" y2="19.1" />
+            </svg>
+            <span>Snow</span>
+          </button>
+          {snowfallOn && onClearSnow && (
+            <button
+              type="button"
+              className="ex-status-btn"
+              onClick={onClearSnow}
+              title="Sweep all settled snow away"
+              aria-label="Sweep snow"
+              data-testid="status-snow-clear"
+            >
+              Sweep
+            </button>
+          )}
+        </>
       )}
 
       <button type="button" className="ex-link-btn" onClick={onToggleQuickTheme}>
