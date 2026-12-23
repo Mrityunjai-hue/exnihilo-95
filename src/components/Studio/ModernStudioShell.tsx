@@ -1771,6 +1771,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
       <SnowfallOverlay
         active={snowfallInstalled && snowfallOn}
         scheme={studioTheme}
+        viewKey={`${activeView}:${sidebarOpen ? 1 : 0}:${panelOpen ? 1 : 0}:${isSettingsOpen ? 1 : 0}:${isCopilotOpen ? 1 : 0}:${zenMode ? 1 : 0}`}
         clearNonce={snowClearNonce}
       />
     </div>

@@ -15,6 +15,8 @@ import React, { useEffect, useRef } from 'react';
 export interface SnowfallOverlayProps {
   active: boolean;
   scheme: 'dark' | 'light';
+  /** Changes on route/view/overlay switches so stale ledges clear on the exact frame. */
+  viewKey?: string;
   /** Increment to puff all settled snowdrifts away in a soothing flurry. */
   clearNonce?: number;
 }
@@ -80,9 +82,22 @@ function smoothStepCopy(prev: Map<string, Ledge>, nextRaw: Array<{ id: string; x
   return out;
 }
 
+function isVisiblyUnclipped(el: Element, rect: DOMRect, vw: number, vh: number): boolean {
+  if (rect.width < 48 || rect.height < 18) return false;
+  if (rect.top < 12 || rect.top > vh - 18) return false;
+  if (rect.right < 0 || rect.left > vw) return false;
+  const scrollParent = el.closest('.ex-nb-cells, .ex-nb-focus-body, .ex-settings-body, .ex-market-list');
+  if (scrollParent && scrollParent !== el) {
+    const pRect = scrollParent.getBoundingClientRect();
+    if (rect.top < pRect.top + 4 || rect.top > pRect.bottom - 10) return false;
+  }
+  return true;
+}
+
 export const SnowfallOverlay: React.FC<SnowfallOverlayProps> = ({
   active,
   scheme,
+  viewKey = '',
   clearNonce = 0,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -90,8 +105,31 @@ export const SnowfallOverlay: React.FC<SnowfallOverlayProps> = ({
   const ledgesRef = useRef<Ledge[]>([]);
   const flakesRef = useRef<Flake[]>([]);
   const clearHandledRef = useRef(clearNonce);
+  const rescanFnRef = useRef<((dropTransient?: boolean) => void) | null>(null);
+  const lastViewKeyRef = useRef(viewKey);
 
   schemeRef.current = scheme;
+
+  // On view/modal/panel change, immediately drop stale ledges on the exact same frame
+  useEffect(() => {
+    if (!active) {
+      lastViewKeyRef.current = viewKey;
+      return;
+    }
+    if (lastViewKeyRef.current === viewKey) return;
+    lastViewKeyRef.current = viewKey;
+
+    // Immediately keep only the persistent bottom sill so zero ghost snow lingers mid-air
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ledgesRef.current = ledgesRef.current.filter((l) => l.id === 'bottom_sill');
+    const raf = window.requestAnimationFrame(() => {
+      rescanFnRef.current?.(true);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [active, viewKey]);
 
   // One-click brush/shake clear triggered from status bar
   useEffect(() => {
@@ -167,9 +205,11 @@ export const SnowfallOverlay: React.FC<SnowfallOverlayProps> = ({
     const targetCount = w < 720 ? 52 : 96;
     flakesRef.current = Array.from({ length: targetCount }, () => makeFlake(true));
 
-    const scanLedges = (seedOnEmpty: boolean) => {
+    const scanLedges = (seedOnEmpty: boolean, dropTransient = false) => {
       const prevMap = new Map<string, Ledge>();
-      for (const l of ledgesRef.current) prevMap.set(l.id, l);
+      for (const l of ledgesRef.current) {
+        if (!dropTransient || l.id === 'bottom_sill') prevMap.set(l.id, l);
+      }
 
       const raw: Array<{ id: string; x1: number; x2: number; y: number }> = [];
       const nodes = document.querySelectorAll(LEDGE_SELECTORS);
@@ -177,9 +217,7 @@ export const SnowfallOverlay: React.FC<SnowfallOverlayProps> = ({
       for (const el of Array.from(nodes)) {
         if (idx > 28) break;
         const rect = el.getBoundingClientRect();
-        if (rect.width < 48 || rect.height < 18) continue;
-        if (rect.top < 12 || rect.top > h - 18) continue;
-        if (rect.right < 0 || rect.left > w) continue;
+        if (!isVisiblyUnclipped(el, rect, w, h)) continue;
         const x1 = Math.max(0, Math.round(rect.left));
         const x2 = Math.min(w, Math.round(rect.right));
         // Deduplicate nearly identical Y edges on overlapping spans
@@ -195,8 +233,29 @@ export const SnowfallOverlay: React.FC<SnowfallOverlayProps> = ({
       ledgesRef.current = smoothStepCopy(prevMap, raw, seedOnEmpty);
     };
 
+    rescanFnRef.current = (dropTransient = false) => scanLedges(false, dropTransient);
     scanLedges(true);
-    const rescanTimer = window.setInterval(() => scanLedges(false), 1100);
+
+    // Coalesce DOM/layout/scroll updates onto the next animation frame (zero 1.1s polling lag!)
+    let scanRaf = 0;
+    const scheduleRescan = () => {
+      if (scanRaf) return;
+      scanRaf = window.requestAnimationFrame(() => {
+        scanRaf = 0;
+        scanLedges(false);
+      });
+    };
+
+    const studioEl = document.querySelector('.ex-studio');
+    const mutationObserver = studioEl && typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(() => scheduleRescan())
+      : null;
+    mutationObserver?.observe(studioEl!, { childList: true, subtree: true });
+
+    const resizeObserver = studioEl && typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => scheduleRescan())
+      : null;
+    if (studioEl) resizeObserver?.observe(studioEl);
 
     // Interactive cursor/touch brush clearing
     let lastPx = -999;
@@ -242,9 +301,9 @@ export const SnowfallOverlay: React.FC<SnowfallOverlayProps> = ({
     const onPointerMove = (e: PointerEvent) => sweepAt(e.clientX, e.clientY);
     const onResize = () => {
       resize();
-      scanLedges(false);
+      scheduleRescan();
     };
-    const onScroll = () => scanLedges(false);
+    const onScroll = () => scheduleRescan();
 
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
@@ -361,7 +420,10 @@ export const SnowfallOverlay: React.FC<SnowfallOverlayProps> = ({
 
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.clearInterval(rescanTimer);
+      if (scanRaf) window.cancelAnimationFrame(scanRaf);
+      rescanFnRef.current = null;
+      mutationObserver?.disconnect();
+      resizeObserver?.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onScroll, true);
