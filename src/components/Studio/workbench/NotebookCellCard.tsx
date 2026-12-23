@@ -17,6 +17,7 @@ import type { CellRuntimeState, NotebookCell } from '../../../types/notebook';
 export interface NotebookCellCardProps {
   cell: NotebookCell;
   index: number;
+  sqlOrder?: number;
   totalCells: number;
   isActive: boolean;
   dialect: Dialect;
@@ -32,6 +33,7 @@ export interface NotebookCellCardProps {
   onRunAndAdvance: () => void;
   onMove: (dir: -1 | 1) => void;
   onDuplicate: () => void;
+  onInsertBelow: (type: 'sql' | 'markdown') => void;
   onDelete: () => void;
   onOpenInStudio: (sql: string) => void;
   onInspectOutput: () => void;
@@ -53,6 +55,7 @@ function deriveCellLabel(cell: NotebookCell, index: number): string {
 export const NotebookCellCard: React.FC<NotebookCellCardProps> = ({
   cell,
   index,
+  sqlOrder,
   totalCells,
   isActive,
   dialect,
@@ -68,6 +71,7 @@ export const NotebookCellCard: React.FC<NotebookCellCardProps> = ({
   onRunAndAdvance,
   onMove,
   onDuplicate,
+  onInsertBelow,
   onDelete,
   onOpenInStudio,
   onInspectOutput,
@@ -79,7 +83,7 @@ export const NotebookCellCard: React.FC<NotebookCellCardProps> = ({
       ? 'MD'
       : runtime.status === 'running' || runtime.status === 'queued'
         ? '••'
-        : String(runtime.executionCount ?? index + 1).padStart(2, '0');
+        : String(runtime.executionCount ?? sqlOrder ?? index + 1).padStart(2, '0');
 
   const cellTitle = deriveCellLabel(cell, index);
 
@@ -393,6 +397,37 @@ export const NotebookCellCard: React.FC<NotebookCellCardProps> = ({
             )}
           </>
         )}
+      </div>
+
+      {/* Jupyter/VS Code-style insert-below divider (cleanly hidden at rest, revealed on hover/active/touch) */}
+      <div className="ex-nb-insert-seam" aria-label={`Insert cell below cell ${index + 1}`}>
+        <div className="ex-nb-insert-pill">
+          <button
+            type="button"
+            className="ex-nb-seam-btn"
+            data-testid={`nb-insert-sql-${index}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onInsertBelow('sql');
+            }}
+            title="Insert SQL cell below"
+          >
+            + SQL
+          </button>
+          <span className="ex-nb-seam-dot" aria-hidden="true">·</span>
+          <button
+            type="button"
+            className="ex-nb-seam-btn"
+            data-testid={`nb-insert-md-${index}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onInsertBelow('markdown');
+            }}
+            title="Insert Markdown note below"
+          >
+            + Note
+          </button>
+        </div>
       </div>
     </article>
   );

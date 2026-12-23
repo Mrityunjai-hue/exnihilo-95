@@ -552,11 +552,17 @@ export const StudioNotebookView: React.FC<StudioNotebookViewProps> = ({
           </div>
 
           <div className="ex-nb-cells">
-            {activeNotebook.cells.map((cell, idx) => (
+            {activeNotebook.cells.map((cell, idx) => {
+              const sqlOrder =
+                cell.type === 'sql'
+                  ? activeNotebook.cells.slice(0, idx + 1).filter((c) => c.type === 'sql').length
+                  : undefined;
+              return (
               <NotebookCellCard
                 key={cell.id}
                 cell={cell}
                 index={idx}
+                sqlOrder={sqlOrder}
                 totalCells={activeNotebook.cells.length}
                 isActive={cell.id === activeCellId}
                 dialect={dialect}
@@ -582,6 +588,7 @@ export const StudioNotebookView: React.FC<StudioNotebookViewProps> = ({
                 onRunAndAdvance={() => handleRunActiveAndAdvance(cell.id)}
                 onMove={(dir) => handleMoveCell(cell.id, dir)}
                 onDuplicate={() => handleDuplicateCell(cell.id)}
+                onInsertBelow={(t) => insertCellAt(t, cell.id)}
                 onDelete={() => handleDeleteCell(cell.id)}
                 onOpenInStudio={(sql) => onOpenInStudio(sql, `cell_${idx + 1}.sql`)}
                 onInspectOutput={() => {
@@ -589,7 +596,8 @@ export const StudioNotebookView: React.FC<StudioNotebookViewProps> = ({
                   setFocusTab('output');
                 }}
               />
-            ))}
+              );
+            })}
           </div>
 
           <div className="ex-nb-insert-bar">
