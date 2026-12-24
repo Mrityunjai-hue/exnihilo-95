@@ -141,7 +141,8 @@ export async function runModelTraining(
   kind: MLNodeKind,
   split: SplitDataset,
   config: MLNodeConfig,
-  onEpoch?: (snap: EpochSnapshot) => void
+  onEpoch?: (snap: EpochSnapshot) => void,
+  epochPaceMs = 0
 ): Promise<TrainedModelArtifact> {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const numClasses = Math.max(2, split.preprocessor.classLabels.length);
@@ -167,7 +168,7 @@ export async function runModelTraining(
     label = `K-Means (K=${k})`;
   } else if (kind === 'train_nn') {
     label = 'Neural Network (MLP)';
-    const res = trainMlpNeuralNet(
+    const res = await trainMlpNeuralNet(
       split.XTrain,
       split.yTrain,
       split.XVal,
@@ -182,6 +183,7 @@ export async function runModelTraining(
         learningRate: config.learningRate ?? 0.018,
         l2Lambda: config.l2Lambda,
         seed,
+        paceMs: epochPaceMs,
       },
       onEpoch
     );

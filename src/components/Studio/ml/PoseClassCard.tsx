@@ -10,15 +10,26 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  captureHandSnapshot,
+  capturePoseSnapshot,
+  detectHandSample,
+  detectHandVideoFrame,
   detectPoseSample,
+  detectPoseVideoFrame,
+  drawHandSkeleton,
   drawPoseSkeleton,
+  getHandLandmarker,
   getPoseLandmarker,
   type PoseClassBucket,
+  type PoseLandmark,
+  type PoseTrackMode,
 } from '../../../engine/ml/pose/poseFeatures';
 import { makeMlId } from '../../../utils/mlStorage';
 
 export interface PoseClassCardProps {
   bucket: PoseClassBucket;
+  trackMode: PoseTrackMode;
+  onChangeTrackMode: (mode: PoseTrackMode) => void;
   canDelete: boolean;
   onRename: (id: string, name: string) => void;
   onToggleEnabled: (id: string) => void;
@@ -32,6 +43,8 @@ export interface PoseClassCardProps {
 
 export const PoseClassCard: React.FC<PoseClassCardProps> = ({
   bucket,
+  trackMode,
+  onChangeTrackMode,
   canDelete,
   onRename,
   onToggleEnabled,
@@ -47,6 +60,7 @@ export const PoseClassCard: React.FC<PoseClassCardProps> = ({
   const [inputMode, setInputMode] = useState<'none' | 'webcam' | 'upload'>('none');
   const [flipCam, setFlipCam] = useState(true);
   const [loadingMsg, setLoadingMsg] = useState<string | null>(null);
+  const [poseHint, setPoseHint] = useState<string | null>(null);
   const [camError, setCamError] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
 
@@ -54,8 +68,16 @@ export const PoseClassCard: React.FC<PoseClassCardProps> = ({
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recTimerRef = useRef<number | null>(null);
-  const liveTimerRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const lastVideoTimeRef = useRef<number>(-1);
+  const lastLandmarksRef = useRef<PoseLandmark[] | null>(null);
+  const lastHintRef = useRef<string | null>(null);
+  const flipCamRef = useRef<boolean>(flipCam);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    flipCamRef.current = flipCam;
+  }, [flipCam]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -67,17 +89,29 @@ export const PoseClassCard: React.FC<PoseClassCardProps> = ({
   }, [menuOpen]);
 
   useEffect(() => {
-    if (inputMode !== 'webcam') return;
+    if (inputMode !== 'webcam') {
+      lastLandmarksRef.current = null;
+      setPoseHint(null);
+      return;
+    }
     let cancelled = false;
     setCamError(null);
-    setLoadingMsg('Loading Pose Landmarker…');
+    setPoseHint(null);
+    setLoadingMsg(trackMode === 'hand' ? 'Loading Hand Landmarker…' : 'Loading Pose Landmarker…');
+
+    const loadDetector =
+      trackMode === 'hand'
+        ? getHandLandmarker((m) => { if (!cancelled) setLoadingMsg(m); }, 'VIDEO').then((d) => ({ kind: 'hand' as const, d }))
+        : getPoseLandmarker((m) => { if (!cancelled) setLoadingMsg(m); }, 'VIDEO').then((d) => ({ kind: 'body' as const, d }));
 
     Promise.all([
-      getPoseLandmarker((m) => { if (!cancelled) setLoadingMsg(m); }),
-      navigator.mediaDevices?.getUserMedia({ video: { facingMode: 'user', width: 320, height: 320 }, audio: false })
-        ?? Promise.reject(new Error('Camera API unavailable.')),
+      loadDetector,
+      navigator.mediaDevices?.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } },
+        audio: false,
+      }) ?? Promise.reject(new Error('Camera API unavailable.')),
     ])
-      .then(([detector, stream]) => {
+      .then(([loaded, stream]) => {
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -88,46 +122,86 @@ export const PoseClassCard: React.FC<PoseClassCardProps> = ({
           videoRef.current.srcObject = stream;
           void videoRef.current.play().catch(() => {});
         }
-        // Live skeleton overlay loop
-        liveTimerRef.current = window.setInterval(() => {
+        // Smooth VIDEO-mode rAF tracking loop with exact object-fit: cover coordinate mapping
+        let lastRunMs = 0;
+        const loop = (now: number) => {
+          if (cancelled) return;
+          rafRef.current = window.requestAnimationFrame(loop);
+          if (now - lastRunMs < 55) return; // ~18fps smooth & battery-friendly
           const v = videoRef.current;
           const cv = overlayRef.current;
-          if (!v || !cv || v.readyState < 2) return;
+          if (!v || !cv || v.readyState < 2 || !v.videoWidth || !v.videoHeight) return;
+          if (v.currentTime === lastVideoTimeRef.current) return;
+          lastVideoTimeRef.current = v.currentTime;
+          lastRunMs = now;
+
           const ctx = cv.getContext('2d');
           if (!ctx) return;
           ctx.clearRect(0, 0, cv.width, cv.height);
           try {
-            const res = detector.detect(v);
-            if (res.landmarks?.[0]) {
-              drawPoseSkeleton(ctx, res.landmarks[0], cv.width, cv.height, flipCam);
+            if (loaded.kind === 'hand') {
+              const { landmarks, hint } = detectHandVideoFrame(loaded.d, v);
+              lastLandmarksRef.current = landmarks;
+              if (landmarks) {
+                drawHandSkeleton(ctx, landmarks, cv.width, cv.height, flipCamRef.current, v.videoWidth, v.videoHeight);
+              }
+              if (hint !== lastHintRef.current) {
+                lastHintRef.current = hint;
+                setPoseHint(hint);
+              }
+            } else {
+              const { landmarks, quality } = detectPoseVideoFrame(loaded.d, v);
+              lastLandmarksRef.current = quality.isUsable ? landmarks : null;
+              if (landmarks && quality.hasShoulders) {
+                drawPoseSkeleton(ctx, landmarks, cv.width, cv.height, flipCamRef.current, v.videoWidth, v.videoHeight);
+              }
+              const hint = quality.hint ? `${quality.hint} (Or switch to Hand 21-pt.)` : null;
+              if (hint !== lastHintRef.current) {
+                lastHintRef.current = hint;
+                setPoseHint(hint);
+              }
             }
           } catch {
             // skip transient frame
           }
-        }, 220);
+        };
+        rafRef.current = window.requestAnimationFrame(loop);
       })
       .catch((err) => {
         if (!cancelled) {
           setLoadingMsg(null);
-          setCamError(err instanceof Error ? err.message : 'Unable to initialize Pose detector.');
+          setCamError(err instanceof Error ? err.message : 'Unable to initialize landmark detector.');
         }
       });
 
     return () => {
       cancelled = true;
-      if (liveTimerRef.current !== null) window.clearInterval(liveTimerRef.current);
+      lastVideoTimeRef.current = -1;
+      lastLandmarksRef.current = null;
+      lastHintRef.current = null;
+      if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
       if (recTimerRef.current !== null) window.clearInterval(recTimerRef.current);
       if (streamRef.current) streamRef.current.getTracks().forEach((t) => t.stop());
     };
-  }, [inputMode, flipCam]);
+  }, [inputMode, trackMode]);
 
   const capturePose = async () => {
     const v = videoRef.current;
     if (!v || v.readyState < 2) return;
     try {
-      const sample = await detectPoseSample(v, flipCam);
+      const lm = lastLandmarksRef.current;
+      const sample = lm
+        ? trackMode === 'hand'
+          ? captureHandSnapshot(v, lm, flipCamRef.current)
+          : capturePoseSnapshot(v, lm, flipCamRef.current)
+        : null;
       if (!sample) {
-        onNotice('No body pose detected in frame — step back slightly so shoulders/arms are visible.', 'neutral');
+        onNotice(
+          trackMode === 'hand'
+            ? 'No hand detected in frame — hold one hand clearly inside the box.'
+            : 'No confident body pose in frame — step back for shoulders, or switch to Hand 21-pt.',
+          'neutral'
+        );
         return;
       }
       onAddSamples(bucket.id, [{ id: makeMlId('pos'), dataUrl: sample.dataUrl, features: sample.features }]);
@@ -138,10 +212,11 @@ export const PoseClassCard: React.FC<PoseClassCardProps> = ({
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    setLoadingMsg('Loading Pose Landmarker…');
+    setLoadingMsg(trackMode === 'hand' ? 'Loading Hand Landmarker…' : 'Loading Pose Landmarker…');
     let added = 0;
     try {
-      await getPoseLandmarker((m) => setLoadingMsg(m));
+      if (trackMode === 'hand') await getHandLandmarker((m) => setLoadingMsg(m), 'IMAGE');
+      else await getPoseLandmarker((m) => setLoadingMsg(m), 'IMAGE');
       for (const file of Array.from(files).slice(0, 30)) {
         if (!file.type.startsWith('image/')) continue;
         const dataUrl = await new Promise<string>((res, rej) => {
@@ -156,16 +231,16 @@ export const PoseClassCard: React.FC<PoseClassCardProps> = ({
           i.onerror = () => rej(new Error('Image load failed'));
           i.src = dataUrl;
         });
-        const s = await detectPoseSample(img, false);
+        const s = trackMode === 'hand' ? await detectHandSample(img, false) : await detectPoseSample(img, false);
         if (s) {
           onAddSamples(bucket.id, [{ id: makeMlId('pos'), dataUrl: s.dataUrl, features: s.features }]);
           added++;
         }
       }
-      if (added > 0) onNotice(`Detected ${added} pose${added === 1 ? '' : 's'} for ${bucket.name}`, 'success');
-      else onNotice('No human pose detected in the uploaded image(s).', 'neutral');
+      if (added > 0) onNotice(`Detected ${added} ${trackMode === 'hand' ? 'hand' : 'pose'}${added === 1 ? '' : 's'} for ${bucket.name}`, 'success');
+      else onNotice(`No ${trackMode === 'hand' ? 'hand' : 'human pose'} detected in the uploaded image(s).`, 'neutral');
     } catch (err) {
-      onNotice(err instanceof Error ? err.message : 'Could not load Pose Landmarker (check internet access).', 'danger');
+      onNotice(err instanceof Error ? err.message : 'Could not load MediaPipe detector (check internet access).', 'danger');
     } finally {
       setLoadingMsg(null);
     }
@@ -230,14 +305,19 @@ export const PoseClassCard: React.FC<PoseClassCardProps> = ({
                 <button type="button" className="tm-icon-btn" aria-label="Close webcam pane" onClick={() => setInputMode('none')}>×</button>
               </div>
             </div>
+            <div className="tm-track-toggle" role="group" aria-label="Tracking mode">
+              <button type="button" className={trackMode === 'body' ? 'is-on' : ''} onClick={() => onChangeTrackMode('body')}>Body 33-pt</button>
+              <button type="button" className={trackMode === 'hand' ? 'is-on' : ''} onClick={() => onChangeTrackMode('hand')}>Hand 21-pt</button>
+            </div>
             {camError ? (
               <div className="tm-cam-err">{camError}</div>
             ) : (
               <>
                 <div className="tm-cam-box" style={{ position: 'relative' }}>
                   <video ref={videoRef} playsInline muted style={{ transform: flipCam ? 'scaleX(-1)' : undefined }} />
-                  <canvas ref={overlayRef} width={240} height={240} className="tm-pose-overlay" />
+                  <canvas ref={overlayRef} width={320} height={320} className="tm-pose-overlay" />
                   {loadingMsg && <div className="tm-pose-loading">{loadingMsg}</div>}
+                  {!loadingMsg && poseHint && <div className="tm-pose-hint">{poseHint}</div>}
                 </div>
                 <div className="tm-cam-btns">
                   <button
@@ -280,7 +360,9 @@ export const PoseClassCard: React.FC<PoseClassCardProps> = ({
               <input type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={(e) => { void handleFiles(e.target.files); e.target.value = ''; }} />
               <span>{loadingMsg || 'Choose photos with a visible person / pose'}</span>
             </label>
-            <p className="tm-crop-note">Extracts 33 real body keypoints via MediaPipe</p>
+            <p className="tm-crop-note">
+              {trackMode === 'hand' ? 'Extracts 21 real finger keypoints via MediaPipe Hands' : 'Extracts 33 real body keypoints via MediaPipe Pose'}
+            </p>
           </div>
         )}
 

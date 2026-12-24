@@ -25,7 +25,12 @@ import {
 } from '../../engine/ml/audio/audioFeatures';
 import {
   buildDatasetFromPoseClasses,
+  computeCoverCrop,
+  computePoseQuality,
+  extractHandFeatures,
   extractPoseFeatures,
+  humanizeHandFeatureName,
+  mapLandmarkToCanvas,
   POSE_FEATURE_COUNT,
 } from '../../engine/ml/pose/poseFeatures';
 import { buildDatasetFromSpec, buildDatasetPreviewReport } from '../../engine/ml/generator/datasetBuilder';
@@ -218,6 +223,83 @@ describe('Real Audio FFT & Pose Invariance Engines', () => {
     ]);
     expect(ds.rows.length).toBe(2);
     expect(ds.columns[POSE_FEATURE_COUNT]).toBe('pose_class');
+  });
+
+  it('aligns landmarks precisely under object-fit: cover and flipX on 16:9 / 4:3 webcams', () => {
+    const crop169 = computeCoverCrop(640, 360);
+    expect(crop169).toEqual({ sx: 140, sy: 0, sw: 360, sh: 360 });
+    // Center stays exact center
+    expect(mapLandmarkToCanvas({ x: 0.5, y: 0.5, z: 0 }, 320, 320, false, 640, 360)).toEqual({ x: 160, y: 160 });
+    // Left edge of the visible square crop maps to x=0 unflipped and x=320 flipped
+    const leftEdgeX = 140 / 640;
+    expect(mapLandmarkToCanvas({ x: leftEdgeX, y: 0.5, z: 0 }, 320, 320, false, 640, 360).x).toBeCloseTo(0, 4);
+    expect(mapLandmarkToCanvas({ x: leftEdgeX, y: 0.5, z: 0 }, 320, 320, true, 640, 360).x).toBeCloseTo(320, 4);
+    // Right edge of 4:3 portrait crop
+    const crop43 = computeCoverCrop(480, 640);
+    expect(crop43).toEqual({ sx: 0, sy: 80, sw: 480, sh: 480 });
+    expect(mapLandmarkToCanvas({ x: 0.5, y: 80 / 640, z: 0 }, 240, 240, false, 480, 640).y).toBeCloseTo(0, 4);
+  });
+
+  it('rejects hallucinated low-visibility pose stubs and falls back cleanly for upper-body webcam framing', () => {
+    const stub = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.9, z: 0, visibility: 0.2 }));
+    const stubQ = computePoseQuality(stub);
+    expect(stubQ.isUsable).toBe(false);
+    expect(stubQ.hasShoulders).toBe(false);
+    expect(stubQ.hint).toMatch(/shoulders/i);
+
+    const upperOnly = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.1 }));
+    // Visible nose, shoulders, elbows, wrists; hips off-screen
+    upperOnly[0] = { x: 0.5, y: 0.25, z: 0, visibility: 0.95 };
+    upperOnly[11] = { x: 0.35, y: 0.5, z: 0, visibility: 0.95 };
+    upperOnly[12] = { x: 0.65, y: 0.5, z: 0, visibility: 0.95 };
+    upperOnly[13] = { x: 0.25, y: 0.72, z: 0, visibility: 0.9 };
+    upperOnly[14] = { x: 0.75, y: 0.72, z: 0, visibility: 0.9 };
+    upperOnly[15] = { x: 0.2, y: 0.9, z: 0, visibility: 0.85 };
+    upperOnly[16] = { x: 0.8, y: 0.9, z: 0, visibility: 0.85 };
+    // Put off-screen hips at wild garbage values with low visibility
+    upperOnly[23] = { x: 5.0, y: 12.0, z: 0, visibility: 0.05 };
+    upperOnly[24] = { x: -3.0, y: 15.0, z: 0, visibility: 0.05 };
+
+    const upperQ = computePoseQuality(upperOnly);
+    expect(upperQ.isUsable).toBe(true);
+    expect(upperQ.hasHips).toBe(false);
+    const feats = extractPoseFeatures(upperOnly, 640, 360);
+    expect(feats.every((n) => Number.isFinite(n))).toBe(true);
+    // Hips (core indices 9 & 10 -> feature indices 18..21) must be zeroed instead of carrying garbage coords
+    expect(feats[18]).toBe(0);
+    expect(feats[19]).toBe(0);
+    expect(feats[20]).toBe(0);
+    expect(feats[21]).toBe(0);
+  });
+
+  it('keeps elbow joint angle isotropic across 16:9 and 1:1 aspect ratios', () => {
+    // True 90° elbow in pixel space on 640x360 vs 400x400
+    const mk = (sw: number, sh: number) => {
+      const lms = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.95 }));
+      lms[11] = { x: 0.5 - 100 / sw, y: 0.5, z: 0, visibility: 0.95 }; // L shoulder
+      lms[13] = { x: 0.5, y: 0.5, z: 0, visibility: 0.95 };            // L elbow
+      lms[15] = { x: 0.5, y: 0.5 + 100 / sh, z: 0, visibility: 0.95 }; // L wrist (90° down in pixels)
+      lms[12] = { x: 0.65, y: 0.5, z: 0, visibility: 0.95 };
+      return extractPoseFeatures(lms, sw, sh);
+    };
+    const f169 = mk(640, 360);
+    const f11 = mk(400, 400);
+    // Index 34 is L Elbow Angle (normalized 90° / 180° = 0.5)
+    expect(f169[34]).toBeCloseTo(0.5, 4);
+    expect(f11[34]).toBeCloseTo(0.5, 4);
+  });
+
+  it('produces wrist-centered, palm-scaled, isotropic 42-dim Hand 21-pt vectors', () => {
+    const base = Array.from({ length: 21 }, (_, i) => ({ x: 0.4 + (i % 5) * 0.03, y: 0.6 - Math.floor(i / 5) * 0.05, z: 0 }));
+    const shiftedScaled = base.map((lm) => ({ x: lm.x * 1.5 - 0.12, y: lm.y * 1.5 - 0.18, z: 0 }));
+    const h1 = extractHandFeatures(base, 640, 360);
+    const h2 = extractHandFeatures(shiftedScaled, 640, 360);
+    expect(h1.length).toBe(POSE_FEATURE_COUNT);
+    expect(h1[0]).toBe(0);
+    expect(h1[1]).toBe(0);
+    expect(Math.max(...h1.map((v, i) => Math.abs(v - h2[i])))).toBeLessThan(0.001);
+    expect(humanizeHandFeatureName('pose_0')).toBe('Wrist X');
+    expect(humanizeHandFeatureName('pose_9')).toBe('Thumb Tip Y');
   });
 
   it('rejects binary-only GBDT cleanly on 3-class datasets while allowing RF, Tree, MLP & Logistic', async () => {

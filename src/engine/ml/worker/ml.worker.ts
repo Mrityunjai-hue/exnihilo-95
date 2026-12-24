@@ -28,9 +28,15 @@ self.onmessage = async (event: MessageEvent<MLWorkerReq>) => {
     }
     if (req.type === 'TRAIN') {
       const split = prepareSplitDataset(req.dataset, req.prepOptions);
-      const artifact = await runModelTraining(req.kind, split, req.config, (snap: EpochSnapshot) => {
-        self.postMessage({ id: req.id, type: 'EPOCH', epoch: snap });
-      });
+      const artifact = await runModelTraining(
+        req.kind,
+        split,
+        req.config,
+        (snap: EpochSnapshot) => {
+          self.postMessage({ id: req.id, type: 'EPOCH', epoch: snap });
+        },
+        req.kind === 'train_nn' ? 75 : 0
+      );
       self.postMessage({ id: req.id, ok: true, payload: { split, artifact } });
     }
   } catch (err) {

@@ -30,7 +30,7 @@ export const NeuralNetNodeGraph: React.FC<NeuralNetNodeGraphProps> = React.memo(
   outputProbs,
   height = 228,
 }) => {
-  const layerKey = layers.map((n) => Math.max(1, Math.min(8, n))).join(',');
+  const layerKey = layers.map((n, li) => Math.max(1, Math.min(li === 0 ? 6 : 8, n))).join(',');
   const safeLayers = useMemo(() => layerKey.split(',').map(Number), [layerKey]);
   const W = 444;
   const H = 228;
@@ -117,7 +117,7 @@ export const NeuralNetNodeGraph: React.FC<NeuralNetNodeGraphProps> = React.memo(
             const prob = isOut && outputProbs?.[ni] !== undefined ? `${Math.round(outputProbs[ni] * 100)}%` : null;
             const rawInLbl = isIn ? (inputLabels[ni] || `f${ni + 1}`) : null;
             const inLbl = rawInLbl
-              ? (rawInLbl.includes('=') ? rawInLbl.split('=').slice(1).join('=') : rawInLbl).slice(0, 9)
+              ? (rawInLbl.includes('=') ? rawInLbl.split('=').slice(1).join('=') : rawInLbl).slice(0, 11)
               : null;
             const outLbl = isOut ? (outputLabels[ni] || `c${ni}`).slice(0, 7) : null;
 

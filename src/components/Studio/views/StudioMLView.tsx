@@ -42,15 +42,24 @@ import {
   buildDatasetFromAudioClasses,
   decodeAudioFileToSamples,
   extractAudioFeaturesFromPcm,
+  humanizeAudioFeatureName,
   type AudioClassBucket,
 } from '../../../engine/ml/audio/audioFeatures';
 import {
   buildDatasetFromPoseClasses,
+  detectHandSample,
+  detectHandVideoFrame,
   detectPoseSample,
+  detectPoseVideoFrame,
+  drawHandSkeleton,
   drawPoseSkeleton,
+  getHandLandmarker,
   getPoseLandmarker,
+  humanizeHandFeatureName,
+  humanizePoseFeatureName,
   POSE_FEATURE_COUNT,
   type PoseClassBucket,
+  type PoseTrackMode,
 } from '../../../engine/ml/pose/poseFeatures';
 import { autoTuneHyperparams, type AutoTuneResult } from '../../../engine/ml/core/autoTune';
 import { mlWorkerClient } from '../../../engine/ml/worker/MLWorkerClient';
@@ -167,6 +176,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
   const [imageClasses, setImageClasses] = useState<ImageClassBucket[]>(DEFAULT_IMAGE_CLASSES);
   const [audioClasses, setAudioClasses] = useState<AudioClassBucket[]>(DEFAULT_AUDIO_CLASSES);
   const [poseClasses, setPoseClasses] = useState<PoseClassBucket[]>(DEFAULT_POSE_CLASSES);
+  const [poseTrackMode, setPoseTrackMode] = useState<PoseTrackMode>('body');
   const [previewInputOn, setPreviewInputOn] = useState(true);
   const [previewImageSource, setPreviewImageSource] = useState<'file' | 'webcam'>('file');
   const [previewFlip, setPreviewFlip] = useState(true);
@@ -267,9 +277,23 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
     }
 
     let cancelled = false;
-    navigator.mediaDevices
-      ?.getUserMedia({ video: { facingMode: 'user', width: 280, height: 280 }, audio: false })
-      .then((stream) => {
+    let rafId: number | null = null;
+    let lastTime = -1;
+    let lastRun = 0;
+
+    const startStream = async () => {
+      try {
+        const poseDetector =
+          mode === 'pose'
+            ? poseTrackMode === 'hand'
+              ? await getHandLandmarker(undefined, 'VIDEO').then((d) => ({ kind: 'hand' as const, d }))
+              : await getPoseLandmarker(undefined, 'VIDEO').then((d) => ({ kind: 'body' as const, d }))
+            : null;
+        const stream = await navigator.mediaDevices?.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } },
+          audio: false,
+        });
+        if (!stream) throw new Error('Camera unavailable');
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -279,38 +303,64 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
           previewVideoRef.current.srcObject = stream;
           void previewVideoRef.current.play().catch(() => {});
         }
-        previewTimerRef.current = window.setInterval(() => {
-          const v = previewVideoRef.current;
-          if (!v || v.readyState < 2) return;
-          if (mode === 'image') {
+        if (mode === 'image') {
+          previewTimerRef.current = window.setInterval(() => {
+            const v = previewVideoRef.current;
+            if (!v || v.readyState < 2) return;
             try {
               const s = captureCroppedSample(v, previewFlip);
               setPreviewImageFeatures(s.features);
             } catch {
               // ignore transient frame error
             }
-          } else if (mode === 'pose') {
-            void detectPoseSample(v, previewFlip).then((s) => {
-              if (!s || cancelled) return;
-              setPreviewPoseFeatures(s.features);
-              const cv = previewPoseOverlayRef.current;
-              const ctx = cv?.getContext('2d');
-              if (cv && ctx) {
-                ctx.clearRect(0, 0, cv.width, cv.height);
-                drawPoseSkeleton(ctx, s.landmarks, cv.width, cv.height, previewFlip);
+          }, 220);
+        } else if (mode === 'pose' && poseDetector) {
+          const tickPose = (now: number) => {
+            if (cancelled) return;
+            rafId = window.requestAnimationFrame(tickPose);
+            if (now - lastRun < 60) return;
+            const v = previewVideoRef.current;
+            const cv = previewPoseOverlayRef.current;
+            if (!v || !cv || v.readyState < 2 || !v.videoWidth || !v.videoHeight) return;
+            if (v.currentTime === lastTime) return;
+            lastTime = v.currentTime;
+            lastRun = now;
+            const ctx = cv.getContext('2d');
+            if (!ctx) return;
+            ctx.clearRect(0, 0, cv.width, cv.height);
+            try {
+              if (poseDetector.kind === 'hand') {
+                const { landmarks, features } = detectHandVideoFrame(poseDetector.d, v);
+                if (features) setPreviewPoseFeatures(features);
+                if (landmarks) {
+                  drawHandSkeleton(ctx, landmarks, cv.width, cv.height, previewFlip, v.videoWidth, v.videoHeight);
+                }
+              } else {
+                const { landmarks, quality, features } = detectPoseVideoFrame(poseDetector.d, v);
+                if (features) setPreviewPoseFeatures(features);
+                if (landmarks && quality.hasShoulders) {
+                  drawPoseSkeleton(ctx, landmarks, cv.width, cv.height, previewFlip, v.videoWidth, v.videoHeight);
+                }
               }
-            }).catch(() => {});
-          }
-        }, mode === 'pose' ? 320 : 250);
-      })
-      .catch(() => onNotice('Camera access blocked. Switch Preview input to File.', 'danger'));
+            } catch {
+              // ignore transient frame
+            }
+          };
+          rafId = window.requestAnimationFrame(tickPose);
+        }
+      } catch {
+        if (!cancelled) onNotice('Camera access blocked. Switch Preview input to File.', 'danger');
+      }
+    };
+    void startStream();
 
     return () => {
       cancelled = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       if (previewTimerRef.current !== null) window.clearInterval(previewTimerRef.current);
       if (previewStreamRef.current) previewStreamRef.current.getTracks().forEach((t) => t.stop());
     };
-  }, [mode, artifact, previewInputOn, previewImageSource, previewFlip, builderOpen, onNotice]);
+  }, [mode, poseTrackMode, artifact, previewInputOn, previewImageSource, previewFlip, builderOpen, onNotice]);
 
   // Live Audio Preview microphone classification loop
   useEffect(() => {
@@ -705,9 +755,11 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
       if (mode === 'tabular' && split.rawTestRows[0]) setWhatIfRow(split.rawTestRows[0]);
       onNotice(trained.evalReport.summary, 'success');
 
-      // Smoothly animate real NN convergence across its actual epochs, then shrink back to compact card!
+      // Epochs streamed LIVE during training above — just hold the real final frame briefly, then shrink cleanly back!
       if (trainKind === 'train_nn' && trained.evalReport.history.length > 0) {
-        playNnHistoryAnimation(trained.evalReport.history);
+        setLiveEpoch(trained.evalReport.history[trained.evalReport.history.length - 1]);
+        const shrinkTid = window.setTimeout(() => setNnAnimActive(false), 850);
+        nnPlayTimersRef.current.push(shrinkTid);
       } else {
         setNnAnimActive(false);
       }
@@ -1134,6 +1186,20 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                       <PoseClassCard
                         key={bucket.id}
                         bucket={bucket}
+                        trackMode={poseTrackMode}
+                        onChangeTrackMode={(nextMode) => {
+                          if (nextMode === poseTrackMode) return;
+                          setPoseTrackMode(nextMode);
+                          setPoseClasses((prev) => prev.map((c) => ({ ...c, samples: [] })));
+                          setArtifact(null);
+                          setPreviewPoseFeatures(null);
+                          onNotice(
+                            nextMode === 'hand'
+                              ? 'Switched to Hand 21-pt tracking (previous body samples cleared so features match).'
+                              : 'Switched to Body 33-pt tracking (previous hand samples cleared so features match).',
+                            'neutral'
+                          );
+                        }}
                         canDelete={poseClasses.length > 2}
                         cardRef={(el) => {
                           if (el) leftCardRefs.current[bucket.id] = el;
@@ -1395,11 +1461,23 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                       <div className="tm-nn-expand-box" data-testid="tm-nn-expanded">
                         <NeuralNetNodeGraph
                           layers={[
-                            Math.min(6, splitDataset?.featureCount ?? (mode === 'image' ? 6 : 4)),
+                            splitDataset?.featureCount ?? (mode === 'pose' ? POSE_FEATURE_COUNT : mode === 'image' ? 72 : mode === 'audio' ? 72 : 4),
                             ...hiddenLayers.map((n) => Math.min(6, n)),
-                            Math.min(4, splitDataset?.preprocessor.classLabels.length || (mode === 'image' ? activeImageClasses.length || 2 : 2)),
+                            splitDataset?.preprocessor.classLabels.length || (mode === 'image' ? activeImageClasses.length || 2 : 2),
                           ]}
-                          inputLabels={mode === 'image' ? ['grid', 'chroma', 'lum', 'edgeH', 'edgeV', 'ctr'] : splitDataset?.preprocessor.expandedNames}
+                          inputLabels={
+                            mode === 'pose'
+                              ? Array.from({ length: 6 }, (_, i) =>
+                                  poseTrackMode === 'hand'
+                                    ? humanizeHandFeatureName(`pose_${i}`)
+                                    : humanizePoseFeatureName(`pose_${i}`)
+                                )
+                              : mode === 'audio'
+                                ? Array.from({ length: 6 }, (_, i) => humanizeAudioFeatureName(`band_${i}`))
+                                : mode === 'image'
+                                  ? ['Top-L', 'Top-M', 'Top-R', 'Mid-L', 'Center', 'Mid-R']
+                                  : splitDataset?.preprocessor.expandedNames
+                          }
                           outputLabels={splitDataset?.preprocessor.classLabels ?? (mode === 'image' ? imageClasses.filter((c) => c.enabled).map((c) => c.name) : undefined)}
                           snapshot={liveEpoch ?? artifact?.evalReport.history.slice(-1)[0] ?? null}
                           isTraining={true}
@@ -1484,7 +1562,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                             data-testid="tm-replay-nn"
                             onClick={() => playNnHistoryAnimation(artifact.evalReport.history)}
                           >
-                            Replay NN
+                            Replay History
                           </button>
                         )}
                       </div>
@@ -1691,7 +1769,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                         previewImageSource === 'webcam' ? (
                           <div className="tm-cam-box is-preview" style={{ position: 'relative' }}>
                             <video ref={previewVideoRef} playsInline muted style={{ transform: previewFlip ? 'scaleX(-1)' : undefined }} />
-                            {mode === 'pose' && <canvas ref={previewPoseOverlayRef} width={240} height={240} className="tm-pose-overlay" />}
+                            {mode === 'pose' && <canvas ref={previewPoseOverlayRef} width={320} height={320} className="tm-pose-overlay" />}
                           </div>
                         ) : (
                           <label className="tm-drop-tile">
@@ -1705,7 +1783,8 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                                 if (!f) return;
                                 try {
                                   if (mode === 'pose') {
-                                    await getPoseLandmarker();
+                                    if (poseTrackMode === 'hand') await getHandLandmarker(undefined, 'IMAGE');
+                                    else await getPoseLandmarker(undefined, 'IMAGE');
                                     const url = await new Promise<string>((res, rej) => {
                                       const r = new FileReader();
                                       r.onload = () => res(String(r.result));
@@ -1718,9 +1797,12 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                                       i.onerror = () => rej(new Error('Invalid image'));
                                       i.src = url;
                                     });
-                                    const s = await detectPoseSample(img, false);
+                                    const s =
+                                      poseTrackMode === 'hand'
+                                        ? await detectHandSample(img, false)
+                                        : await detectPoseSample(img, false);
                                     if (!s) {
-                                      onNotice('No pose detected in test image.', 'neutral');
+                                      onNotice(`No ${poseTrackMode === 'hand' ? 'hand' : 'pose'} detected in test image.`, 'neutral');
                                       return;
                                     }
                                     setPreviewImageDataUrl(s.dataUrl);

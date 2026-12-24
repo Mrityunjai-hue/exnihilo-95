@@ -609,7 +609,7 @@ export function trainKMeans(
 
 // ── Live Animated MLP Neural Network (Pure TS Backprop + Adam + Live Snapshots!) ──
 
-export function trainMlpNeuralNet(
+export async function trainMlpNeuralNet(
   XTrain: Float64Array[],
   yTrain: number[],
   XVal: Float64Array[],
@@ -624,9 +624,11 @@ export function trainMlpNeuralNet(
     learningRate?: number;
     l2Lambda?: number;
     seed?: number;
+    /** Optional delay (ms) between streamed epoch snapshots so live UI shows real in-flight Adam epochs. */
+    paceMs?: number;
   } = {},
   onEpoch?: (snap: EpochSnapshot) => void
-): { weights: SerializedModelWeights; history: EpochSnapshot[] } {
+): Promise<{ weights: SerializedModelWeights; history: EpochSnapshot[] }> {
   const rng = createSeededRng(opts.seed ?? 42);
   const inputDim = XTrain[0]?.length ?? 1;
   const outDim = task === 'classification' ? Math.max(2, numClasses) : 1;
@@ -806,6 +808,9 @@ export function trainMlpNeuralNet(
       };
       history.push(snap);
       onEpoch?.(snap);
+      if (opts.paceMs && opts.paceMs > 0) {
+        await new Promise((r) => setTimeout(r, opts.paceMs));
+      }
     }
   }
 
