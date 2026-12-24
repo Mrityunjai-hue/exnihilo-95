@@ -476,7 +476,7 @@ export function MLStudioShowcase() {
           Launch ML Studio (/) <span className="exm-arrow">→</span>
         </Link>
         <Link href="/download" className="exm-btn exm-btn-secondary exm-btn-lg">
-          Download v2.4.0 (.exe)
+          Download v2.4.1 (.exe)
         </Link>
       </div>
     </section>
