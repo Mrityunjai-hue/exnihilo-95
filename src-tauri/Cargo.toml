@@ -1,6 +1,6 @@
 [package]
 name = "exnihilo-95"
-version = "2.3.5"
+version = "2.4.0"
 description = "ExNihilo SQL Studio — Zero-Config Relational Synthesis Desktop App"
 authors = ["Mrityunjai <https://github.com/Mrityunjai-hue>"]
 license = "MIT"

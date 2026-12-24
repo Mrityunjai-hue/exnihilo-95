@@ -81,7 +81,11 @@ import { StatusBar } from './workbench/StatusBar';
 import { QuickOpenModal, type QuickOpenItem } from './workbench/QuickOpenModal';
 import { StudioChartView, StudioExplainView, StudioStepsView } from './workbench/ResultsViews';
 
-export type StudioView = 'editor' | 'notebook' | 'erd' | 'challenges' | 'detective' | 'dictionary' | 'data' | 'extensions';
+const LazyStudioMLView = React.lazy(() =>
+  import('./views/StudioMLView').then((m) => ({ default: m.StudioMLView }))
+);
+
+export type StudioView = 'editor' | 'notebook' | 'ml' | 'erd' | 'challenges' | 'detective' | 'dictionary' | 'data' | 'extensions';
 export type StudioResultTab = 'data' | 'chart' | 'steps' | 'explain' | 'problems';
 
 interface GroupState {
@@ -179,6 +183,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
 
   // Extension feature flags
   const notebookEnabled = extStore.isEnabled('exnihilo.notebook');
+  const mlStudioEnabled = extStore.isEnabled('exnihilo.ml-studio');
   const erdEnabled = extStore.isEnabled('exnihilo.erd');
   const arenaEnabled = extStore.isEnabled('exnihilo.arena');
   const noirEnabled = extStore.isEnabled('exnihilo.noir');
@@ -918,6 +923,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     list.push(
       { id: 'cmd:editor', label: 'Go to SQL Studio', badge: 'View', kind: 'command', action: () => setActiveView('editor') },
       ...(notebookEnabled ? [{ id: 'cmd:notebook', label: 'Open Jupyter SQL Notebooks (.sqlnb)', badge: 'Notebook', kind: 'command' as const, action: () => setActiveView('notebook') }] : []),
+      ...(mlStudioEnabled ? [{ id: 'cmd:ml', label: 'Open ML & Deep Learning Canvas', badge: 'ML', kind: 'command' as const, action: () => setActiveView('ml') }] : []),
       { id: 'cmd:ext', label: 'Open Extensions & Theme Marketplace', badge: 'Ctrl+Shift+X', kind: 'command', action: () => { setExtInitialFilter('all'); setActiveView('extensions'); } },
       { id: 'cmd:themes', label: 'Browse Color Themes', badge: 'Store', kind: 'command', action: () => { setExtInitialFilter('themes'); setActiveView('extensions'); } },
       ...(erdEnabled ? [{ id: 'cmd:erd', label: 'Go to Schema Diagram (ERD)', badge: 'View', kind: 'command' as const, action: () => setActiveView('erd') }] : []),
@@ -947,7 +953,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
       { id: 'cmd:classic', label: 'Switch to Classic Windows 95 Desktop', badge: 'Legacy', kind: 'command', action: () => onSwitchToClassic() }
     );
     return list;
-  }, [activeTab.sql, arenaEnabled, copilotEnabled, dataEnabled, dialect, dictEnabled, erdEnabled, errorCount, extStore, groups, handleCloseSplitGroup, handleSplitRight, noirEnabled, notebookEnabled, onSwitchToClassic, openQueryInStudio, panelOpen, proSnippets, queryHistory, runQuery, sidebarOpen, snippets, snowfallInstalled, snowfallOn, studioTheme, tables, toggleSnowfall, translatorEnabled, updateActiveTab, zenMode]);
+  }, [activeTab.sql, arenaEnabled, copilotEnabled, dataEnabled, dialect, dictEnabled, erdEnabled, errorCount, extStore, groups, handleCloseSplitGroup, handleSplitRight, mlStudioEnabled, noirEnabled, notebookEnabled, onSwitchToClassic, openQueryInStudio, panelOpen, proSnippets, queryHistory, runQuery, sidebarOpen, snippets, snowfallInstalled, snowfallOn, studioTheme, tables, toggleSnowfall, translatorEnabled, updateActiveTab, zenMode]);
 
   const resultTabItems = useMemo(
     () => [
@@ -965,7 +971,9 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
       ? 'Workspace'
       : activeView === 'notebook'
         ? 'SQL Notebooks'
-        : activeView === 'erd'
+        : activeView === 'ml'
+          ? 'ML Canvas'
+          : activeView === 'erd'
           ? 'Schema Diagram'
           : activeView === 'challenges'
             ? 'Challenge Arena'
@@ -1182,6 +1190,21 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
                   </svg>
                 </StudioRailItem>
               )}
+              {mlStudioEnabled && (
+                <StudioRailItem
+                  active={activeView === 'ml'}
+                  label="ML & Deep Learning Canvas"
+                  onClick={() => setActiveView('ml')}
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="5.5" cy="12" r="2.2" />
+                    <circle cx="18.5" cy="6" r="2.2" />
+                    <circle cx="18.5" cy="18" r="2.2" />
+                    <line x1="7.6" y1="11" x2="16.4" y2="6.9" />
+                    <line x1="7.6" y1="13" x2="16.4" y2="17.1" />
+                  </svg>
+                </StudioRailItem>
+              )}
               {erdEnabled && (
                 <StudioRailItem active={activeView === 'erd'} label="Schema Diagram (ERD)" onClick={() => setActiveView('erd')}>
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -1303,6 +1326,22 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
             onOpenInStudio={(sql, title) => openQueryInStudio(sql, title, false)}
             onNotice={flashNotice}
           />
+        ) : activeView === 'ml' && mlStudioEnabled ? (
+          <React.Suspense
+            fallback={
+              <div style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--ex-text-muted)', fontSize: 13 }}>
+                Loading ML &amp; Deep Learning Canvas…
+              </div>
+            }
+          >
+            <LazyStudioMLView
+              tables={tables}
+              studioTheme={studioTheme}
+              activeThemeId={extStore.state.activeThemeId}
+              onRefreshCatalog={refreshCatalog}
+              onNotice={flashNotice}
+            />
+          </React.Suspense>
         ) : activeView === 'erd' ? (
           <StudioErdView
             catalogSnapshot={catalogSnapshot}

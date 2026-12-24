@@ -26,8 +26,8 @@
   <a href="https://exnihilo-95.vercel.app"><img src="https://img.shields.io/badge/Live%20Demo-Vercel-10b981?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest"><img src="https://img.shields.io/badge/Windows%20.EXE-Tauri%20v2-1d4ed8?style=for-the-badge&logo=windows&logoColor=white" alt="Windows Desktop App .exe" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Build-Passing-2ea44f?style=for-the-badge&logo=githubactions&logoColor=white" alt="Build Status" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Vitest-61%20Suites%20Passed-success?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest Suites" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Unit%20Tests-400%20Passed-brightgreen?style=for-the-badge" alt="Unit Tests" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Vitest-63%20Suites%20Passed-success?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest Suites" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Unit%20Tests-422%20Passed-brightgreen?style=for-the-badge" alt="Unit Tests" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/TypeScript-0%20Errors-3178c6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 0 Errors" /></a>
   <a href="https://sql.js.org/"><img src="https://img.shields.io/badge/WebAssembly-SQLite-8A2BE2?style=for-the-badge&logo=webassembly&logoColor=white" alt="WebAssembly" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Code%20License-MIT-blue?style=for-the-badge" alt="License: MIT" /></a>
@@ -42,7 +42,9 @@
 
 - [💡 Core Architectural Manifesto: Self-Made Engine](#-core-architectural-manifesto-self-made-engine)
 - [💾 Software Distribution Depot: Downloads & Installation](#-software-distribution-depot-downloads--installation)
-- [Visual Product Showcase: ExNihilo SQL Studio v2.2.0](#-visual-product-showcase-exnihilo-sql-studio-v220)
+- [🧠 New in v2.4.0: ExNihilo ML Studio (Tabular, Image, Audio & Pose)](#-new-in-v240-exnihilo-ml-studio)
+- [🗺️ Roadmap — Arriving Soon (NLP & Beyond)](#%EF%B8%8F-roadmap--arriving-soon)
+- [Visual Product Showcase: ExNihilo SQL Studio v2.4.0](#-visual-product-showcase-exnihilo-sql-studio-v240)
   - [Flagship Studio (Dark, Light & Native Desktop Glass Slab)](#-flagship-studio-dark-light--native-desktop-glass-slab)
   - [Interactive Analytics & Logical Execution Visualizer](#-interactive-analytics--logical-execution-visualizer)
 - [✨ What Makes ExNihilo 95 Revolutionary](#-what-makes-exnihilo-95-revolutionary)
@@ -99,7 +101,7 @@ ExNihilo 95 is distributed across multiple channels: as a **Native Windows Deskt
   <a href="https://pypi.org/project/exnihilo-95/"><img src="https://img.shields.io/badge/PyPI-v2.1.0-3775A9?style=for-the-badge&logo=pypi&logoColor=white" alt="PyPI Package" /></a>
   <a href="#option-5-docker-container-github-packages-ghcrio"><img src="https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Container" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95/raw/main/public/demo/exnihilo_starter_pack.sql"><img src="https://img.shields.io/badge/SQL%20Kit-Starter%20Pack%20.sql-000080?style=for-the-badge&logo=sqlite&logoColor=white" alt="Download Starter SQL" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases"><img src="https://img.shields.io/badge/Releases-desktop--v2.2.1-blue?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases"><img src="https://img.shields.io/badge/Releases-desktop--v2.4.0-blue?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" /></a>
 </p>
 
 ### 📦 Downloadable Assets & Direct Packages
@@ -195,7 +197,30 @@ print(df.head())
 
 ---
 
-## 🖼️ Visual Product Showcase: ExNihilo SQL Studio v2.2.0
+## 🧠 New in v2.4.0: ExNihilo ML Studio
+
+ExNihilo now includes a calm, **Teachable-Machine-inspired 3-column ML & Deep Learning Studio** right inside the IDE — train real models visually with zero boilerplate code, inspect honest held-out diagnostics, and export anywhere:
+
+- **Tabular Data Project:** Load live SQLite tables, upload CSV/TSV/JSON, or design completely custom datasets from scratch (**+ Blank Custom**, labeled columns, delete any column, inline category weights, editable zero-`eval()` causal rules, live 25-row sample preview & histograms).
+- **Image Project:** Hold-to-record webcam or drag-drop images with center-square cropping, exposure-normalized spatial/chroma/edge features, and balanced class weighting.
+- **Audio Project:** Default locked **Background Noise** class, real-time 20-band microphone visualizer, `Record 1s` / `4× Burst`, `.wav`/`.mp3`/`.ogg`/`.m4a` slicing, and pure TypeScript **Radix-2 FFT** spectrogram features.
+- **Pose Project:** On-demand **MediaPipe Pose Landmarker Lite** (33 real body keypoints + live blue skeleton overlay) with translation- and scale-invariant joint coordinates & limb angles.
+- **Auto-Tune & Live Animated NN Training:** Automatically tunes `epochs`, `batchSize`, `learningRate`, `hiddenLayers`, `activation`, and `L2` regularization from your dataset; smoothly expands the `Training` card to animate real epoch-by-epoch Neural Network convergence and shrinks back when complete (with 1-click **`Replay NN`**).
+- **Multiple Real Architectures:** Neural Network (MLP), Random Forest, Decision Tree, Linear / Logistic Regression, GBDT Booster (binary/regression), and K-Means++ PCA.
+- **Honest `Under the hood` Diagnostics:** Accuracy per class, clickable Confusion Matrix with sample rows, ROC/PR curves, continuous log-loss Feature Importance with readable region/band names, near-duplicate/small-test **Reality Check** warnings, Model Race Leaderboard, Decision Tree SVG, and 2D PCA.
+- **Safe Portable Exports:** Download runnable **Jupyter `.ipynb`** (Inference & full `scikit-learn` Training), standalone **`predict.py`**, **`.exml`** project bundles, or write predictions directly back to SQLite.
+
+---
+
+## 🗺️ Roadmap — Arriving Soon
+
+- **NLP Studio (Text & Language ML):** Text classification, sentiment analysis, spam/intent detection, TF-IDF / embedding visualizations, and interactive token-level feature importance right inside the same 3-column flow.
+- **Pretrained Vision & Audio Embeddings:** Optional self-hosted/cached MobileNetV2 & YAMNet embeddings for higher accuracy on complex natural photos and overlapping sounds.
+- **Additional Model Families:** Multi-class GBDT, k-NN, and Naive Bayes alongside richer notebook/ONNX export options.
+
+---
+
+## 🖼️ Visual Product Showcase: ExNihilo SQL Studio v2.4.0
 
 ExNihilo ships with a ground-up flagship workspace — **Calm Neutral Dark** by default, **Clean Light Precision** one click away, and a **20px Curved Refractive Glass Slab** shell for the native Windows `.exe` app. All secondary tools (Challenges, Mock Interview, PvP Duels, Starter Worlds, CSV/JSON Import, Dialect Translator, Snapshots) live inside **`⌘K`**, and the **Classic Windows 95 Desktop** remains intact behind the bottom-right toggle switch.
 

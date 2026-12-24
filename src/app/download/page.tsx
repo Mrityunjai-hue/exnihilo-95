@@ -120,7 +120,7 @@ export default function DownloadPage() {
         <section className="exm-section" style={{ borderTop: 0, paddingTop: 54, textAlign: 'center', position: 'relative', zIndex: 2 }}>
           <div className="exm-eyebrow">
             <span className="exm-live-dot" />
-            desktop-v2.3.5 · Latest GitHub Release
+            desktop-v2.4.0 · Latest GitHub Release
           </div>
           <h1 className="exm-hero-title" style={{ fontSize: 'clamp(36px, 5.4vw, 62px)' }}>
             Get ExNihilo on<br />every device.
@@ -292,7 +292,7 @@ export default function DownloadPage() {
             <h2 style={{ fontSize: 22, letterSpacing: '-0.025em', margin: '0 0 12px' }}>Release Notes</h2>
             <div className="exm-release-row">
               <div>
-                <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 13, fontWeight: 600 }}>desktop-v2.3.5</div>
+                <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 13, fontWeight: 600 }}>desktop-v2.4.0</div>
                 <div style={{ fontSize: 12, color: 'var(--exm-ink-3)', marginTop: 2 }}>Dec 23, 2026 · Latest</div>
               </div>
               <div>

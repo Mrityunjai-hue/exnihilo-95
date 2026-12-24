@@ -52,7 +52,7 @@ export type StudioSettingsSection =
   | 'updates'
   | 'uninstall';
 
-const APP_VERSION = '2.3.5';
+const APP_VERSION = '2.4.0';
 
 function isNewerVersion(remoteTag: string, current: string): boolean {
   const clean = (v: string) => v.replace(/^(desktop-)?v/i, '').split('.').map((n) => parseInt(n, 10) || 0);

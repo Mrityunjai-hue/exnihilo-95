@@ -1,0 +1,145 @@
+/**
+ * src/engine/ml/generator/presets.ts — Curated Real-Signal Synthetic Dataset Presets
+ *
+ * Every preset encodes genuine causal structure so trained models clearly beat
+ * naive baselines on held-out test splits — zero fake/hardcoded metrics.
+ */
+
+import type { DatasetSpecV1 } from '../../../types/ml';
+
+export const DATASET_PRESETS: DatasetSpecV1[] = [
+  {
+    presetId: 'saas_churn',
+    tableName: 'saas_churn',
+    task: 'classification',
+    rowCount: 2500,
+    seed: 42,
+    noiseLevel: 0.25,
+    targetColumn: 'churned',
+    baseIntercept: -1.35,
+    columns: [
+      { id: 'c_id', name: 'customer_id', role: 'pk', type: 'id', distribution: 'sequential', min: 1 },
+      { id: 'c_spend', name: 'monthly_spend', role: 'feature', type: 'currency', distribution: 'pareto', min: 15, max: 420, decimals: 2, nullPct: 0, outlierPct: 2 },
+      { id: 'c_tix', name: 'support_tickets', role: 'feature', type: 'integer', distribution: 'normal', min: 0, max: 12, mean: 2.3, std: 1.7, nullPct: 0, outlierPct: 1 },
+      {
+        id: 'c_contract',
+        name: 'contract_type',
+        role: 'feature',
+        type: 'category',
+        distribution: 'weighted',
+        categories: [
+          { value: 'Monthly', weight: 58 },
+          { value: 'Quarterly', weight: 22 },
+          { value: 'Annual', weight: 20 },
+        ],
+        nullPct: 0,
+      },
+      { id: 'c_tenure', name: 'tenure_months', role: 'feature', type: 'integer', distribution: 'uniform', min: 1, max: 48, nullPct: 3, outlierPct: 1 },
+      { id: 'c_nps', name: 'nps_score', role: 'feature', type: 'integer', distribution: 'normal', min: 0, max: 10, mean: 6.8, std: 2.1, nullPct: 5 },
+      { id: 'c_target', name: 'churned', role: 'target', type: 'boolean', distribution: 'weighted' },
+    ],
+    rules: [
+      { id: 'r1', column: 'monthly_spend', op: '<', value: 65, effect: 1.55 },
+      { id: 'r2', column: 'support_tickets', op: '>=', value: 3, effect: 1.35 },
+      { id: 'r3', column: 'contract_type', op: '==', value: 'Annual', effect: -1.65 },
+      { id: 'r4', column: 'contract_type', op: '==', value: 'Monthly', effect: 0.75 },
+      { id: 'r5', column: 'tenure_months', op: '<=', value: 8, effect: 0.85 },
+      { id: 'r6', column: 'nps_score', op: '<=', value: 5, effect: 1.1 },
+    ],
+  },
+  {
+    presetId: 'housing_prices',
+    tableName: 'housing_prices',
+    task: 'regression',
+    rowCount: 2000,
+    seed: 108,
+    noiseLevel: 0.2,
+    targetColumn: 'price_usd',
+    baseIntercept: 95000,
+    columns: [
+      { id: 'h_id', name: 'listing_id', role: 'pk', type: 'id', distribution: 'sequential', min: 1 },
+      { id: 'h_sqft', name: 'sqft', role: 'feature', type: 'integer', distribution: 'normal', min: 520, max: 4800, mean: 1850, std: 620, outlierPct: 2 },
+      { id: 'h_beds', name: 'bedrooms', role: 'feature', type: 'integer', distribution: 'uniform', min: 1, max: 6 },
+      { id: 'h_age', name: 'age_years', role: 'feature', type: 'integer', distribution: 'uniform', min: 0, max: 65, nullPct: 2 },
+      {
+        id: 'h_city',
+        name: 'city',
+        role: 'feature',
+        type: 'category',
+        distribution: 'weighted',
+        categories: [
+          { value: 'Austin', weight: 30 },
+          { value: 'Seattle', weight: 25 },
+          { value: 'Denver', weight: 25 },
+          { value: 'San Francisco', weight: 20 },
+        ],
+      },
+      { id: 'h_price', name: 'price_usd', role: 'target', type: 'currency', distribution: 'normal', min: 80000, max: 2200000, decimals: 0 },
+    ],
+    rules: [
+      { id: 'hr1', column: 'sqft', op: '>', value: 1800, effect: 145000 },
+      { id: 'hr2', column: 'sqft', op: '>', value: 2600, effect: 195000 },
+      { id: 'hr3', column: 'city', op: '==', value: 'San Francisco', effect: 260000 },
+      { id: 'hr4', column: 'city', op: '==', value: 'Seattle', effect: 110000 },
+      { id: 'hr5', column: 'bedrooms', op: '>=', value: 4, effect: 68000 },
+      { id: 'hr6', column: 'age_years', op: '>', value: 35, effect: -42000 },
+    ],
+  },
+  {
+    presetId: 'customer_clusters',
+    tableName: 'customer_segments',
+    task: 'clustering',
+    rowCount: 1200,
+    seed: 7,
+    noiseLevel: 0.18,
+    targetColumn: '',
+    clusterCount: 3,
+    clusterSpread: 0.65,
+    columns: [
+      { id: 'k_id', name: 'member_id', role: 'pk', type: 'id', distribution: 'sequential', min: 1 },
+      { id: 'k_freq', name: 'orders_per_month', role: 'feature', type: 'decimal', distribution: 'normal', min: 0.5, max: 24, mean: 6, std: 4, decimals: 1 },
+      { id: 'k_basket', name: 'avg_basket_usd', role: 'feature', type: 'currency', distribution: 'normal', min: 12, max: 450, mean: 110, std: 65, decimals: 2 },
+      { id: 'k_recency', name: 'days_since_visit', role: 'feature', type: 'integer', distribution: 'normal', min: 1, max: 120, mean: 30, std: 24 },
+      { id: 'k_score', name: 'loyalty_score', role: 'feature', type: 'decimal', distribution: 'normal', min: 0, max: 100, mean: 55, std: 22, decimals: 1 },
+    ],
+    rules: [],
+  },
+  {
+    presetId: 'flight_delays',
+    tableName: 'flight_delays_ml',
+    task: 'classification',
+    rowCount: 2400,
+    seed: 2026,
+    noiseLevel: 0.24,
+    targetColumn: 'delayed_30m',
+    baseIntercept: -1.6,
+    columns: [
+      { id: 'f_id', name: 'flight_id', role: 'pk', type: 'id', distribution: 'sequential', min: 1 },
+      { id: 'f_dist', name: 'distance_km', role: 'feature', type: 'integer', distribution: 'uniform', min: 280, max: 7200 },
+      { id: 'f_wind', name: 'wind_knots', role: 'feature', type: 'integer', distribution: 'pareto', min: 2, max: 52 },
+      {
+        id: 'f_weather',
+        name: 'weather',
+        role: 'feature',
+        type: 'category',
+        distribution: 'weighted',
+        categories: [
+          { value: 'Clear', weight: 58 },
+          { value: 'Rain', weight: 22 },
+          { value: 'Fog', weight: 11 },
+          { value: 'Storm', weight: 9 },
+        ],
+      },
+      { id: 'f_turn', name: 'turnaround_mins', role: 'feature', type: 'integer', distribution: 'normal', min: 25, max: 120, mean: 56, std: 18, nullPct: 2 },
+      { id: 'f_dep', name: 'dep_hour', role: 'feature', type: 'integer', distribution: 'uniform', min: 5, max: 23 },
+      { id: 'f_tgt', name: 'delayed_30m', role: 'target', type: 'boolean', distribution: 'weighted' },
+    ],
+    rules: [
+      { id: 'fr1', column: 'weather', op: '==', value: 'Storm', effect: 2.35 },
+      { id: 'fr2', column: 'weather', op: '==', value: 'Fog', effect: 1.55 },
+      { id: 'fr3', column: 'wind_knots', op: '>', value: 24, effect: 1.2 },
+      { id: 'fr4', column: 'turnaround_mins', op: '<', value: 42, effect: 1.1 },
+      { id: 'fr5', column: 'dep_hour', op: '>=', value: 18, effect: 0.65 },
+    ],
+  },
+];
