@@ -20,6 +20,7 @@ import {
   InteractiveThemeWidget,
   NOIR_CASES,
 } from '../../components/Marketing/InteractiveShowcases';
+import { MLStudioShowcase } from '../../components/Marketing/MLStudioShowcase';
 
 type ViewTab = 'overview' | 'architecture' | 'compare';
 type SurfaceKey = 'dark' | 'light' | 'chart' | 'steps' | 'explain' | 'noir' | 'pvp' | 'settings';
@@ -845,38 +846,8 @@ export default function LandingPage() {
             </div>
           </section>
 
-          {/* NEW v2.4.0: Interactive ML Studio & NLP Roadmap */}
-          <section className="exm-section exm-reveal">
-            <div style={{ textAlign: 'center', maxWidth: 680, margin: '0 auto' }}>
-              <span className="exm-kicker">New In v2.4.0 · ExNihilo ML Studio</span>
-              <h2 className="exm-sec-title">Train Tabular, Image, Audio &amp; Pose models visually.</h2>
-              <p className="exm-sec-sub" style={{ margin: '0 auto' }}>
-                No-code Teachable-Machine-inspired 3-column flow built right into ExNihilo with Auto-Tune, live expanding Neural Network animations, honest Under-the-hood diagnostics, and zero-pickle Jupyter <code>.ipynb</code> / <code>predict.py</code> exports.
-              </p>
-            </div>
-            <div className="exm-practice-grid">
-              <div className="exm-practice-card">
-                <div className="exm-practice-num">TABULAR ML</div>
-                <h3>Custom Causal Builder</h3>
-                <p>Start blank or from presets, edit columns, distributions, category weights &amp; causal rules, then race MLP, GBDT, RF, Tree, Logistic &amp; K-Means.</p>
-              </div>
-              <div className="exm-practice-card">
-                <div className="exm-practice-num">IMAGE ML</div>
-                <h3>Webcam &amp; File Vision</h3>
-                <p>Hold-to-record webcam or drag-drop images with square cropping, balanced class weights, and live probability bars.</p>
-              </div>
-              <div className="exm-practice-card">
-                <div className="exm-practice-num">AUDIO ML</div>
-                <h3>Live FFT Spectrograms</h3>
-                <p>Locked Background Noise class, real-time 24-band microphone visualizer, and <code>.wav</code>/<code>.mp3</code> 1-second slicing.</p>
-              </div>
-              <div className="exm-practice-card">
-                <div className="exm-practice-num">POSE ML + ROADMAP</div>
-                <h3>33-pt Skeleton · NLP Next</h3>
-                <p>MediaPipe Pose Landmarker Lite with invariant joint angles today — <strong>NLP Studio (Text Classification, Sentiment &amp; Embeddings)</strong> arriving soon.</p>
-              </div>
-            </div>
-          </section>
+          {/* NEW v2.4.0: Grand Animated Interactive ML Studio & NLP Roadmap Showcase */}
+          <MLStudioShowcase />
 
           {/* Mobile Pocket Dual Showcase */}
           <section className="exm-section exm-reveal">

@@ -1,0 +1,545 @@
+/* src/styles/ml-showcase.css — Grand Animated Showcase for ExNihilo ML Studio v2.4.0 */
+
+.mls-section {
+  position: relative;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 88px 24px 72px;
+  overflow: visible;
+}
+
+.mls-bg-aurora {
+  position: absolute;
+  inset: 120px 6% 180px;
+  background:
+    radial-gradient(48% 55% at 22% 45%, rgba(59, 130, 246, 0.22), transparent 70%),
+    radial-gradient(42% 50% at 52% 48%, rgba(216, 169, 123, 0.2), transparent 70%),
+    radial-gradient(40% 50% at 82% 46%, rgba(16, 185, 129, 0.2), transparent 70%);
+  filter: blur(42px);
+  pointer-events: none;
+  z-index: 0;
+  animation: mlsAurora 9s ease-in-out infinite alternate;
+}
+@keyframes mlsAurora {
+  0% { transform: translateY(-6px) scale(0.98); opacity: 0.78; }
+  100% { transform: translateY(8px) scale(1.03); opacity: 1; }
+}
+
+.mls-head {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  max-width: 720px;
+  margin: 0 auto 38px;
+}
+.mls-kicker {
+  display: inline-block;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, #2563eb, #10b981);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-bottom: 12px;
+}
+.mls-title {
+  margin: 0 0 14px;
+  font-size: clamp(32px, 4.4vw, 52px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  color: #0f172a;
+}
+.mls-sub {
+  margin: 0 auto;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #475569;
+}
+.mls-sub code {
+  background: #eef2ff;
+  color: #1e3a8a;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 13.5px;
+}
+
+/* Grand Obsidian Interactive Stage */
+.mls-stage {
+  --mls-acc: #d8a97b;
+  position: relative;
+  z-index: 2;
+  border-radius: 22px;
+  padding: 22px 24px 26px;
+  background: linear-gradient(160deg, #121318 0%, #0b0c10 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 28px 80px -20px rgba(15, 23, 42, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  color: #f3eee7;
+  overflow: hidden;
+}
+
+.mls-stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+.mls-mode-pills {
+  display: inline-flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  flex-wrap: wrap;
+}
+.mls-mode-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #9ca3af;
+  padding: 8px 15px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: all 180ms ease;
+}
+.mls-mode-btn i { width: 7px; height: 7px; border-radius: 50%; display: block; opacity: 0.7; }
+.mls-mode-btn:hover { color: #f8fafc; background: rgba(255, 255, 255, 0.06); }
+.mls-mode-btn.is-on {
+  color: #0b0c10;
+  background: #f8fafc;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.mls-mode-btn.is-on i { opacity: 1; }
+
+.mls-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  color: #cbd5e1;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.mls-live-badge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 10px #34d399;
+  animation: mlsPulse 1.4s ease-in-out infinite alternate;
+}
+@keyframes mlsPulse { from { opacity: 0.4; } to { opacity: 1; } }
+
+/* 3-Column Connected Flow */
+.mls-flow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1.05fr 1fr;
+  gap: 28px;
+  align-items: stretch;
+  animation: mlsFadeSlide 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes mlsFadeSlide {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.mls-bridge {
+  position: absolute;
+  top: 50%;
+  width: 28px;
+  height: 16px;
+  margin-top: -8px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  z-index: 3;
+}
+.mls-bridge.is-left { left: -29px; }
+.mls-bridge.is-right { right: -29px; }
+.mls-bridge::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.28) 0 4px, transparent 4px 8px);
+}
+.mls-bridge i {
+  position: absolute;
+  top: 50%;
+  left: -3px;
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: var(--mls-acc);
+  box-shadow: 0 0 10px var(--mls-acc);
+  animation: mlsBridgeFlow 1.35s linear infinite;
+}
+.mls-bridge.is-right i { animation-delay: 0.65s; }
+@keyframes mlsBridgeFlow {
+  0% { transform: translateX(0); opacity: 0; }
+  18% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { transform: translateX(27px); opacity: 0; }
+}
+
+.mls-card {
+  position: relative;
+  z-index: 2;
+  border-radius: 16px;
+  padding: 18px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 268px;
+}
+.mls-card-nn {
+  border-color: color-mix(in srgb, var(--mls-acc) 55%, rgba(255, 255, 255, 0.1));
+  box-shadow: 0 0 38px -12px var(--mls-acc);
+}
+
+.mls-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mls-card-head strong { font-size: 13.5px; color: #f8fafc; font-weight: 600; }
+.mls-chip {
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.07);
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.mls-chip.is-acc {
+  color: #0b0c10;
+  background: var(--mls-acc);
+  font-weight: 700;
+}
+
+.mls-controls { display: flex; flex-direction: column; gap: 13px; flex: 1; justify-content: center; }
+.mls-slider { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #cbd5e1; }
+.mls-slider div { display: flex; justify-content: space-between; }
+.mls-slider b { font-family: var(--font-mono), monospace; color: #f8fafc; }
+.mls-slider input[type="range"] { accent-color: var(--mls-acc); width: 100%; cursor: pointer; }
+
+.mls-toggle-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #cbd5e1; }
+.mls-toggle-row div { display: flex; gap: 4px; background: rgba(0, 0, 0, 0.35); padding: 3px; border-radius: 8px; }
+.mls-toggle-row button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.mls-toggle-row button.is-on { background: var(--mls-acc); color: #0b0c10; }
+
+.mls-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.36);
+}
+.mls-seg button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 6px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+.mls-seg button.is-on { background: var(--mls-acc); color: #0b0c10; }
+
+.mls-cam-mock {
+  position: relative;
+  height: 128px;
+  border-radius: 11px;
+  background:
+    linear-gradient(rgba(96, 165, 250, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(96, 165, 250, 0.06) 1px, transparent 1px),
+    radial-gradient(circle at 50% 42%, #1b2840, #0c1220);
+  background-size: 18px 18px, 18px 18px, 100% 100%;
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+}
+.mls-reticle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-color: var(--mls-acc);
+  border-style: solid;
+  border-width: 0;
+  opacity: 0.78;
+}
+.mls-reticle.tl { top: 9px; left: 9px; border-top-width: 2px; border-left-width: 2px; border-radius: 3px 0 0 0; }
+.mls-reticle.tr { top: 9px; right: 9px; border-top-width: 2px; border-right-width: 2px; border-radius: 0 3px 0 0; }
+.mls-reticle.bl { bottom: 9px; left: 9px; border-bottom-width: 2px; border-left-width: 2px; border-radius: 0 0 0 3px; }
+.mls-reticle.br { bottom: 9px; right: 9px; border-bottom-width: 2px; border-right-width: 2px; border-radius: 0 0 3px 0; }
+.mls-scanline {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--mls-acc), transparent);
+  opacity: 0.55;
+  animation: mlsScan 2.6s ease-in-out infinite;
+}
+@keyframes mlsScan {
+  0%, 100% { top: 14px; opacity: 0.2; }
+  50% { top: calc(100% - 16px); opacity: 0.72; }
+}
+.mls-cam-obj {
+  position: relative;
+  z-index: 1;
+  padding: 10px 18px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 13.5px;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  transition: all 240ms ease;
+}
+.mls-cam-obj.bottle { background: rgba(96, 165, 250, 0.2); border: 1.5px solid #60a5fa; color: #bfdbfe; }
+.mls-cam-obj.portrait { background: rgba(216, 169, 123, 0.2); border: 1.5px solid #d8a97b; color: #fde68a; }
+.mls-cam-obj.mixed { background: rgba(167, 139, 250, 0.2); border: 1.5px solid #a78bfa; color: #ddd6fe; }
+.mls-crop-tag { font-family: var(--font-mono), monospace; font-size: 10px; color: #94a3b8; }
+
+.mls-eq {
+  height: 128px;
+  border-radius: 11px;
+  background: #071324;
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  padding: 14px 10px;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.mls-eq i {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(180deg, #f59e0b, #34d399 55%, #3b82f6);
+  transition: height 160ms ease;
+  display: block;
+}
+
+.mls-pose-box {
+  height: 138px;
+  border-radius: 11px;
+  background: radial-gradient(circle at 50% 45%, #19172e, #0d0e1a);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mls-bone { stroke: #60a5fa; stroke-width: 3.4; stroke-linecap: round; transition: all 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+.mls-joint { fill: #f8fafc; stroke: #60a5fa; stroke-width: 2; transition: all 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+.mls-nn-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  color: #94a3b8;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 10px;
+  white-space: nowrap;
+}
+
+.mls-probs { display: flex; flex-direction: column; gap: 14px; flex: 1; justify-content: center; }
+.mls-prob-lbl { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 6px; color: #e2e8f0; }
+.mls-prob-lbl b { font-family: var(--font-mono), monospace; color: #f8fafc; }
+.mls-prob-bar { height: 11px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.mls-prob-bar i { display: block; height: 100%; border-radius: 99px; transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+.mls-stage-note { margin: 0; font-size: 11.6px; line-height: 1.5; color: #94a3b8; }
+
+/* Real Screenshot Spotlight Strip */
+.mls-gallery {
+  position: relative;
+  z-index: 2;
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 16px;
+  align-items: stretch;
+}
+.mls-gallery-main {
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  background: #0b0c10;
+  box-shadow: 0 14px 36px -14px rgba(15, 23, 42, 0.28);
+  display: flex;
+  flex-direction: column;
+}
+.mls-gallery-main img { width: 100%; height: 290px; object-fit: cover; object-position: top; display: block; }
+.mls-gallery-cap { padding: 12px 16px; background: #0f172a; color: #e2e8f0; display: flex; flex-direction: column; gap: 2px; }
+.mls-gallery-cap strong { font-size: 13px; color: #f8fafc; }
+.mls-gallery-cap span { font-size: 12px; color: #94a3b8; }
+
+.mls-gallery-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.mls-shot-thumb {
+  appearance: none;
+  border: 1.5px solid #e2e8f0;
+  background: #fff;
+  border-radius: 12px;
+  padding: 6px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  transition: all 160ms ease;
+}
+.mls-shot-thumb img { width: 100%; height: 112px; object-fit: cover; object-position: top; border-radius: 8px; display: block; }
+.mls-shot-thumb span { font-size: 11.8px; font-weight: 600; color: #334155; padding: 0 4px 2px; }
+.mls-shot-thumb:hover { border-color: #93c5fd; transform: translateY(-2px); }
+.mls-shot-thumb.is-on { border-color: #2563eb; box-shadow: 0 8px 20px -10px rgba(37, 99, 235, 0.5); }
+
+/* Shimmering NLP Roadmap Banner */
+.mls-nlp-banner {
+  position: relative;
+  z-index: 2;
+  margin-top: 22px;
+  border-radius: 18px;
+  padding: 26px 28px;
+  background: linear-gradient(125deg, #0f172a 0%, #172554 52%, #0d2b2b 100%);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  box-shadow: 0 20px 50px -18px rgba(15, 23, 42, 0.45);
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 24px;
+  align-items: center;
+  color: #f8fafc;
+  overflow: hidden;
+}
+.mls-nlp-banner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -40%;
+  width: 60%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #38bdf8, #34d399, transparent);
+  animation: mlsBannerBeam 3.8s ease-in-out infinite;
+}
+@keyframes mlsBannerBeam {
+  0% { left: -60%; }
+  100% { left: 120%; }
+}
+.mls-nlp-pill {
+  display: inline-block;
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 10px;
+}
+.mls-nlp-copy h3 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.02em; }
+.mls-nlp-copy p { margin: 0; font-size: 13.8px; line-height: 1.55; color: #cbd5e1; }
+.mls-nlp-viz {
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mls-tokens { display: flex; flex-wrap: wrap; gap: 6px; }
+.mls-tokens span {
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: #f8fafc;
+  transition: background 240ms ease, border-color 240ms ease;
+}
+.mls-nlp-out {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 10px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.mls-nlp-out strong { color: #34d399; font-family: var(--font-mono), monospace; font-size: 13px; }
+
+.mls-ctas {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 32px;
+}
+
+@media (max-width: 980px) {
+  .mls-flow,
+  .mls-gallery,
+  .mls-nlp-banner { grid-template-columns: 1fr; }
+  .mls-bridge { display: none; }
+}
+
+/* Override marketing.css global dark-ink !important shield inside dark showcase surfaces */
+html[data-theme] .exm-root .mls-stage label { color: #cbd5e1 !important; }
+html[data-theme] .exm-root .mls-nlp-copy h3 { color: #f8fafc !important; }
+html[data-theme] .exm-root .mls-sub code {
+  background-color: #eef2ff !important;
+  color: #1e3a8a !important;
+  border: 1px solid rgba(37, 99, 235, 0.18) !important;
+}
