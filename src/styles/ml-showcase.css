@@ -442,22 +442,104 @@
 .mls-shot-thumb:hover { border-color: #93c5fd; transform: translateY(-2px); }
 .mls-shot-thumb.is-on { border-color: #2563eb; box-shadow: 0 8px 20px -10px rgba(37, 99, 235, 0.5); }
 
-/* Shimmering NLP Roadmap Banner */
-.mls-nlp-banner {
+/* Dual Shimmering Roadmap Showcase (NLP + CV) */
+.mls-roadmap-duo {
   position: relative;
   z-index: 2;
   margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.mls-nlp-banner {
+  position: relative;
   border-radius: 18px;
-  padding: 26px 28px;
+  padding: 24px 24px;
   background: linear-gradient(125deg, #0f172a 0%, #172554 52%, #0d2b2b 100%);
   border: 1px solid rgba(96, 165, 250, 0.35);
   box-shadow: 0 20px 50px -18px rgba(15, 23, 42, 0.45);
-  display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  gap: 24px;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
   color: #f8fafc;
   overflow: hidden;
+}
+.mls-nlp-banner.is-cv {
+  background: linear-gradient(130deg, #0f172a 0%, #2a183b 52%, #0d2b2b 100%);
+  border-color: rgba(167, 139, 250, 0.38);
+}
+.mls-nlp-banner.is-cv::before {
+  background: linear-gradient(90deg, transparent, #a78bfa, #34d399, transparent);
+  animation-delay: 1.5s;
+}
+.mls-nlp-pill.is-cv {
+  color: #d8b4fe;
+  background: rgba(167, 139, 250, 0.16);
+  border-color: rgba(167, 139, 250, 0.4);
+}
+.mls-cv-viz {
+  position: relative;
+  height: 112px;
+  border-radius: 12px;
+  background:
+    linear-gradient(rgba(167, 139, 250, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(167, 139, 250, 0.08) 1px, transparent 1px),
+    #090d1a;
+  background-size: 16px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.mls-cv-heat {
+  position: absolute;
+  left: 16%;
+  top: 22%;
+  width: 96px;
+  height: 68px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.48), rgba(239, 68, 68, 0.22) 48%, transparent 72%);
+  pointer-events: none;
+  animation: mlsPulse 2.4s ease-in-out infinite alternate;
+}
+.mls-cv-box {
+  position: absolute;
+  border-radius: 6px;
+  border: 1.5px solid #60a5fa;
+  background: rgba(96, 165, 250, 0.08);
+  transition: transform 240ms ease, border-color 240ms ease;
+}
+.mls-cv-box small {
+  position: absolute;
+  top: -17px;
+  left: -1.5px;
+  padding: 1px 6px;
+  border-radius: 4px 4px 0 0;
+  background: #60a5fa;
+  color: #0b0c10;
+  font-family: var(--font-mono), monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.mls-cv-box.box-a { left: 10%; top: 26%; width: 34%; height: 62%; }
+.mls-cv-box.box-b { left: 54%; top: 38%; width: 30%; height: 50%; border-color: #34d399; background: rgba(52, 211, 153, 0.08); }
+.mls-cv-box.box-b small { background: #34d399; }
+.mls-cv-box.is-hot { transform: scale(1.03); }
+.mls-cv-legend {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  display: flex;
+  gap: 5px;
+}
+.mls-cv-legend span {
+  font-family: var(--font-mono), monospace;
+  font-size: 9px;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 2px 6px;
+  border-radius: 99px;
 }
 .mls-nlp-banner::before {
   content: '';
@@ -531,6 +613,7 @@
 @media (max-width: 980px) {
   .mls-flow,
   .mls-gallery,
+  .mls-roadmap-duo,
   .mls-nlp-banner { grid-template-columns: 1fr; }
   .mls-bridge { display: none; }
 }

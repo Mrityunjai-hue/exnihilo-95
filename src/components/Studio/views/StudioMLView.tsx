@@ -76,7 +76,10 @@ import { createBlankDatasetSpec, DatasetBuilderSection } from '../ml/DatasetBuil
 import { ImageClassCard } from '../ml/ImageClassCard';
 import { AudioClassCard } from '../ml/AudioClassCard';
 import { PoseClassCard } from '../ml/PoseClassCard';
+import { NlpStudioView } from '../ml/NlpStudioView';
+import { CvProView } from '../ml/CvProView';
 import { ExportModelModal, UnderTheHoodDrawer } from '../ml/TeachableOverlays';
+import { useCanvasDragPan } from '../../../hooks/useCanvasDragPan';
 
 export interface StudioMLViewProps {
   tables: TableEntryDTO[];
@@ -86,7 +89,7 @@ export interface StudioMLViewProps {
   onNotice: (msg: string, tone?: 'neutral' | 'success' | 'danger') => void;
 }
 
-type ProjectMode = 'picker' | 'tabular' | 'image' | 'audio' | 'pose';
+type ProjectMode = 'picker' | 'tabular' | 'image' | 'audio' | 'pose' | 'nlp' | 'cv';
 
 interface WireGeom {
   id: string;
@@ -219,6 +222,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
   const [whatIfRow, setWhatIfRow] = useState<Record<string, string | number | boolean | null>>({});
 
   // Connector geometry refs
+  const { scrollRef: panStageRef, panning: stagePanning, panHandlers: stagePanHandlers } = useCanvasDragPan<HTMLDivElement>();
   const stageRef = useRef<HTMLDivElement>(null);
   const leftCardRefs = useRef<Record<string, HTMLElement | null>>({});
   const trainCardRef = useRef<HTMLElement>(null);
@@ -934,7 +938,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
         </button>
         {mode !== 'picker' && (
           <span className="tm-mode-chip">
-            {mode === 'image' ? 'Image' : mode === 'audio' ? 'Audio' : mode === 'pose' ? 'Pose' : 'Tabular'}
+            {mode === 'image' ? 'Image' : mode === 'audio' ? 'Audio' : mode === 'pose' ? 'Pose' : mode === 'nlp' ? 'NLP' : mode === 'cv' ? 'CV Pro' : 'Tabular'}
           </span>
         )}
 
@@ -944,7 +948,10 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
             <button type="button" onClick={() => openMode('tabular')}>Tabular Data Project</button>
             <button type="button" onClick={() => openMode('image')}>Image Project</button>
             <button type="button" onClick={() => openMode('audio')}>Audio Project</button>
-            <button type="button" onClick={() => openMode('pose')}>Pose Project</button>
+            <button type="button" onClick={() => openMode('pose')}>Pose &amp; Hand Project</button>
+            <hr />
+            <button type="button" onClick={() => openMode('nlp')}>NLP Studio</button>
+            <button type="button" onClick={() => openMode('cv')}>Computer Vision Pro</button>
             <hr />
             <button type="button" onClick={() => { setMenuOpen(false); importFileRef.current?.click(); }}>
               Open project from file (.exml)
@@ -1037,11 +1044,45 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                 <span className="tm-strip-tile is-hi">
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="5" r="2.2"/><path d="M12 7v6m0 0-4 7m4-7 4 7M5 6l7 4 7-4"/></svg>
                 </span>
-                <span className="tm-strip-tile">33 pt</span>
+                <span className="tm-strip-tile">33/21</span>
               </div>
               <div className="tm-project-copy">
-                <h2>Pose Project</h2>
-                <p>Track 33 real body keypoints with live skeleton overlays via MediaPipe Pose Landmarker (loads on demand).</p>
+                <h2>Pose &amp; Hand Project</h2>
+                <p>Switch between 33-pt Body skeletons and 21-pt Hand finger tracking via MediaPipe (loads on demand, cover-crop aligned).</p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="tm-project-card"
+              data-testid="tm-pick-nlp"
+              onClick={() => openMode('nlp')}
+            >
+              <div className="tm-preview-strip is-nlp" aria-hidden="true">
+                <span className="tm-strip-tile is-sm">Text</span>
+                <span className="tm-strip-tile is-hi is-sm">Attn</span>
+                <span className="tm-strip-tile is-sm">NER</span>
+              </div>
+              <div className="tm-project-copy">
+                <h2>NLP Studio</h2>
+                <p>8 real offline tasks: Sentiment, Intent, Spam, NER, Topics, Duplicates, Keywords &amp; Language with .ipynb export.</p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="tm-project-card"
+              data-testid="tm-pick-cv"
+              onClick={() => openMode('cv')}
+            >
+              <div className="tm-preview-strip is-cv" aria-hidden="true">
+                <span className="tm-strip-tile is-sm">BBox</span>
+                <span className="tm-strip-tile is-hi is-sm">CAM</span>
+                <span className="tm-strip-tile is-sm">Mask</span>
+              </div>
+              <div className="tm-project-copy">
+                <h2>Computer Vision Pro</h2>
+                <p>Real occlusion saliency heatmaps, augmentations, cosine defect finder, and interactive BBox &amp; NMS Lab.</p>
               </div>
             </button>
           </div>
@@ -1082,10 +1123,23 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
         </div>
       )}
 
+      {mode === 'nlp' && <NlpStudioView onNotice={onNotice} />}
+
+      {mode === 'cv' && <CvProView onNotice={onNotice} />}
+
       {/* ── VIEW 3: CALM 3-COLUMN CONNECTED WORKSPACE ───────────────────── */}
-      {mode !== 'picker' && !builderOpen && (
+      {mode !== 'picker' && mode !== 'nlp' && mode !== 'cv' && !builderOpen && (
         <div className={`tm-workspace ${hoodOpen ? 'is-hood-open' : ''}`}>
-          <div className="tm-stage" ref={stageRef} data-testid="tm-stage">
+          <div
+            className="tm-stage"
+            ref={(el) => {
+              (stageRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
+              (panStageRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
+            }}
+            style={{ cursor: stagePanning ? 'grabbing' : 'grab' }}
+            data-testid="tm-stage"
+            {...stagePanHandlers}
+          >
             {/* Full-viewport live DOM-measured SVG cubic Bézier connectors */}
             <svg className="tm-svg-connectors" width={stageSize.w} height={stageSize.h} aria-hidden="true">
               {wires.map((w) => (

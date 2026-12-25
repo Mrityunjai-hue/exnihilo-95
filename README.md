@@ -101,7 +101,7 @@ ExNihilo 95 is distributed across multiple channels: as a **Native Windows Deskt
   <a href="https://pypi.org/project/exnihilo-95/"><img src="https://img.shields.io/badge/PyPI-v2.1.0-3775A9?style=for-the-badge&logo=pypi&logoColor=white" alt="PyPI Package" /></a>
   <a href="#option-5-docker-container-github-packages-ghcrio"><img src="https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Container" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95/raw/main/public/demo/exnihilo_starter_pack.sql"><img src="https://img.shields.io/badge/SQL%20Kit-Starter%20Pack%20.sql-000080?style=for-the-badge&logo=sqlite&logoColor=white" alt="Download Starter SQL" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases"><img src="https://img.shields.io/badge/Releases-desktop--v2.4.1-blue?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases"><img src="https://img.shields.io/badge/Releases-desktop--v2.5.0-blue?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" /></a>
 </p>
 
 ### 📦 Downloadable Assets & Direct Packages

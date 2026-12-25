@@ -13,12 +13,12 @@ const MODE_META: Array<{ id: MLMode; label: string; tag: string; accent: string;
   { id: 'tabular', label: 'Tabular ML', tag: 'SQL · CSV · Builder', accent: '#d8a97b', sub: 'Adjust customer features and watch real logistic probabilities shift across the network.' },
   { id: 'image', label: 'Image Vision', tag: 'Webcam · Upload', accent: '#60a5fa', sub: 'Hold-to-record webcam or drag-drop images with balanced class weighting and live bars.' },
   { id: 'audio', label: 'Audio FFT', tag: '24-Band Spectrum', accent: '#34d399', sub: 'Pure Radix-2 FFT spectrograms with a locked Background Noise class and live mic preview.' },
-  { id: 'pose', label: 'Pose 33-pt', tag: 'MediaPipe Skeleton', accent: '#a78bfa', sub: '33-keypoint skeleton tracking with translation- and scale-invariant limb angles.' },
+  { id: 'pose', label: 'Pose & Hand', tag: '33-pt Body · 21-pt Hand', accent: '#a78bfa', sub: 'Switch between 33-keypoint body skeletons and 21-keypoint hand finger tracking with exact cover-crop alignment.' },
 ];
 
 const GALLERY_SHOTS = [
-  { src: '/showcase/ml_showcase_nn_dark.png', label: 'Live NN Training', cap: 'Training card smoothly expands to 448px with live pulsing weights & shrinks back when done.' },
-  { src: '/showcase/ml_showcase_picker_light.png', label: '4-Mode Picker', cap: 'Clean 2×2 New Project picker: Tabular Data, Image, Audio FFT, and Pose 33-pt.' },
+  { src: '/showcase/ml_showcase_nn_dark.png', label: 'Live NN Training', cap: 'Training card expands to 448px streaming real Adam epochs live from Web Worker & shrinks back when done.' },
+  { src: '/showcase/ml_showcase_picker_light.png', label: 'Multi-Modal Picker', cap: 'Clean picker across Tabular Data, Image, Audio FFT, and Pose/Hand — plus NLP & CV roadmaps.' },
   { src: '/showcase/ml_showcase_audio_light.png', label: 'Audio FFT Studio', cap: 'Locked Background Noise class, Mic/Upload inline panes, and live cubic Bézier connectors.' },
   { src: '/showcase/ml_showcase_hood_light.png', label: 'Under the Hood', cap: 'Non-overlapping diagnostics drawer: Accuracy, Confusion Matrix, ROC & Feature Importance.' },
 ];
@@ -149,7 +149,7 @@ export function MLStudioShowcase() {
       <div className="mls-bg-aurora" aria-hidden="true" />
 
       <div className="mls-head">
-        <span className="mls-kicker">NEW IN v2.4.0 · EXNIHILO ML STUDIO</span>
+        <span className="mls-kicker">NEW IN v2.5.0 · SQL, ML, NLP &amp; CV STUDIO</span>
         <h2 className="mls-title">Train real ML models visually.<br />Zero boilerplate.</h2>
         <p className="mls-sub">
           Interactive 3-column studio inspired by Teachable Machine — complete with <strong>Auto-Tune</strong>, smoothly expanding live <strong>Neural Network animations</strong>, honest <strong>Under the hood</strong> diagnostics, and zero-pickle <code>.ipynb</code> / <code>predict.py</code> exports.
@@ -438,35 +438,61 @@ export function MLStudioShowcase() {
         </div>
       </div>
 
-      {/* Grand Shimmering NLP Roadmap Banner */}
-      <div className="mls-nlp-banner">
-        <div className="mls-nlp-copy">
-          <span className="mls-nlp-pill">ARRIVING SOON · v2.5 ROADMAP</span>
-          <h3>NLP Studio — Language, Sentiment &amp; Embeddings</h3>
-          <p>
-            Train text classifiers, spam &amp; intent detectors, and sentiment models with live token-attention highlights — right inside the same visual 3-column flow.
-          </p>
-        </div>
-        <div className="mls-nlp-viz" aria-label="Animated NLP token attention preview">
-          <div className="mls-tokens">
-            {NLP_TOKENS.map((t, i) => {
-              const pulse = Math.max(t.w, ((tick + i * 2) % 7 === 0 ? 0.85 : t.w));
-              return (
-                <span
-                  key={t.word}
-                  style={{
-                    background: `rgba(96, 165, 250, ${(0.08 + pulse * 0.42).toFixed(2)})`,
-                    borderColor: `rgba(147, 197, 253, ${(0.22 + pulse * 0.5).toFixed(2)})`,
-                  }}
-                >
-                  {t.word}
-                </span>
-              );
-            })}
+      {/* Dual Live v2.5.0 Showcase: NLP Studio + Computer Vision Pro */}
+      <div className="mls-roadmap-duo">
+        <div className="mls-nlp-banner">
+          <div className="mls-nlp-copy">
+            <span className="mls-nlp-pill">LIVE IN v2.5.0 · 0 MB OFFLINE</span>
+            <h3>NLP Studio — 9 Real Language Tasks</h3>
+            <p>
+              Sentiment, Intent, Spam, Language, BIO NER (+ custom rules), Topics (K-Means++ halos), Duplicates (live Test + N×N matrix), Keywords (TextRank) &amp; Hybrid Semantic Search — with Logistic, Naive Bayes &amp; Centroid Model Race and .ipynb export.
+            </p>
           </div>
-          <div className="mls-nlp-out">
-            <span>Predicted Sentiment</span>
-            <strong>Positive · 94%</strong>
+          <div className="mls-nlp-viz" aria-label="Animated NLP token attention preview">
+            <div className="mls-tokens">
+              {NLP_TOKENS.map((t, i) => {
+                const pulse = Math.max(t.w, ((tick + i * 2) % 7 === 0 ? 0.85 : t.w));
+                return (
+                  <span
+                    key={t.word}
+                    style={{
+                      background: `rgba(96, 165, 250, ${(0.08 + pulse * 0.42).toFixed(2)})`,
+                      borderColor: `rgba(147, 197, 253, ${(0.22 + pulse * 0.5).toFixed(2)})`,
+                    }}
+                  >
+                    {t.word}
+                  </span>
+                );
+              })}
+            </div>
+            <div className="mls-nlp-out">
+              <span>Predicted Sentiment</span>
+              <strong>Positive · 94%</strong>
+            </div>
+          </div>
+        </div>
+
+        <div className="mls-nlp-banner is-cv">
+          <div className="mls-nlp-copy">
+            <span className="mls-nlp-pill is-cv">LIVE IN v2.5.0 · WEBCAM + UPLOAD</span>
+            <h3>Computer Vision Pro — 4 Live Labs</h3>
+            <p>
+              Multi-class Occlusion Saliency (4×4/6×6/8×8 real patch sweeps), Cosine/Euclidean Defect Inspector, Interactive BBox &amp; NMS Sweep Lab (+ crop scorer), and real-time Sobel/Roberts Edge &amp; Palette Vision.
+            </p>
+          </div>
+          <div className="mls-cv-viz" aria-label="Animated Computer Vision detection and Grad-CAM preview">
+            <div className={`mls-cv-box box-a ${tick % 6 < 3 ? 'is-hot' : ''}`}>
+              <small>person 0.96</small>
+            </div>
+            <div className={`mls-cv-box box-b ${tick % 6 >= 2 ? 'is-hot' : ''}`}>
+              <small>bottle 0.92</small>
+            </div>
+            <div className="mls-cv-heat" aria-hidden="true" />
+            <div className="mls-cv-legend">
+              <span>Grad-CAM</span>
+              <span>IoU 0.84</span>
+              <span>BBox</span>
+            </div>
           </div>
         </div>
       </div>
@@ -476,7 +502,7 @@ export function MLStudioShowcase() {
           Launch ML Studio (/) <span className="exm-arrow">→</span>
         </Link>
         <Link href="/download" className="exm-btn exm-btn-secondary exm-btn-lg">
-          Download v2.4.1 (.exe)
+          Download v2.5.0 (.exe)
         </Link>
       </div>
     </section>

@@ -132,60 +132,218 @@ const PRESETS: Record<PresetKey, { label: string; sql: Record<string, string> }>
   },
 };
 
-const ARCH_STAGES = [
-  {
-    idx: 'STAGE 01',
-    kicker: 'STAGE 01 · PARSER & TRANSPILER',
-    title: 'Multi-dialect SQL AST parsing',
-    short: 'parser.ts & transpiler.ts normalize 4 SQL dialects into SQLite-safe ASTs.',
-    desc: 'Incoming PostgreSQL, MySQL, SQLite, or T-SQL is parsed into an abstract syntax tree via node-sql-parser, then rewritten into valid SQLite syntax without breaking CTEs or window functions.',
-    files: ['src/engine/parser.ts', 'src/engine/transpiler.ts', 'src/engine/dialect_translator.ts'],
-    code: `// Input (T-SQL)\nSELECT TOP 5 airline, AVG(ticket_price)\nFROM flights WHERE status = 'ON_TIME';\n\n// Normalized SQLite AST output\nSELECT airline, AVG(ticket_price)\nFROM flights WHERE status = 'ON_TIME'\nLIMIT 5;`,
+type ArchTrack = 'sql' | 'ml' | 'nlp' | 'cv';
+
+interface ArchStage {
+  idx: string;
+  kicker: string;
+  title: string;
+  short: string;
+  desc: string;
+  files: string[];
+  code: string;
+}
+
+const ARCH_TRACKS: Record<ArchTrack, { label: string; badge: string; heading: string; sub: string; stages: ArchStage[] }> = {
+  sql: {
+    label: 'SQL WASM Engine',
+    badge: 'Live',
+    heading: 'How zero-schema SQL execution actually works.',
+    sub: 'Click any stage in the pipeline below to inspect the exact engine module and transformed representation powering ExNihilo SQL.',
+    stages: [
+      {
+        idx: 'STAGE 01',
+        kicker: 'STAGE 01 · PARSER & TRANSPILER',
+        title: 'Multi-dialect SQL AST parsing',
+        short: 'parser.ts & transpiler.ts normalize 4 SQL dialects into SQLite-safe ASTs.',
+        desc: 'Incoming PostgreSQL, MySQL, SQLite, or T-SQL is parsed into an abstract syntax tree via node-sql-parser, then rewritten into valid SQLite syntax without breaking CTEs or window functions.',
+        files: ['src/engine/parser.ts', 'src/engine/transpiler.ts', 'src/engine/dialect_translator.ts'],
+        code: `// Input (T-SQL)\nSELECT TOP 5 airline, AVG(ticket_price)\nFROM flights WHERE status = 'ON_TIME';\n\n// Normalized SQLite AST output\nSELECT airline, AVG(ticket_price)\nFROM flights WHERE status = 'ON_TIME'\nLIMIT 5;`,
+      },
+      {
+        idx: 'STAGE 02',
+        kicker: 'STAGE 02 · INFERENCE',
+        title: 'Zero-schema relationship recovery',
+        short: 'inference.ts & relationships.ts recover tables, types, and foreign keys.',
+        desc: 'Column names, JOIN ON predicates, WHERE literals, and GROUP BY expressions are inspected to infer primary keys, foreign keys, types, and domain category signals automatically.',
+        files: ['src/engine/inference.ts', 'src/engine/relationships.ts', 'src/engine/column_intelligence.ts'],
+        code: `// Detected Graph\nflights (id PK, airline TEXT, status TEXT, ticket_price REAL)\ncustomers (id PK, name TEXT) <- orders.customer_id FK\n\n// Constraint Satisfaction\nstatus IN ('ON_TIME', 'DELAYED', 'BOARDING')`,
+      },
+      {
+        idx: 'STAGE 03',
+        kicker: 'STAGE 03 · SYNTHESIS',
+        title: 'Domain-authentic correlated rows',
+        short: 'generator.ts & row_correlator.ts generate realistic, correlated rows.',
+        desc: 'Instead of lorem ipsum, our row correlator and domain dictionaries populate realistic airlines, currencies, departments, names, and dates that satisfy your WHERE filters.',
+        files: ['src/engine/generator.ts', 'src/engine/row_correlator.ts', 'src/engine/domain_catalog_data.ts'],
+        code: `[\n  { id: 15, airline: "Air India",\n    status: "ON_TIME", fare: 892 },\n  { id: 16, airline: "Air France",\n    status: "ON_TIME", fare: 1105 },\n  { id: 17, airline: "British Airways",\n    status: "DELAYED", fare: 1422 }\n]`,
+      },
+      {
+        idx: 'STAGE 04',
+        kicker: 'STAGE 04 · WASM EXECUTION',
+        title: 'Local SQLite WebAssembly Worker',
+        short: 'executor.ts runs inside sql.js 1.14.2 with logical steps & explain plans.',
+        desc: 'Synthesized DDL and rows load inside sql.js 1.14.2 on a dedicated Web Worker. Execution yields rows, EXPLAIN QUERY PLAN nodes, and step-by-step logical clause snapshots.',
+        files: ['src/engine/executor.ts', 'src/engine/logical_stepper.ts', 'src/engine/worker/SQLWorkerClient.ts'],
+        code: `{\n  dialect: "sqlite-wasm (sql.js 1.14.2)",\n  rowsReturned: 20,\n  tablesSynthesized: ["flights", "customers"],\n  explainNodes: ["SCAN flights", "USE TEMP B-TREE"]\n}`,
+      },
+    ],
   },
-  {
-    idx: 'STAGE 02',
-    kicker: 'STAGE 02 · INFERENCE',
-    title: 'Zero-schema relationship recovery',
-    short: 'inference.ts & relationships.ts recover tables, types, and foreign keys.',
-    desc: 'Column names, JOIN ON predicates, WHERE literals, and GROUP BY expressions are inspected to infer primary keys, foreign keys, types, and domain category signals automatically.',
-    files: ['src/engine/inference.ts', 'src/engine/relationships.ts', 'src/engine/column_intelligence.ts'],
-    code: `// Detected Graph\nflights (id PK, airline TEXT, status TEXT, ticket_price REAL)\ncustomers (id PK, name TEXT) <- orders.customer_id FK\n\n// Constraint Satisfaction\nstatus IN ('ON_TIME', 'DELAYED', 'BOARDING')`,
+  ml: {
+    label: 'ML / DL Studio',
+    badge: 'Live v2.4.1',
+    heading: 'How visual ML & live neural network training runs locally.',
+    sub: 'Every mode — Tabular, Image, Audio FFT, Body 33-pt & Hand 21-pt — extracts clean numeric vectors and trains off-thread in a dedicated Web Worker.',
+    stages: [
+      {
+        idx: 'STAGE 01',
+        kicker: 'STAGE 01 · MULTI-MODAL CAPTURE',
+        title: 'Tabular, Image, Audio FFT & MediaPipe',
+        short: 'Dedicated extractors convert raw media, audio, poses & SQL tables to vectors.',
+        desc: 'Causal Dataset Builder generates labeled tables with editable rules; Image extracts 72-dim spatial RGB + Sobel edges; Audio uses pure Radix-2 FFT into 24 log bands; Pose & Hand run Google MediaPipe on demand in VIDEO mode with exact object-fit: cover alignment.',
+        files: ['src/engine/ml/generator/datasetBuilder.ts', 'src/engine/ml/image/imageFeatures.ts', 'src/engine/ml/audio/audioFeatures.ts', 'src/engine/ml/pose/poseFeatures.ts'],
+        code: `// Unified Numeric Feature Vectors\nTabular: custom columns + SQLite + CSV/JSON\nImage:   72-dim spatial RGB + center chroma + Sobel\nAudio:   72-dim FFT (24 bands × mean/peak/std)\nPose:    42-dim body 33-pt (upper-body safe)\nHand:    42-dim wrist-centered 21-pt fingers`,
+      },
+      {
+        idx: 'STAGE 02',
+        kicker: 'STAGE 02 · SPLIT & AUTO-TUNE',
+        title: 'Leak-free preprocessing & Auto-Tune',
+        short: 'preprocessor.ts splits before scaling; autoTune.ts sets smart hyperparameters.',
+        desc: 'Train/Val/Test splits happen before fitting scalers or encoders so metrics stay honest. Auto-Tune reads sample count, feature width, and class imbalance to configure epochs, batch size, learning rate, hidden layers, L2, and balanced class weights (capped at 4×).',
+        files: ['src/engine/ml/core/preprocessor.ts', 'src/engine/ml/core/autoTune.ts'],
+        code: `// Zero-leakage split + adaptive config\nsplit:   stratified 70 / 15 / 15\nimpute:  median (fit on XTrain only)\nweights: inverse-frequency (max 4.0×)\nl2:      auto-scaled for wide features`,
+      },
+      {
+        idx: 'STAGE 03',
+        kicker: 'STAGE 03 · OFF-THREAD WORKER TRAINING',
+        title: 'Real live Adam epochs & model racing',
+        short: 'ml.worker.ts streams live epochs for MLP while also running RF, Tree, GBDT & K-Means.',
+        desc: 'Neural Network (MLP) trains via mini-batch Adam backpropagation with best-val-loss checkpointing inside ml.worker.ts, streaming real in-flight EpochSnapshots every ~75ms so Stop Training genuinely cancels mid-epoch.',
+        files: ['src/engine/ml/tabular/models.ts', 'src/engine/ml/worker/runner.ts', 'src/engine/ml/worker/ml.worker.ts'],
+        code: `// Live worker epoch message\n{\n  type: "EPOCH",\n  epoch: 18, totalEpochs: 50,\n  trainLoss: 0.241, valLoss: 0.278,\n  valMetric: 0.89, // real XVal accuracy\n  weights: [...], activations: [...]\n}`,
+      },
+      {
+        idx: 'STAGE 04',
+        kicker: 'STAGE 04 · DIAGNOSTICS & EXPORT',
+        title: 'Under-the-hood explainability & .ipynb',
+        short: 'Log-loss permutation importance, Reality Check & zero-pickle Python exports.',
+        desc: 'Honest evaluation computes Confusion Matrix, Macro-F1, ROC-AUC, continuous negative log-loss permutation importance, and near-duplicate split warnings — then exports standalone .ipynb notebooks, predict.py, .exml bundles, or SQLite tables.',
+        files: ['src/engine/ml/tabular/explain.ts', 'src/engine/ml/core/metrics.ts', 'src/utils/mlExporters.ts'],
+        code: `// Zero-pickle portable export bundle\nexport/\n  model_inference.ipynb  # JSON weights + NumPy\n  model_training.ipynb   # reproducible script\n  predict.py             # standalone CLI\n  project.exml           # reload inside Studio`,
+      },
+    ],
   },
-  {
-    idx: 'STAGE 03',
-    kicker: 'STAGE 03 · SYNTHESIS',
-    title: 'Domain-authentic correlated rows',
-    short: 'generator.ts & row_correlator.ts generate realistic, correlated rows.',
-    desc: 'Instead of lorem ipsum, our row correlator and domain dictionaries populate realistic airlines, currencies, departments, names, and dates that satisfy your WHERE filters.',
-    files: ['src/engine/generator.ts', 'src/engine/row_correlator.ts', 'src/engine/domain_catalog_data.ts'],
-    code: `[\n  { id: 15, airline: "Air India",\n    status: "ON_TIME", fare: 892 },\n  { id: 16, airline: "Air France",\n    status: "ON_TIME", fare: 1105 },\n  { id: 17, airline: "British Airways",\n    status: "DELAYED", fare: 1422 }\n]`,
+  nlp: {
+    label: 'NLP Studio',
+    badge: 'Live v2.5.0',
+    heading: '9 zero-download NLP workflows, animated training & honest metrics.',
+    sub: 'Every NLP task runs strictly client-side in pure TypeScript with train-only TF-IDF (zero leakage), multi-algorithm Model Race, and zero-pickle Python exports.',
+    stages: [
+      {
+        idx: 'NLP 01',
+        kicker: 'CLASSIFY · 4 TASKS',
+        title: 'Sentiment, Intent, Spam & Language',
+        short: 'Dynamic add/rename/delete classes + train-only TF-IDF (1–2 grams & char grams).',
+        desc: 'Supports unlimited classes with inline rename, Clear, and Delete. Fits TF-IDF vocabulary strictly on the training split (reporting duplicate leaks), then trains with balanced class weights and live expanding word-weight epoch animation.',
+        files: ['src/engine/ml/nlp/nlpEngine.ts', 'src/components/Studio/ml/NlpStudioView.tsx'],
+        code: `// Supervised NLP Pipeline (0 MB offline)\nSentiment · Intent · Spam (+ URL/caps/urgency) · Language\ntrain: stratifiedSplit() -> fitTfidf(TRAIN ONLY)\nanim:  trainNlpClassifierAsync() -> LiveWordWeightGraph\nexport: exnihilo_nlp_<task>.ipynb & predict.py`,
+      },
+      {
+        idx: 'NLP 02',
+        kicker: 'MODEL RACE · 3 ALGOS',
+        title: 'Logistic, Naive Bayes & Nearest Centroid',
+        short: 'Pick an algorithm in Advanced ⌄ and compare all 3 + Baseline head-to-head.',
+        desc: 'Every algorithm outputs exact linear log-odds/weight matrices so word attributions, live inference, and zero-pickle .ipynb / predict.py exports work identically across all 3 models — with task-specific ★ Recommended picks.',
+        files: ['src/engine/ml/nlp/nlpEngine.ts', 'src/components/Studio/ml/NlpCvHoodDrawer.tsx'],
+        code: `// Head-to-Head Model Race (same split)\n1. Softmax Logistic (L2)   — calibrated word weights\n2. Multinomial Naive Bayes — tiny/sparse Spam & Lang\n3. Nearest Centroid        — cosine prototype matcher\n4. Majority Baseline       — honest lift benchmark`,
+      },
+      {
+        idx: 'NLP 03',
+        kicker: 'UNSUPERVISED · 4 TASKS',
+        title: 'Topics, Duplicates, Keywords & NER',
+        short: 'Animated K-Means++, live Duplicate Test + N×N Matrix, TextRank & BIO NER.',
+        desc: 'Topics plots translucent cluster halos with numbered points, Silhouette sweep & animated K-Means++ steps. Duplicates offers live Test Duplicate scoring + clickable 12×12 heatmap. Keywords animates TextRank power-iteration. NER tags BIO spans with custom Gazetteer rules.',
+        files: ['src/engine/ml/nlp/nlpEngine.ts', 'src/styles/nlp-cv-studio.css'],
+        code: `Topics:     TF-IDF -> K-Means++ -> Silhouette -> 2D PCA\nDuplicates: Live Test + N×N Jaccard / Cosine Matrix\nKeywords:   TextRank Power-Iteration + Doc Highlight\nNER Tags:   Rule + Custom Gazetteer BIO -> JSON`,
+      },
+      {
+        idx: 'NLP 04',
+        kicker: 'RETRIEVAL · 0 MB',
+        title: 'Hybrid Offline Semantic Search',
+        short: 'Stemming + concept recall + TF-IDF cosine ranked live in-browser.',
+        desc: 'Matches exact keywords and related concepts (e.g. "refund invoice" ↔ billing/payment/receipt) using pure offline vector math with zero model downloads and clickable concept chips.',
+        files: ['src/engine/ml/nlp/nlpEngine.ts', 'src/components/Studio/ml/NlpStudioView.tsx'],
+        code: `// Hybrid Local Vector Search\nquery: "refund accidental billing payment"\ntokens: stem + CONCEPT_GROUPS recall tags\nscore:  cosine(qVec, docVec)\noutput: ranked bars + matched terms + ≈ concept chips`,
+      },
+    ],
   },
-  {
-    idx: 'STAGE 04',
-    kicker: 'STAGE 04 · WASM EXECUTION',
-    title: 'Local SQLite WebAssembly Worker',
-    short: 'executor.ts runs inside sql.js 1.14.2 with logical steps & explain plans.',
-    desc: 'Synthesized DDL and rows load inside sql.js 1.14.2 on a dedicated Web Worker. Execution yields rows, EXPLAIN QUERY PLAN nodes, and step-by-step logical clause snapshots.',
-    files: ['src/engine/executor.ts', 'src/engine/logical_stepper.ts', 'src/engine/worker/SQLWorkerClient.ts'],
-    code: `{\n  dialect: "sqlite-wasm (sql.js 1.14.2)",\n  rowsReturned: 20,\n  tablesSynthesized: ["flights", "customers"],\n  explainNodes: ["SCAN flights", "USE TEMP B-TREE"]\n}`,
+  cv: {
+    label: 'CV Pro',
+    badge: 'Live v2.5.0',
+    heading: 'Computer Vision Pro: webcam capture, saliency sweeps & real geometry.',
+    sub: '4 real offline vision workflows styled on native Teachable Machine tiles — live webcam capture, multi-class training, Model Race, and animated inspections.',
+    stages: [
+      {
+        idx: 'CV 01',
+        kicker: 'SALIENCY · MULTI-CLASS',
+        title: 'Occlusion Saliency & Augmentation',
+        short: 'Unlimited classes (Webcam + Upload) + real 4×4 / 6×6 / 8×8 patch sweeps.',
+        desc: 'Add, rename, clear, and delete image classes freely. Generates flip, rotate & brightness previews automatically, then masks each patch with mean RGB to compute exact probability drops animated live over the photo.',
+        files: ['src/engine/ml/cv/cvEngine.ts', 'src/components/Studio/ml/CvProView.tsx', 'src/components/Studio/ml/WebcamSnapPanel.tsx'],
+        code: `// Real Perturbation Occlusion Saliency\nfor patch in grid(4x4 | 6x6 | 8x8):\n  masked = fillMeanRgb(rgba, patch)\n  drop   = max(0, baseProb - modelProb(masked))\n// Zero fake blobs — highlights true signal regions`,
+      },
+      {
+        idx: 'CV 02',
+        kicker: 'MODEL RACE · 3 ARCHS',
+        title: 'Logistic, MLP & Decision Tree Race',
+        short: 'Switch vision classifier in Advanced ⌄ with automatic dataset guidance.',
+        desc: 'Extracts 72-dim exposure-normalized RGB + chroma + Sobel edge vectors per 64×64 crop, recommends Logistic on <24 images or Neural Network (MLP) on 24+, and races MLP, Logistic, Decision Tree & Baseline inside Under the hood.',
+        files: ['src/engine/ml/image/imageFeatures.ts', 'src/engine/ml/tabular/models.ts'],
+        code: `// Vision Classifier Architectures\n- Linear / Logistic ★ (<24 imgs, calibrated)\n- Neural Network (MLP) ★ (24+ imgs, non-linear)\n- Decision Tree (interpretable feature splits)\n- Majority Baseline (honest lift reference)`,
+      },
+      {
+        idx: 'CV 03',
+        kicker: 'DETECTION & ANOMALY',
+        title: 'BBox & NMS Lab + Defect Inspector',
+        short: 'Draw labeled boxes, train crop scorer, animate NMS IoU sweeps & live defects.',
+        desc: 'Similarity & Defect compares webcam/uploaded test items against a "Good" reference centroid (Cosine or Euclidean) with auto μ − 2σ cutoff. BBox & NMS Lab lets you draw, label, delete, train a crop scorer, and animate step-by-step NMS suppression.',
+        files: ['src/engine/ml/cv/cvEngine.ts', 'src/components/Studio/ml/CvProView.tsx'],
+        code: `// Exact Geometry & Anomaly Scoring\nIoU:     interArea / unionArea\nNMS:     sort(score desc) -> suppress IoU > thr\nmAP@0.5: precision-recall integration\nDefect:  cosine/L2 vs Good centroid (auto μ - 2σ)`,
+      },
+      {
+        idx: 'CV 04',
+        kicker: 'EDGE & COLOR · LIVE',
+        title: 'Sobel 3×3 / Roberts 2×2 & Palette Lab',
+        short: 'Real-time edge detection, ink/luma metrics & 3–8 color quantization.',
+        desc: 'Runs at live webcam speed with zero external CDN fetches. Switch operators (Sobel 3×3 ★ vs Roberts 2×2), tune threshold live, and inspect dominant RGB palette percentages, edge density, and ink/dark ratios.',
+        files: ['src/engine/ml/cv/cvEngine.ts', 'src/components/Studio/ml/CvProView.tsx'],
+        code: `// Offline Real-Time Frame Analysis\noperator:  Sobel 3x3 (noise-resilient) | Roberts 2x2\nmetrics:   edgeDensity · inkRatio · brightness\nquantize:  stride-sampled top 3–8 hex swatches\nsource:    Live Webcam | Local File Upload`,
+      },
+    ],
   },
-];
+};
 
 const COMPARE_ROWS: Array<{
-  cat: 'speed' | 'privacy' | 'learning';
+  cat: 'speed' | 'privacy' | 'learning' | 'ml';
   feat: string;
   ex: [boolean, string];
   docker: [boolean, string];
   fiddle: [boolean, string];
+  tm: [boolean, string];
 }> = [
-  { cat: 'speed', feat: 'Run SQL without CREATE TABLE', ex: [true, 'Instant'], docker: [false, 'Manual DDL'], fiddle: [false, 'Manual DDL'] },
-  { cat: 'speed', feat: 'Zero container / install required', ex: [true, 'Browser & .exe'], docker: [false, 'Docker Desktop'], fiddle: [true, 'Browser only'] },
-  { cat: 'privacy', feat: 'Works 100% offline', ex: [true, 'WASM + PWA'], docker: [true, 'Local daemon'], fiddle: [false, 'Cloud required'] },
-  { cat: 'privacy', feat: 'Zero query data sent to servers', ex: [true, '0 bytes'], docker: [true, 'Local only'], fiddle: [false, 'Server executed'] },
-  { cat: 'learning', feat: 'Interactive Chart + Steps + Explain', ex: [true, 'Built in'], docker: [false, 'Separate tools'], fiddle: [false, 'Raw table only'] },
-  { cat: 'learning', feat: '130 SQL Challenges & Mock Interviews', ex: [true, 'Integrated'], docker: [false, 'None'], fiddle: [false, 'None'] },
-  { cat: 'learning', feat: 'SQL Noir Case Studies & PvP Duels', ex: [true, 'Integrated'], docker: [false, 'None'], fiddle: [false, 'None'] },
-  { cat: 'speed', feat: 'Multi-dialect (PG / MySQL / SQLite / T-SQL)', ex: [true, 'Auto-transpiled'], docker: [false, 'Single engine'], fiddle: [true, 'Separate tabs'] },
+  { cat: 'speed', feat: 'Run SQL without CREATE TABLE', ex: [true, 'Instant'], docker: [false, 'Manual DDL'], fiddle: [false, 'Manual DDL'], tm: [false, 'No SQL'] },
+  { cat: 'speed', feat: 'Zero container / install required', ex: [true, 'Browser & .exe'], docker: [false, 'Docker Desktop'], fiddle: [true, 'Browser only'], tm: [true, 'Browser only'] },
+  { cat: 'privacy', feat: 'Works 100% offline (SQL + core ML)', ex: [true, 'WASM + PWA'], docker: [true, 'Local daemon'], fiddle: [false, 'Cloud required'], tm: [false, 'Online assets'] },
+  { cat: 'privacy', feat: 'Zero query or training data sent to servers', ex: [true, '0 bytes'], docker: [true, 'Local only'], fiddle: [false, 'Server executed'], tm: [true, 'Local inference'] },
+  { cat: 'learning', feat: 'Interactive Chart + Steps + Explain + Notebook', ex: [true, 'Built in'], docker: [false, 'Separate tools'], fiddle: [false, 'Raw table only'], tm: [false, 'No SQL'] },
+  { cat: 'learning', feat: '130 SQL Challenges, Noir Cases & PvP Duels', ex: [true, 'Integrated'], docker: [false, 'None'], fiddle: [false, 'None'], tm: [false, 'None'] },
+  { cat: 'ml', feat: 'Tabular ML + Custom Causal Dataset Builder', ex: [true, '6 algorithms'], docker: [false, 'Manual setup'], fiddle: [false, 'None'], tm: [false, 'No Tabular'] },
+  { cat: 'ml', feat: 'Image, Audio FFT, Body 33-pt & Hand 21-pt', ex: [true, 'Built in'], docker: [false, 'None'], fiddle: [false, 'None'], tm: [true, 'Img/Audio/Pose'] },
+  { cat: 'ml', feat: 'Live Epoch NN Graph & Auto-Tune Parameters', ex: [true, 'Worker-streamed'], docker: [false, 'None'], fiddle: [false, 'None'], tm: [false, 'Basic epoch bar'] },
+  { cat: 'ml', feat: 'Zero-pickle .ipynb, predict.py & SQLite export', ex: [true, 'Portable JSON'], docker: [false, 'Custom script'], fiddle: [false, 'None'], tm: [false, 'TF.js / Keras'] },
+  { cat: 'ml', feat: 'NLP Studio (9 tasks + Model Race + .ipynb)', ex: [true, 'Live v2.5.0'], docker: [false, 'Manual libs'], fiddle: [false, 'None'], tm: [false, 'None'] },
+  { cat: 'ml', feat: 'CV Pro (Saliency, Defect, BBox/NMS, Edges)', ex: [true, 'Live v2.5.0'], docker: [false, 'Manual libs'], fiddle: [false, 'None'], tm: [false, 'Class only'] },
+  { cat: 'speed', feat: 'Multi-dialect (PG / MySQL / SQLite / T-SQL)', ex: [true, 'Auto-transpiled'], docker: [false, 'Single engine'], fiddle: [true, 'Separate tabs'], tm: [false, 'No SQL'] },
 ];
 
 export default function LandingPage() {
@@ -203,8 +361,9 @@ export default function LandingPage() {
   const activeSurface = SURFACES.find((s) => s.key === surface) ?? SURFACES[0];
 
   // Architecture & Compare state
+  const [archTrack, setArchTrack] = useState<ArchTrack>('sql');
   const [archIdx, setArchIdx] = useState(0);
-  const [compareCat, setCompareCat] = useState<'all' | 'speed' | 'privacy' | 'learning'>('all');
+  const [compareCat, setCompareCat] = useState<'all' | 'speed' | 'privacy' | 'learning' | 'ml'>('all');
 
   // Real Live SQL Playground state (wired to sqlWorkerClient)
   const [preset, setPreset] = useState<PresetKey>('flights');
@@ -355,7 +514,8 @@ export default function LandingPage() {
   const compareFiltered =
     compareCat === 'all' ? COMPARE_ROWS : COMPARE_ROWS.filter((r) => r.cat === compareCat);
 
-  const stage = ARCH_STAGES[archIdx];
+  const activeArch = ARCH_TRACKS[archTrack];
+  const stage = activeArch.stages[archIdx] ?? activeArch.stages[0];
 
   return (
     <div
@@ -482,8 +642,8 @@ export default function LandingPage() {
                   <div className="exm-metric-lbl">PostgreSQL, MySQL, SQLite &amp; T-SQL</div>
                 </div>
                 <div className="exm-metric-card">
-                  <div className="exm-metric-val">422 / 422</div>
-                  <div className="exm-metric-lbl">Vitest engine &amp; ML checks passing</div>
+                  <div className="exm-metric-val">436 / 436</div>
+                  <div className="exm-metric-lbl">Vitest SQL &amp; ML/Pose/Hand checks passing</div>
                 </div>
               </div>
             </div>
@@ -901,13 +1061,29 @@ export default function LandingPage() {
         <main className="exm-page-enter">
           <section className="exm-section" style={{ borderTop: 0, paddingTop: 58 }}>
             <span className="exm-kicker">Under The Hood</span>
-            <h1 className="exm-sec-title">How zero-schema execution actually works.</h1>
-            <p className="exm-sec-sub">
-              Click any stage in the pipeline below to inspect the exact engine module and transformed representation powering ExNihilo.
-            </p>
+            <h1 className="exm-sec-title">{activeArch.heading}</h1>
+            <p className="exm-sec-sub">{activeArch.sub}</p>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '22px 0 8px' }} role="tablist" aria-label="Architecture tracks">
+              {(['sql', 'ml', 'nlp', 'cv'] as ArchTrack[]).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  aria-selected={archTrack === t}
+                  className={`exm-preset-pill ${archTrack === t ? 'active' : ''}`}
+                  onClick={() => {
+                    setArchTrack(t);
+                    setArchIdx(0);
+                  }}
+                >
+                  {ARCH_TRACKS[t].label} · <span style={{ opacity: 0.72, fontSize: 11 }}>{ARCH_TRACKS[t].badge}</span>
+                </button>
+              ))}
+            </div>
 
             <div className="exm-arch-grid">
-              {ARCH_STAGES.map((s, i) => (
+              {activeArch.stages.map((s, i) => (
                 <button
                   key={s.idx}
                   type="button"
@@ -979,12 +1155,13 @@ export default function LandingPage() {
             <span className="exm-kicker">Why ExNihilo</span>
             <h1 className="exm-sec-title">Built for instant iteration, not setup friction.</h1>
             <p className="exm-sec-sub">
-              Filter the capability matrix to compare ExNihilo against Docker Postgres containers and online SQL fiddles.
+              Filter the capability matrix to compare ExNihilo (SQL + Visual ML/DL Studio) against Docker Postgres, online SQL fiddles, and Teachable Machine.
             </p>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '24px 0 20px' }}>
               {([
                 ['all', 'All Capabilities'],
+                ['ml', 'ML / DL & AI'],
                 ['speed', 'Speed & Setup'],
                 ['privacy', 'Offline & Privacy'],
                 ['learning', 'Learning & Insights'],
@@ -1007,7 +1184,8 @@ export default function LandingPage() {
                     <th>Capability</th>
                     <th className="ex-col">ExNihilo</th>
                     <th>Docker + Postgres</th>
-                    <th>Online SQL Fiddles</th>
+                    <th>SQL Fiddles</th>
+                    <th>Teachable Machine</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1016,7 +1194,7 @@ export default function LandingPage() {
                       <td style={{ fontWeight: 500 }}>{r.feat}</td>
                       <td className="ex-col">
                         <span className={r.ex[0] ? 'exm-badge-yes' : 'exm-badge-no'}>
-                          {r.ex[0] ? '✓' : '—'} {r.ex[1]}
+                          {r.ex[0] ? '✓' : '◷'} {r.ex[1]}
                         </span>
                       </td>
                       <td>
@@ -1027,6 +1205,11 @@ export default function LandingPage() {
                       <td>
                         <span className={r.fiddle[0] ? 'exm-badge-yes' : 'exm-badge-no'}>
                           {r.fiddle[0] ? '✓' : '—'} {r.fiddle[1]}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={r.tm[0] ? 'exm-badge-yes' : 'exm-badge-no'}>
+                          {r.tm[0] ? '✓' : '—'} {r.tm[1]}
                         </span>
                       </td>
                     </tr>

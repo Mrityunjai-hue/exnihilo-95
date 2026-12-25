@@ -270,9 +270,37 @@ html[data-theme] .ex-studio .tm-shell td {
 
 .tm-picker-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
   margin-bottom: 24px;
+}
+.tm-project-card.is-roadmap {
+  border: 1.5px dashed var(--tm-wire);
+  box-shadow: none;
+  opacity: 0.92;
+}
+.tm-project-card.is-roadmap:hover { opacity: 1; }
+.tm-strip-tile.is-sm { font-size: 14px; }
+.tm-card-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.tm-card-title-row h2 { margin: 0 !important; }
+.tm-roadmap-pill {
+  font-family: var(--ex-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--tm-tint);
+  color: var(--tm-accent);
+  border: 1px solid var(--tm-accent);
+  white-space: nowrap;
 }
 .tm-project-card {
   appearance: none;
@@ -1076,5 +1104,8 @@ html[data-theme] .ex-studio .tm-shell td {
 @media (max-width: 1120px) {
   .tm-columns { gap: 32px; }
   .tm-col-left { width: 420px; }
+  .tm-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
   .tm-picker-grid { grid-template-columns: 1fr; }
 }
