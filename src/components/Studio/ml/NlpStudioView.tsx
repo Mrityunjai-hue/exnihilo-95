@@ -596,7 +596,9 @@ export const NlpStudioView: React.FC<NlpStudioViewProps> = ({ onNotice }) => {
           onClick={() => setAdvOpen((v) => !v)}
         >
           <span>Advanced</span>
-          <span aria-hidden="true">{advOpen ? '⌃' : '⌄'}</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d={advOpen ? 'm18 15-6-6-6 6' : 'm6 9 6 6 6-6'} />
+          </svg>
         </button>
         {advOpen && (
           <div className="tm-adv-body" data-testid="nlp-adv-panel">
@@ -745,7 +747,9 @@ export const NlpStudioView: React.FC<NlpStudioViewProps> = ({ onNotice }) => {
       </div>
       <button type="button" className="tm-hood-btn" data-testid="nlp-hood-btn" onClick={() => setHoodOpen((v) => !v)}>
         <span>Under the hood</span>
-        <span aria-hidden="true">⫿</span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M5 20V10M12 20V4M19 20v-7" />
+        </svg>
       </button>
     </>
   );
