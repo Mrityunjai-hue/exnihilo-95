@@ -2312,8 +2312,6 @@ html[data-desktop-app="1"] body {
 }
 
 .desktop-glass-slab-shell {
-  --glass-glint-x: 24%;
-  --glass-glint-y: 12%;
   position: relative;
   flex: 1;
   width: 100%;
@@ -2322,79 +2320,16 @@ html[data-desktop-app="1"] body {
   flex-direction: column;
   border-radius: 20px;
   overflow: hidden;
-  background: rgba(14, 18, 30, 0.94);
-  -webkit-backdrop-filter: blur(34px) saturate(190%) contrast(104%);
-  backdrop-filter: blur(34px) saturate(190%) contrast(104%);
-  box-shadow:
-    0 24px 56px -10px rgba(0, 0, 0, 0.62),
-    0 8px 20px rgba(0, 0, 0, 0.34),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.44),
-    inset 0 -1px 0 rgba(167, 139, 250, 0.22);
-  isolation: isolate;
+  /* Opaque fill avoids full-window WebView2 backdrop-blur/alpha compositing every frame */
+  background: #0b0c0e;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
 }
 
 .desktop-glass-slab-shell.is-maximized {
   border-radius: 0;
+  border: 0;
   box-shadow: none;
-}
-
-/* Multi-stop chromatic dispersion light rim around the 20px curve */
-.desktop-glass-slab-shell::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.5px;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.76) 0%,
-    rgba(125, 211, 252, 0.56) 28%,
-    rgba(192, 132, 252, 0.48) 56%,
-    rgba(45, 212, 191, 0.52) 84%,
-    rgba(255, 255, 255, 0.36) 100%
-  );
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  z-index: 1000005;
-}
-
-/* Dynamic cursor-reactive specular rim sheen */
-.desktop-glass-slab-shell::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.5px;
-  background: radial-gradient(
-    280px circle at var(--glass-glint-x) var(--glass-glint-y),
-    rgba(255, 255, 255, 0.48),
-    rgba(56, 189, 248, 0.24) 40%,
-    transparent 70%
-  );
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  z-index: 1000006;
-}
-
-.desktop-glass-slab-shell[data-glass-perf="lite"] {
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  backdrop-filter: blur(12px) saturate(140%);
-}
-
-.desktop-glass-slab-shell[data-glass-perf="lite"]::after {
-  display: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .desktop-glass-slab-shell::after {
-    display: none;
-  }
 }
 
 .desktop-slab-topbar {
@@ -2404,7 +2339,7 @@ html[data-desktop-app="1"] body {
   align-items: center;
   justify-content: space-between;
   padding: 0 14px;
-  background: linear-gradient(180deg, rgba(24, 32, 52, 0.94) 0%, rgba(15, 20, 34, 0.90) 100%);
+  background: #0f1422;
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
   user-select: none;
   -webkit-app-region: drag;
@@ -2511,12 +2446,14 @@ html[data-studio-theme="dark"] .desktop-slab-pill:not(.desktop-slab-pill-update)
 }
 
 html[data-studio-theme="light"] .desktop-glass-slab-shell {
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.12);
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.16);
 }
 
-html[data-studio-theme="light"] .desktop-glass-slab-shell::before {
-  opacity: 0.35;
+html[data-studio-theme="light"] .desktop-glass-slab-shell.is-maximized {
+  border: 0;
+  box-shadow: none;
 }
 
 html[data-studio-theme="light"] .desktop-slab-topbar {

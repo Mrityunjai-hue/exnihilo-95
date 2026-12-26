@@ -236,14 +236,19 @@ export const SnowfallOverlay: React.FC<SnowfallOverlayProps> = ({
     rescanFnRef.current = (dropTransient = false) => scanLedges(false, dropTransient);
     scanLedges(true);
 
-    // Coalesce DOM/layout/scroll updates onto the next animation frame (zero 1.1s polling lag!)
+    // Throttle DOM/layout/scroll rescans so rapid scrolling never forces per-frame reflows
+    let scanTimer = 0;
     let scanRaf = 0;
     const scheduleRescan = () => {
-      if (scanRaf) return;
-      scanRaf = window.requestAnimationFrame(() => {
-        scanRaf = 0;
-        scanLedges(false);
-      });
+      if (scanTimer) return;
+      scanTimer = window.setTimeout(() => {
+        scanTimer = 0;
+        if (scanRaf) return;
+        scanRaf = window.requestAnimationFrame(() => {
+          scanRaf = 0;
+          scanLedges(false);
+        });
+      }, 180);
     };
 
     const studioEl = document.querySelector('.ex-studio');
@@ -420,6 +425,7 @@ export const SnowfallOverlay: React.FC<SnowfallOverlayProps> = ({
 
     return () => {
       window.cancelAnimationFrame(rafId);
+      if (scanTimer) window.clearTimeout(scanTimer);
       if (scanRaf) window.cancelAnimationFrame(scanRaf);
       rescanFnRef.current = null;
       mutationObserver?.disconnect();

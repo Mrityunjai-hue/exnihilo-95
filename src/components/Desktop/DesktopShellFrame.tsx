@@ -10,7 +10,7 @@
  *   and CSS containment trapping all fixed/viewport elements cleanly inside the curved slab.
  */
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   isDesktopApp,
   isRealTauriWindow,
@@ -58,9 +58,6 @@ export const DesktopShellFrame: React.FC<DesktopShellFrameProps> = ({
   const [glassPerf, setGlassPerf] = useState<'refractive' | 'lite'>('refractive');
   const [hoveredTraffic, setHoveredTraffic] = useState(false);
   const [updateState, setUpdateState] = useState<DesktopUpdateState>({ status: 'idle' });
-
-  const shellRef = useRef<HTMLDivElement | null>(null);
-  const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
     const active = isDesktopApp();
@@ -139,37 +136,6 @@ export const DesktopShellFrame: React.FC<DesktopShellFrameProps> = ({
     };
   }, [desktopActive, onOpenDesktopFile, onOpenDeepLink]);
 
-  // 60fps zero-reflow cursor light sheen on refractive curved bezel
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      if (glassPerf === 'lite' || !shellRef.current) return;
-      if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-        return;
-      }
-      const clientX = e.clientX;
-      const clientY = e.clientY;
-      if (rafRef.current !== null) return;
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = null;
-        const el = shellRef.current;
-        if (!el) return;
-        const rect = el.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const xPct = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-        const yPct = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
-        el.style.setProperty('--glass-glint-x', `${xPct.toFixed(1)}%`);
-        el.style.setProperty('--glass-glint-y', `${yPct.toFixed(1)}%`);
-      });
-    },
-    [glassPerf]
-  );
-
-  useEffect(() => {
-    return () => {
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-    };
-  }, []);
-
   if (!desktopActive) {
     return <>{children}</>;
   }
@@ -192,11 +158,9 @@ export const DesktopShellFrame: React.FC<DesktopShellFrameProps> = ({
       data-testid="desktop-glass-viewport"
     >
       <div
-        ref={shellRef}
         className={`desktop-glass-slab-shell ${isMaximized ? 'is-maximized' : ''}`}
         data-glass-perf={glassPerf}
         data-testid="desktop-glass-slab-shell"
-        onPointerMove={handlePointerMove}
       >
         {/* Framing Resize Hitboxes (Desktop .exe floating mode) */}
         {!isMaximized &&
