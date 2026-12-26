@@ -78,6 +78,11 @@ import {
   readLegacyLocalStorageHistory,
   saveChatHistory,
 } from '../../utils/chatHistoryStorage';
+import { DEFAULT_STUDIO_SQL } from '../../utils/workbenchStorage';
+import { DebuggingDuckOverlay } from '../Studio/cdo/DebuggingDuckOverlay';
+import { DuckAvatar } from '../Studio/cdo/DuckAvatar';
+import { subscribeCdoFindings } from '../../engine/cdo/cdoBus';
+import type { CdoFixAction } from '../../engine/cdo/cdoTypes';
 
 export interface ChatMessage {
   id: string;
@@ -180,6 +185,58 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
 }) => {
   const extStore = useExtensionsStore();
   const mobileTheme = extStore.effectiveTheme.scheme;
+  const cdoInstalled = extStore.isEnabled('exnihilo.cdo-duck');
+  const [cdoOpen, setCdoOpen] = useState(false);
+  const [cdoCount, setCdoCount] = useState(0);
+  const [cdoCrit, setCdoCrit] = useState(0);
+  const [cdoExecError, setCdoExecError] = useState<string | null>(null);
+  const [cdoNudge, setCdoNudge] = useState<{ title: string; count: number } | null>(null);
+  const [cdoHopping, setCdoHopping] = useState(false);
+  const cdoNudgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cdoHopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastCdoCritIdRef = useRef<string | null>(null);
+  const cdoOpenRef = useRef(false);
+
+  useEffect(() => {
+    cdoOpenRef.current = cdoOpen;
+    if (cdoOpen) setCdoNudge(null);
+  }, [cdoOpen]);
+
+  useEffect(() => {
+    return subscribeCdoFindings((list) => {
+      const crits = list.filter((f) => f.severity === 'critical');
+      const warnCount = list.filter((f) => f.severity === 'warn').length;
+      setCdoCrit(crits.length);
+      setCdoCount(crits.length + warnCount);
+
+      const topCrit = crits[0];
+      if (!topCrit) {
+        lastCdoCritIdRef.current = null;
+        setCdoNudge(null);
+        return;
+      }
+      if (topCrit.id !== lastCdoCritIdRef.current) {
+        lastCdoCritIdRef.current = topCrit.id;
+        // One-shot attention hop on header duck icon
+        setCdoHopping(true);
+        if (cdoHopTimerRef.current) clearTimeout(cdoHopTimerRef.current);
+        cdoHopTimerRef.current = setTimeout(() => setCdoHopping(false), 520);
+        // Surface compact interactive popup only when inspector is closed
+        if (!cdoOpenRef.current) {
+          setCdoNudge({ title: topCrit.title, count: crits.length + warnCount });
+          if (cdoNudgeTimerRef.current) clearTimeout(cdoNudgeTimerRef.current);
+          cdoNudgeTimerRef.current = setTimeout(() => setCdoNudge(null), 4600);
+        }
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (cdoNudgeTimerRef.current) clearTimeout(cdoNudgeTimerRef.current);
+      if (cdoHopTimerRef.current) clearTimeout(cdoHopTimerRef.current);
+    };
+  }, []);
   const toggleMobileTheme = () => {
     triggerHaptic(5);
     extStore.setActiveThemeId(
@@ -227,7 +284,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
   // Tab, Sheet & Mode Navigation
   const [activeTab, setActiveTab] = useState<MobileTabId>('chat');
   const [composerMode, setComposerMode] = useState<'sql' | 'ai'>('sql');
-  const [sqlDraft, setSqlDraft] = useState('');
+  const [sqlDraft, setSqlDraft] = useState(DEFAULT_STUDIO_SQL);
   const [aiDraft, setAiDraft] = useState('');
   const [selectedText, setSelectedText] = useState('');
 
@@ -394,6 +451,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
   useEffect(() => {
     if (result && result !== lastResultRef.current) {
       lastResultRef.current = result;
+      setCdoExecError(null);
       const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       setMessages((prev) => [
         ...prev,
@@ -415,6 +473,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
       lastErrorRef.current = activeError;
       const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const failedSql = lastExecutedQueryRef.current || queryText || '';
+      setCdoExecError(activeError.message || activeError.rawMessage || 'SQL Execution failed.');
       setMessages((prev) => [
         ...prev,
         {
@@ -705,6 +764,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
     }
 
     // Standard SQL Execution
+    setCdoExecError(null);
     setMessages((prev) => [
       ...prev,
       { id: `user-${Date.now()}`, sender: 'user', timestamp: timeStr, sql: raw },
@@ -810,6 +870,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
     Boolean(cellPreview) ||
     Boolean(inspectedTable) ||
     Boolean(fullscreenTable) ||
+    cdoOpen ||
     isQuickMenuOpen ||
     isDialectMenuOpen ||
     activeTab !== 'chat';
@@ -827,6 +888,10 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
       setFullscreenTable(null);
       return;
     }
+    if (cdoOpen) {
+      setCdoOpen(false);
+      return;
+    }
     if (isQuickMenuOpen) {
       setIsQuickMenuOpen(false);
       return;
@@ -837,6 +902,32 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
     }
     if (activeTab !== 'chat') {
       setActiveTab('chat');
+    }
+  };
+
+  const handleCdoFix = (action: CdoFixAction) => {
+    if (action.kind === 'rewrite_sql') {
+      setCdoOpen(false);
+      setCdoExecError(null);
+      setActiveTab('chat');
+      setComposerMode('sql');
+      setSqlDraft(action.nextSql);
+      showToast('Applied CDO fix');
+    } else if (action.kind === 'open_copilot') {
+      setCdoOpen(false);
+      setActiveTab('chat');
+      setComposerMode('ai');
+      setAiDraft(action.prompt);
+      setTimeout(() => textareaRef.current?.focus({ preventScroll: true }), 40);
+    } else if (action.kind === 'copy_text') {
+      copyToClipboard(action.text);
+    } else if (action.kind === 'jump_line') {
+      setCdoOpen(false);
+      setActiveTab('chat');
+      showToast(`Check line ${action.line}${action.col ? `, col ${action.col}` : ''}`);
+    } else {
+      setCdoOpen(false);
+      showToast('Available in Desktop Studio');
     }
   };
 
@@ -902,6 +993,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: '6px',
             height: '38px',
             pointerEvents: 'none',
           }}
@@ -942,8 +1034,10 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           <button
             type="button"
             className="ex-flow-press ex-m-hdr-pill"
+            style={{ minWidth: 0, maxWidth: 'calc(100% - 130px)', overflow: 'hidden' }}
             onClick={() => {
               setIsQuickMenuOpen(false);
+              setCdoOpen(false);
               setIsDialectMenuOpen((prev) => !prev);
             }}
             title="Switch SQL dialect"
@@ -966,24 +1060,94 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
             </span>
           </button>
 
-          <button
-            type="button"
-            className="ex-flow-press ex-m-hdr-btn"
-            onClick={() => {
-              setIsDialectMenuOpen(false);
-              setConfirmClearChat(false);
-              setIsQuickMenuOpen((prev) => !prev);
-            }}
-            aria-label="Quick Actions"
-            title="Quick Actions"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
-              <circle cx="12" cy="5.5" r="1.1" fill="currentColor" stroke="none" />
-              <circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none" />
-              <circle cx="12" cy="18.5" r="1.1" fill="currentColor" stroke="none" />
-            </svg>
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0, pointerEvents: 'none' }}>
+            {cdoInstalled && (
+              <button
+                type="button"
+                className={`ex-flow-press ex-m-hdr-btn is-cdo ${cdoCount > 0 ? 'is-alert' : ''} ${cdoHopping ? 'is-hop' : ''}`.trim()}
+                data-testid="mobile-cdo-toggle"
+                onClick={() => {
+                  setIsDialectMenuOpen(false);
+                  setIsQuickMenuOpen(false);
+                  setCdoOpen((prev) => !prev);
+                }}
+                aria-label={`Chief Debugging Officer (${cdoCount} issues)`}
+                aria-pressed={cdoOpen}
+                title="Chief Debugging Officer"
+              >
+                <DuckAvatar
+                  mood={cdoCrit > 0 ? 'alert' : isLoading ? 'thinking' : cdoOpen ? 'calm' : 'sleeping'}
+                  size={19}
+                  scheme={mobileTheme}
+                  strokeWidth={2.4}
+                />
+                {cdoCount > 0 && (
+                  <span className={`cdo-perch-badge ${cdoCrit === 0 ? 'is-warn' : ''}`}>{cdoCount}</span>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              className="ex-flow-press ex-m-hdr-btn"
+              onClick={() => {
+                setIsDialectMenuOpen(false);
+                setCdoOpen(false);
+                setConfirmClearChat(false);
+                setIsQuickMenuOpen((prev) => !prev);
+              }}
+              aria-label="Quick Actions"
+              title="Quick Actions"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+                <circle cx="12" cy="5.5" r="1.1" fill="currentColor" stroke="none" />
+                <circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none" />
+                <circle cx="12" cy="18.5" r="1.1" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
+          </div>
         </div>
+
+        {/* Compact Animated CDO Error Popup (auto-dismisses; tap to open Inspector) */}
+        {cdoInstalled && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`cdo-m-toast ${mobileTheme === 'light' ? 'is-light' : ''} ${cdoNudge && !cdoOpen && !isQuickMenuOpen && !isDialectMenuOpen && !toastText ? 'is-visible' : ''}`.trim()}
+            data-testid="mobile-cdo-popup"
+          >
+            <button
+              type="button"
+              className="cdo-m-toast-main"
+              onClick={() => {
+                if (cdoNudgeTimerRef.current) clearTimeout(cdoNudgeTimerRef.current);
+                setCdoNudge(null);
+                setIsDialectMenuOpen(false);
+                setIsQuickMenuOpen(false);
+                triggerHaptic(8);
+                setCdoOpen(true);
+              }}
+            >
+              <DuckAvatar mood="alert" size={24} scheme={mobileTheme} strokeWidth={2.4} />
+              <span className="cdo-m-toast-body">
+                <span className="cdo-m-toast-title">{cdoNudge?.title ?? ''}</span>
+                <span className="cdo-m-toast-cta">
+                  {cdoNudge && cdoNudge.count > 1 ? `${cdoNudge.count} issues · Tap to inspect` : 'Tap duck to fix →'}
+                </span>
+              </span>
+            </button>
+            <button
+              type="button"
+              className="cdo-m-toast-close"
+              aria-label="Dismiss alert"
+              onClick={() => {
+                if (cdoNudgeTimerRef.current) clearTimeout(cdoNudgeTimerRef.current);
+                setCdoNudge(null);
+              }}
+            >
+              ×
+            </button>
+          </div>
+        )}
 
         {/* Floating Confirmation Toast */}
         {toastText && (
@@ -1538,7 +1702,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
               })}
 
               {/* Zero-State Starter Prompt Pills */}
-              {messages.length <= 1 && !activeDraft.trim() && (
+              {messages.length <= 1 && (
                 <div className="ex-flow-bubble" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '4px 2px' }}>
                   <div style={{ fontSize: '11.5px', color: 'var(--m-ink-3)' }}>
                     Try a query — missing tables synthesize automatically
@@ -1598,7 +1762,11 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                 <textarea
                   ref={textareaRef}
                   value={activeDraft}
-                  onChange={(e) => setActiveDraft(e.target.value)}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setActiveDraft(nextVal);
+                    if (composerMode === 'sql') setCdoExecError(null);
+                  }}
                   onSelect={handleSelectText}
                   onKeyUp={handleSelectText}
                   onFocus={() => { if (typeof window !== 'undefined') window.scrollTo(0, 0); }}
@@ -2218,6 +2386,25 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           </div>
         </div>
       )}
+      <DebuggingDuckOverlay
+        active={cdoInstalled}
+        hidePerch
+        anchorMode="top-right"
+        isOpen={cdoOpen}
+        onToggleOpen={() => setCdoOpen((v) => !v)}
+        onClose={() => setCdoOpen(false)}
+        scheme={mobileTheme}
+        activeView="editor"
+        dialect={dialect}
+        activeSql={composerMode === 'sql' && sqlDraft.trim() ? sqlDraft : lastExecutedQueryRef.current}
+        tableNames={catalogTables.map((t) => t.tableName)}
+        tableSchemas={catalogTables.map((t) => ({ tableName: t.tableName, columns: t.columns.map((c) => c.name) }))}
+        execError={cdoExecError}
+        execMs={result?.executionTimeMs ?? null}
+        explainText={null}
+        isBusy={isLoading}
+        onApplyFix={handleCdoFix}
+      />
     </div>
   );
 };

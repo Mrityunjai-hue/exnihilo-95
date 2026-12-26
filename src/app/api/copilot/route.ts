@@ -8,6 +8,7 @@ import {
 } from '../../../utils/copilotHelper';
 import { resolveOmniDomainSchema } from '../../../engine/omni_domain_classifier';
 import { parseSemanticQuery } from '../../../engine/semantic_query_parser';
+import { analyzeSqlForCdo } from '../../../engine/cdo/cdoRules';
 
 /**
  * route.ts — Grounded Gemini SQL Copilot API Route (v2.2)
@@ -187,6 +188,48 @@ export async function POST(req: NextRequest) {
             .map((d: unknown) => (typeof d === 'string' ? d.match(/CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+["`\[]?([a-zA-Z0-9_]+)/i)?.[1] : undefined))
             .filter((n): n is string => Boolean(n))
         : [];
+      const ddlSchemas = Array.isArray(ddl)
+        ? ddl
+            .map((d: unknown) => {
+              if (typeof d !== 'string') return null;
+              const nm = d.match(/CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+["`\[]?([a-zA-Z0-9_]+)/i)?.[1];
+              if (!nm) return null;
+              const colBody = d.match(/\(([\s\S]*)\)/)?.[1] ?? '';
+              const columns = colBody
+                .split(',')
+                .map((p) => p.trim().match(/^["`\[]?([a-zA-Z_][a-zA-Z0-9_]*)/)?.[1])
+                .filter((c): c is string => typeof c === 'string' && !/^(PRIMARY|FOREIGN|UNIQUE|CHECK|CONSTRAINT)$/i.test(c));
+              return { tableName: nm, columns };
+            })
+            .filter((s): s is { tableName: string; columns: string[] } => Boolean(s))
+        : [];
+
+      // Try deterministic CDO SQL repair FIRST if the prompt includes a real broken SQL query
+      const embeddedSql =
+        (isRepairMode && typeof failedSql === 'string' ? failedSql : null) ||
+        targetPrompt.match(/(SELECT\b[\s\S]+)/i)?.[1]?.trim() ||
+        null;
+      if (embeddedSql) {
+        const fixes = analyzeSqlForCdo({
+          sql: embeddedSql,
+          dialect,
+          tableNames: ddlNames,
+          tableSchemas: ddlSchemas,
+          execError: typeof previousError === 'string' ? previousError : null,
+        });
+        const rewrite = fixes.find((f) => f.fixAction?.kind === 'rewrite_sql');
+        if (rewrite?.fixAction?.kind === 'rewrite_sql') {
+          return NextResponse.json({
+            ok: true,
+            sql: rewrite.fixAction.nextSql,
+            rateLimited,
+            offlineFallback: true,
+            explanation: `Fixed locally (no LLM needed): ${rewrite.title} — ${rewrite.summary}`,
+            text: `Fixed locally: ${rewrite.title}`,
+          });
+        }
+      }
+
       const semantic = parseSemanticQuery(targetPrompt, {
         activeTable: typeof activeContext?.activeTable === 'string' ? activeContext.activeTable : undefined,
         knownTables: ddlNames,
@@ -195,6 +238,7 @@ export async function POST(req: NextRequest) {
         ok: true,
         sql: semantic.sql,
         rateLimited,
+        offlineFallback: true,
         text: rateLimited
           ? 'Shared Gemini API limit reached. Add your own free key for uninterrupted AI.'
           : `Generated ${dialect} query using local fallback (${semantic.tableName}):`,
@@ -353,9 +397,13 @@ export async function POST(req: NextRequest) {
     // Parse structured JSON response cleanly, with backward-compatible fallback to raw/fenced SQL
     const structured = parseSchemaResponse(rawOutput);
     if (structured && typeof structured.sql === 'string' && structured.sql.trim()) {
+      const cleanedSql = cleanCopilotResponse(structured.sql);
+      if (/^\s*SELECT\s+1\s+AS\s+placeholder\b/i.test(cleanedSql)) {
+        return createFallbackResponse(false);
+      }
       return NextResponse.json({
         ok: true,
-        sql: cleanCopilotResponse(structured.sql),
+        sql: cleanedSql,
         intent: structured.intent,
         explanation: structured.explanation,
         assumptions: Array.isArray(structured.assumptions) ? structured.assumptions : undefined,

@@ -41,6 +41,7 @@ import { OcrExtractColumns } from './OcrExtractPanel';
 import { CutoutMaskColumns } from './CutoutMaskPanel';
 import { DonutGauge, SegmentedBar, SmoothAreaChart } from './HoodCharts';
 import { detectObjectsInImage } from '../../../engine/ml/cv/objectDetector';
+import { emitCdoEvent } from '../../../engine/cdo/cdoBus';
 
 export type CvLabTask = 'defect' | 'bbox' | 'edges' | 'splat' | 'ocr' | 'cutout';
 
@@ -443,6 +444,7 @@ export const CvLabView: React.FC<CvLabViewProps> = ({ onNotice, onRefreshCatalog
       onNotice(`Detected ${found.length} object${found.length === 1 ? '' : 's'} with EfficientDet-Lite0.`, 'success');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Object detector failed to load (check internet for ~4.6 MB model).';
+      emitCdoEvent({ surface: 'cv', kind: 'cv_issue', code: 'det_error', title: 'EfficientDet auto-detect failed', message: msg, severity: 'warn' });
       onNotice(msg, 'danger');
     } finally {
       setDetecting(false);

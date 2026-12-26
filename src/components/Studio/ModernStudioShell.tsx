@@ -75,6 +75,9 @@ import { StudioDataView } from './views/StudioDataView';
 import { StudioExtensionsView } from './views/StudioExtensionsView';
 import { StudioNotebookView } from './views/StudioNotebookView';
 import { SnowfallOverlay } from './workbench/SnowfallOverlay';
+import { DebuggingDuckOverlay } from './cdo/DebuggingDuckOverlay';
+import { subscribeCdoFindings } from '../../engine/cdo/cdoBus';
+import type { CdoFixAction } from '../../engine/cdo/cdoTypes';
 import { ExplorerPanel } from './workbench/ExplorerPanel';
 import { EditorGroup, type StudioTabView } from './workbench/EditorGroup';
 import { StatusBar } from './workbench/StatusBar';
@@ -201,6 +204,32 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   const focusDimmerOn = extStore.isEnabled('exnihilo.polish-focus-dimmer');
   const codeLensOn = extStore.isEnabled('exnihilo.polish-codelens');
   const snowfallInstalled = extStore.isEnabled('exnihilo.polish-snowfall');
+  const cdoInstalled = extStore.isEnabled('exnihilo.cdo-duck');
+  const [cdoOpen, setCdoOpen] = useState(false);
+  const [cdoCount, setCdoCount] = useState(0);
+  const [cdoCrit, setCdoCrit] = useState(0);
+  const [copilotPrefill, setCopilotPrefill] = useState<string | null>(null);
+
+  useEffect(() => {
+    return subscribeCdoFindings((list) => {
+      const crit = list.filter((f) => f.severity === 'critical').length;
+      const warn = list.filter((f) => f.severity === 'warn').length;
+      setCdoCrit(crit);
+      setCdoCount(crit + warn);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!cdoInstalled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        setCdoOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [cdoInstalled]);
 
   const [snowfallOn, setSnowfallOn] = useState<boolean>(() => {
     try { return typeof window !== 'undefined' && window.localStorage.getItem('exnihilo_snowfall_enabled') === '1'; } catch { return false; }
@@ -351,6 +380,34 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     },
     [activeGroup.id, activeTab.id, updateTabInGroup]
   );
+
+  const handleCdoFix = useCallback((action: CdoFixAction) => {
+    if (action.kind === 'rewrite_sql') {
+      setActiveView('editor');
+      updateActiveTab({ sql: action.nextSql });
+      flashNotice('Applied CDO fix (Ctrl+Z to undo).', 'success');
+    } else if (action.kind === 'jump_line') {
+      setActiveView('editor');
+      flashNotice(`Check Line ${action.line}${action.col ? `, Col ${action.col}` : ''}.`);
+    } else if (action.kind === 'open_explain') {
+      setActiveView('editor');
+      setPanelOpen(true);
+      setResultTab('explain');
+    } else if (action.kind === 'open_problems') {
+      setActiveView('editor');
+      setPanelOpen(true);
+      setResultTab('problems');
+    } else if (action.kind === 'navigate') {
+      setActiveView(action.view);
+    } else if (action.kind === 'open_copilot') {
+      setCdoOpen(false);
+      setCopilotPrefill(action.prompt);
+      setIsCopilotOpen(true);
+    } else if (action.kind === 'copy_text') {
+      void navigator.clipboard?.writeText(action.text).catch(() => {});
+      flashNotice('Copied to clipboard.', 'success');
+    }
+  }, [flashNotice, updateActiveTab]);
 
   const runQuery = useCallback(
     async (sqlOverride?: string, targetGroupId?: 'left' | 'right', targetTabId?: string) => {
@@ -950,6 +1007,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
       { id: 'cmd:settings', label: 'Open Settings & Preferences', badge: 'Config', kind: 'command', action: () => { setSettingsSection('general'); setIsSettingsOpen(true); } },
       { id: 'cmd:theme', label: `Switch to ${studioTheme === 'dark' ? 'Light' : 'Dark'} Base Theme`, badge: 'Theme', kind: 'command', action: () => extStore.setActiveThemeId(studioTheme === 'dark' ? 'exnihilo.theme-clean-light' : 'exnihilo.theme-calm-dark') },
       ...(snowfallInstalled ? [{ id: 'cmd:snow', label: snowfallOn ? 'Disable Interactive Snowfall' : 'Enable Interactive Snowfall', badge: 'Ambient', kind: 'command' as const, action: toggleSnowfall }] : []),
+      ...(cdoInstalled ? [{ id: 'cmd:cdo', label: cdoOpen ? 'Close CDO Debugging Duck' : 'Open CDO Debugging Duck (Ctrl+Shift+D)', badge: 'CDO', kind: 'command' as const, action: () => setCdoOpen((v) => !v) }] : []),
       { id: 'cmd:classic', label: 'Switch to Classic Windows 95 Desktop', badge: 'Legacy', kind: 'command', action: () => onSwitchToClassic() }
     );
     return list;
@@ -1705,6 +1763,11 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
           snowfallOn={snowfallOn}
           onToggleSnowfall={toggleSnowfall}
           onClearSnow={() => setSnowClearNonce((n) => n + 1)}
+          cdoInstalled={cdoInstalled}
+          cdoOpen={cdoOpen}
+          cdoCount={cdoCount}
+          cdoCrit={cdoCrit}
+          onToggleCdo={() => setCdoOpen((v) => !v)}
         />
       )}
 
@@ -1723,6 +1786,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
         dialect={dialect}
         activeSql={activeTab.sql}
         activeResult={activeTab.result}
+        tables={tables}
         onInsertSql={(sql) => { setActiveView('editor'); updateActiveTab({ sql }); }}
         onInsertAndRun={(sql) => { setActiveView('editor'); updateActiveTab({ sql }); setTimeout(() => runQuery(sql), 20); }}
         onOpenAiSettings={() => {
@@ -1730,6 +1794,8 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
           setSettingsSection('ai');
           setIsSettingsOpen(true);
         }}
+        prefillPrompt={copilotPrefill}
+        onPrefillConsumed={() => setCopilotPrefill(null)}
       />
 
       {/* ── Native Studio Modals ──────────────────────────────────────────── */}
@@ -1812,6 +1878,24 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
         scheme={studioTheme}
         viewKey={`${activeView}:${sidebarOpen ? 1 : 0}:${panelOpen ? 1 : 0}:${isSettingsOpen ? 1 : 0}:${isCopilotOpen ? 1 : 0}:${zenMode ? 1 : 0}`}
         clearNonce={snowClearNonce}
+      />
+      <DebuggingDuckOverlay
+        active={cdoInstalled && !zenMode}
+        isOpen={cdoOpen}
+        onToggleOpen={() => setCdoOpen((v) => !v)}
+        onClose={() => setCdoOpen(false)}
+        scheme={studioTheme}
+        activeView={activeView}
+        dialect={dialect}
+        activeSql={activeTab.sql}
+        tableNames={tables.map((t) => t.tableName)}
+        tableSchemas={tables.map((t) => ({ tableName: t.tableName, columns: t.columns.map((c) => c.name) }))}
+        execError={activeTab.sql === activeTab.lastRunSql ? activeTab.error : null}
+        execMs={activeTab.execMs}
+        explainText={null}
+        isBusy={isRunning}
+        rightOffsetPx={isCopilotOpen ? 416 : 0}
+        onApplyFix={handleCdoFix}
       />
     </div>
   );

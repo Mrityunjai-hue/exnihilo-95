@@ -188,6 +188,24 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
       }
 
       if (data.ok && data.sql) {
+        const isFakePlaceholder = /^\s*SELECT\s+1\s+AS\s+placeholder\b/i.test(String(data.sql));
+        if (isFakePlaceholder) {
+          setErrorMessage('Copilot returned a placeholder instead of a real query. Rephrase or check your API key.');
+          return;
+        }
+        const expl = data.explanation || data.text || '';
+        if (data.offlineFallback) {
+          setGeneratedSql(String(data.sql).trim());
+          setVerificationState({ verified: false, repaired: false });
+          setExplanationText(expl);
+          persistHistory([
+            ...history,
+            { role: 'user', text: prompt.trim() },
+            { role: 'model', text: expl || `Generated ${dialect} query (local fallback)`, sql: String(data.sql).trim() },
+          ]);
+          setPrompt('');
+          return;
+        }
         const verified = await verifyAndRepairCopilotSql({
           sql: data.sql,
           dialect,
@@ -195,7 +213,6 @@ export const CopilotDialog: React.FC<CopilotDialogProps> = ({
           sampleRows: grounded.sampleRows,
           userApiKey: effectiveKey || undefined,
         });
-        const expl = data.explanation || data.text || '';
         setGeneratedSql(verified.sql);
         setVerificationState({ verified: verified.verified, repaired: verified.repaired });
         setExplanationText(expl);

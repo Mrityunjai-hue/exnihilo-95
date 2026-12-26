@@ -26,8 +26,8 @@
   <a href="https://exnihilo-95.vercel.app"><img src="https://img.shields.io/badge/Live%20Demo-Vercel-10b981?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest"><img src="https://img.shields.io/badge/Windows%20.EXE-Tauri%20v2-1d4ed8?style=for-the-badge&logo=windows&logoColor=white" alt="Windows Desktop App .exe" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Build-Passing-2ea44f?style=for-the-badge&logo=githubactions&logoColor=white" alt="Build Status" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Vitest-68%20Suites%20Passed-success?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest Suites" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Unit%20Tests-463%20Passed-brightgreen?style=for-the-badge" alt="Unit Tests" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Vitest-73%20Suites%20Passed-success?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest Suites" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Unit%20Tests-511%20Passed-brightgreen?style=for-the-badge" alt="Unit Tests" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/TypeScript-0%20Errors-3178c6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 0 Errors" /></a>
   <a href="https://sql.js.org/"><img src="https://img.shields.io/badge/WebAssembly-SQLite-8A2BE2?style=for-the-badge&logo=webassembly&logoColor=white" alt="WebAssembly" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Code%20License-MIT-blue?style=for-the-badge" alt="License: MIT" /></a>
@@ -42,7 +42,8 @@
 
 - [💡 Core Architectural Manifesto: Self-Made Engine](#-core-architectural-manifesto-self-made-engine)
 - [💾 Software Distribution Depot: Downloads & Installation](#-software-distribution-depot-downloads--installation)
-- [🧠 New in v2.6.0: ExNihilo ML Studio (Image v3, CV Lab 6-Tools & NLP Studio)](#-new-in-v260-exnihilo-ml-studio)
+- [🦆 New in v2.7.0: CDO Debug Duck, 102-Algo ML Class & Mobile Polish](#-new-in-v270-cdo-debug-duck-102-algo-ml-class--mobile-polish)
+- [🧠 ExNihilo ML Studio (Image v3, CV Lab 6-Tools & NLP Studio)](#-new-in-v260-exnihilo-ml-studio)
 - [🗺️ Roadmap — Arriving Soon](#%EF%B8%8F-roadmap--arriving-soon)
 - [Visual Product Showcase: ExNihilo SQL Studio v2.6.0](#-visual-product-showcase-exnihilo-sql-studio-v260)
   - [Flagship Studio (Dark, Light & Native Desktop Glass Slab)](#-flagship-studio-dark-light--native-desktop-glass-slab)
@@ -101,7 +102,7 @@ ExNihilo 95 is distributed across multiple channels: as a **Native Windows Deskt
   <a href="https://pypi.org/project/exnihilo-95/"><img src="https://img.shields.io/badge/PyPI-v2.1.0-3775A9?style=for-the-badge&logo=pypi&logoColor=white" alt="PyPI Package" /></a>
   <a href="#option-5-docker-container-github-packages-ghcrio"><img src="https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Container" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95/raw/main/public/demo/exnihilo_starter_pack.sql"><img src="https://img.shields.io/badge/SQL%20Kit-Starter%20Pack%20.sql-000080?style=for-the-badge&logo=sqlite&logoColor=white" alt="Download Starter SQL" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases"><img src="https://img.shields.io/badge/Releases-desktop--v2.6.0-blue?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases"><img src="https://img.shields.io/badge/Releases-desktop--v2.7.0-blue?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" /></a>
 </p>
 
 ### 📦 Downloadable Assets & Direct Packages
@@ -194,6 +195,22 @@ print(result)
 df = result.to_dataframe()
 print(df.head())
 ```
+
+---
+
+## 🦆 New in v2.7.0: CDO Debug Duck, 102-Algo ML Class & Mobile Polish
+
+- **Chief Debugging Officer (CDO) Debug Duck (Desktop & Mobile):**
+  - Zero-chat 3-tab diagnostic inspector (**Issues | Checklist | Playbook**) powered by local deterministic SQL AST rules + offline BM25 playbook retrieval (zero API key required).
+  - Available on **Desktop** (draggable corner perch + StatusBar pill, `Ctrl+Shift+D`) and **Mobile Pocket SQL** (`34×34` top-right header badge + animated error popup pill anchored to the duck trigger with one-shot hop and haptic tap-to-fix).
+  - Cross-platform rubber-duck **quack audio** on new critical errors (plus softer ascending fix quack), using a shared gesture-unlocked `AudioContext`, `1200ms` cooldown, and persistent mute toggle (default ON).
+  - Instant error-clear sync on both Desktop and Mobile when SQL is edited, fixed with 1-tap diffs, or re-run cleanly.
+- **ExNihilo ML Class (102 Algorithms × 6 Families):**
+  - Interactive step-by-step curriculum covering **Supervised, Unsupervised, Semi-Supervised, Self-Supervised, Reinforcement Learning, and Deep Learning** (102/102 runnable Python scripts, live TypeScript step traces, formulas, docs, and `.ipynb` export).
+  - Verified live code-line highlighting across **all 102 algorithms** (`badPy=0`, `badTs=0`), dynamically resolving off imports, comments, blanks, seeds, and dataset setup lines onto the real training step.
+- **Mobile Pocket SQL Ready-to-Run Query & Fluid Motion:**
+  - Pre-fills the mobile composer with `DEFAULT_STUDIO_SQL` so the Run button is immediately active on first load while keeping zero-state starter chips visible and triggering zero spurious CDO warnings.
+  - Added GPU-composited easing (`cubic-bezier(0.23, 1, 0.32, 1)`), touch momentum scrolling, hover gating, and `prefers-reduced-motion` guards across CDO and ML Studio.
 
 ---
 

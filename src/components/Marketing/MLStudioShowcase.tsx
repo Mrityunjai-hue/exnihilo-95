@@ -139,10 +139,10 @@ export function MLStudioShowcase() {
       <div className="mls-bg-aurora" aria-hidden="true" />
 
       <div className="mls-head">
-        <span className="mls-kicker">EXNIHILO ML STUDIO · TABULAR, VISION, CV LAB &amp; NLP</span>
+        <span className="mls-kicker">EXNIHILO ML STUDIO · 102-ALGO ML CLASS, VISION, CV LAB &amp; NLP</span>
         <h2 className="mls-title">Train real ML models visually.<br />Zero boilerplate.</h2>
         <p className="mls-sub">
-          Interactive 3-column studio inspired by Teachable Machine — now with <strong>MobileNetV3 Vision</strong>, 6-tool <strong>CV Lab</strong> (Defect, EfficientDet-Lite0, Edges, Gaussian Splat 2D/3D, OCR → SQLite, Cutout Mask), 6-way <strong>NLP Studio</strong>, smooth <strong>Under the hood</strong> curves, and zero-pickle <code>.ipynb</code> / <code>predict.py</code> exports.
+          Interactive 3-column studio inspired by Teachable Machine — now with the <strong>102-Algorithm ML Class</strong> (6 families, live synced Python/TS code &amp; docs), <strong>MobileNetV3 Vision</strong>, 6-tool <strong>CV Lab</strong>, 6-way <strong>NLP Studio</strong>, offline <strong>CDO Debug Duck</strong>, smooth <strong>Under the hood</strong> curves, and zero-pickle <code>.ipynb</code> / <code>predict.py</code> exports.
         </p>
       </div>
 
@@ -433,7 +433,7 @@ export function MLStudioShowcase() {
           Launch ML Studio (/) <span className="exm-arrow">→</span>
         </Link>
         <Link href="/download" className="exm-btn exm-btn-secondary exm-btn-lg">
-          Download v2.6.0 (.exe)
+          Download v2.7.0 (.exe)
         </Link>
       </div>
     </section>

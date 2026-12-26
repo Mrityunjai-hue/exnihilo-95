@@ -11,6 +11,7 @@
 import React from 'react';
 import type { Dialect } from '../../../engine/parser';
 import { StudioDropdown } from '../ui';
+import { DuckAvatar } from '../cdo/DuckAvatar';
 
 const DIALECT_OPTS: { value: Dialect; label: string; badge?: string }[] = [
   { value: 'PostgreSQL', label: 'PostgreSQL', badge: 'PG' },
@@ -46,6 +47,11 @@ export interface StatusBarProps {
   snowfallOn?: boolean;
   onToggleSnowfall?: () => void;
   onClearSnow?: () => void;
+  cdoInstalled?: boolean;
+  cdoOpen?: boolean;
+  cdoCount?: number;
+  cdoCrit?: number;
+  onToggleCdo?: () => void;
 }
 
 export const StatusBar: React.FC<StatusBarProps> = ({
@@ -75,6 +81,11 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   snowfallOn = false,
   onToggleSnowfall,
   onClearSnow,
+  cdoInstalled = false,
+  cdoOpen = false,
+  cdoCount = 0,
+  cdoCrit = 0,
+  onToggleCdo,
 }) => (
   <footer className="ex-statusbar">
     <div className="ex-status-group">
@@ -169,6 +180,24 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           title="Restore default Calm Neutral Dark theme"
         >
           Reset
+        </button>
+      )}
+
+      {cdoInstalled && onToggleCdo && (
+        <button
+          type="button"
+          className={`ex-status-btn ex-status-cdo ${cdoOpen ? 'is-active' : ''}`.trim()}
+          onClick={onToggleCdo}
+          aria-label="Toggle Chief Debugging Officer (Ctrl+Shift+D)"
+          aria-pressed={cdoOpen}
+          title="Chief Debugging Officer (Ctrl+Shift+D)"
+          data-testid="status-cdo-toggle"
+        >
+          <DuckAvatar mood={cdoCrit > 0 ? 'alert' : 'calm'} size={15} scheme={activeThemeScheme} strokeWidth={2.6} />
+          <span>CDO</span>
+          {cdoCount > 0 && (
+            <span className={`ex-status-cdo-cnt ${cdoCrit > 0 ? 'is-crit' : ''}`}>{cdoCount}</span>
+          )}
         </button>
       )}
 

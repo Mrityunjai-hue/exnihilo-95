@@ -96,8 +96,10 @@ import { AudioClassCard } from '../ml/AudioClassCard';
 import { PoseClassCard } from '../ml/PoseClassCard';
 import { CvLabView } from '../ml/CvLabView';
 import { NlpStudioView } from '../ml/NlpStudioView';
+import { MlClassView } from '../ml/class/MlClassView';
 import { ExportModelModal, UnderTheHoodDrawer } from '../ml/TeachableOverlays';
 import { useCanvasDragPan } from '../../../hooks/useCanvasDragPan';
+import { emitCdoEvent } from '../../../engine/cdo/cdoBus';
 
 export interface StudioMLViewProps {
   tables: TableEntryDTO[];
@@ -107,7 +109,7 @@ export interface StudioMLViewProps {
   onNotice: (msg: string, tone?: 'neutral' | 'success' | 'danger') => void;
 }
 
-type ProjectMode = 'picker' | 'tabular' | 'image' | 'audio' | 'pose' | 'cv_lab' | 'nlp';
+type ProjectMode = 'picker' | 'tabular' | 'image' | 'audio' | 'pose' | 'cv_lab' | 'nlp' | 'ml_class';
 
 interface WireGeom {
   id: string;
@@ -905,6 +907,20 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
         setPreviewImageCrops(null);
         setSplitDataset(null);
         setArtifact(trained);
+        if (bundle.warnings.length > 0) {
+          for (const w of bundle.warnings.slice(0, 3)) {
+            emitCdoEvent({
+              surface: 'ml',
+              kind: 'ml_warning',
+              code: `img_${w.code}`,
+              title: `Image check: ${w.code.replace(/_/g, ' ').toLowerCase()}`,
+              message: w.message,
+              severity: w.severity === 'warn' ? 'warn' : 'tip',
+            });
+          }
+        } else {
+          emitCdoEvent({ surface: 'ml', kind: 'status', code: 'clear_surface' });
+        }
         onNotice(summary, bundle.insufficientTestData || bundle.lowConfidenceTest ? 'neutral' : 'success');
         if (bundle.algo === 'mlp' && bundle.history.length > 0) {
           setLiveEpoch(bundle.history[bundle.history.length - 1]);
@@ -987,6 +1003,27 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
 
       setSplitDataset(split);
       setArtifact(trained);
+      if (trained.evalReport.generalizationWarning) {
+        emitCdoEvent({
+          surface: 'ml',
+          kind: 'ml_warning',
+          code: 'gen_warning',
+          title: trained.evalReport.overfitDetected ? 'Overfitting detected' : 'Generalization warning',
+          message: trained.evalReport.generalizationWarning,
+          severity: 'warn',
+        });
+      } else if (split.warnings.length > 0) {
+        emitCdoEvent({
+          surface: 'ml',
+          kind: 'ml_warning',
+          code: 'split_warning',
+          title: 'Dataset split warning',
+          message: split.warnings[0],
+          severity: 'warn',
+        });
+      } else {
+        emitCdoEvent({ surface: 'ml', kind: 'status', code: 'clear_surface' });
+      }
       if (mode === 'tabular' && split.rawTestRows[0]) setWhatIfRow(split.rawTestRows[0]);
       onNotice(trained.evalReport.summary, 'success');
 
@@ -1001,7 +1038,10 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
     } catch (err) {
       setNnAnimActive(false);
       const msg = err instanceof Error ? err.message : 'Training failed.';
-      if (!/cancelled/i.test(msg)) onNotice(msg, 'danger');
+      if (!/cancelled/i.test(msg)) {
+        emitCdoEvent({ surface: 'ml', kind: 'ml_warning', code: 'train_err', title: 'Training failed', message: msg, severity: 'critical' });
+        onNotice(msg, 'danger');
+      }
     } finally {
       setIsTraining(false);
     }
@@ -1282,8 +1322,8 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
         }}
       />
 
-      {/* Floating Top-Left Header Pill (exact Teachable Machine dock) */}
-      <div className="tm-header-pill" ref={menuWrapRef}>
+      {/* Floating Top-Left Header Pill (hidden on ML Class which renders unified Atlas topbar) */}
+      <div className={`tm-header-pill ${mode === 'ml_class' ? 'is-hidden-bar' : ''}`} ref={menuWrapRef}>
         <button
           type="button"
           className="tm-icon-btn"
@@ -1299,7 +1339,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
         </button>
         {mode !== 'picker' && (
           <span className="tm-mode-chip">
-            {mode === 'image' ? 'Image' : mode === 'audio' ? 'Audio' : mode === 'pose' ? 'Pose' : mode === 'cv_lab' ? 'CV Lab' : mode === 'nlp' ? 'NLP Studio' : 'Tabular'}
+            {mode === 'image' ? 'Image' : mode === 'audio' ? 'Audio' : mode === 'pose' ? 'Pose' : mode === 'cv_lab' ? 'CV Lab' : mode === 'nlp' ? 'NLP Studio' : mode === 'ml_class' ? 'ML Class' : 'Tabular'}
           </span>
         )}
 
@@ -1312,6 +1352,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
             <button type="button" onClick={() => openMode('pose')}>Pose &amp; Hand Project</button>
             <button type="button" onClick={() => openMode('cv_lab')}>CV Lab (Defect · BBox · Edges · Splat)</button>
             <button type="button" onClick={() => openMode('nlp')}>NLP Studio (Sentiment · Intent · Spam · Lang)</button>
+            <button type="button" onClick={() => openMode('ml_class')}>ML Class (102-Algo Interactive Tree)</button>
             <hr />
             <button type="button" onClick={() => { setMenuOpen(false); importFileRef.current?.click(); }}>
               Open project from file (.exml)
@@ -1435,6 +1476,18 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                 <p>Sentiment, Intent, Spam &amp; Language with 6-way algorithm race, dedup splits, live word attribution &amp; Unseen Vocab checks.</p>
               </div>
             </button>
+
+            <button type="button" className="tm-project-card" data-testid="tm-pick-mlclass" onClick={() => openMode('ml_class')}>
+              <div className="tm-preview-strip is-pose" aria-hidden="true">
+                <span className="tm-strip-tile is-sm">TREE</span>
+                <span className="tm-strip-tile is-hi is-sm">102</span>
+                <span className="tm-strip-tile is-sm">PY</span>
+              </div>
+              <div className="tm-project-copy">
+                <h2>ML Class</h2>
+                <p>Full 6-family interactive algorithm curriculum: step-by-step animated math, Python/TS code highlight, parameters &amp; .ipynb export.</p>
+              </div>
+            </button>
           </div>
         </main>
       )}
@@ -1444,6 +1497,11 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
 
       {/* ── VIEW 1C: PHASE 3 NLP STUDIO (Sentiment · Intent · Spam · Language · SQL Bridge) ── */}
       {mode === 'nlp' && <NlpStudioView tables={tables} onNotice={onNotice} />}
+
+      {/* ── VIEW 1D: EXNIHILO ML CLASS (Atlas Editorial Lab + Python-Style Docs) ── */}
+      {mode === 'ml_class' && (
+        <MlClassView onNotice={onNotice} onToggleMenu={() => setMenuOpen((o) => !o)} />
+      )}
 
       {/* ── VIEW 2: FULL-WIDTH INLINE CUSTOM DATASET BUILDER ────────────── */}
       {mode === 'tabular' && builderOpen && (
@@ -1480,7 +1538,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
       )}
 
       {/* ── VIEW 3: CALM 3-COLUMN CONNECTED WORKSPACE ───────────────────── */}
-      {mode !== 'picker' && mode !== 'cv_lab' && mode !== 'nlp' && !builderOpen && (
+      {mode !== 'picker' && mode !== 'cv_lab' && mode !== 'nlp' && mode !== 'ml_class' && !builderOpen && (
         <div className={`tm-workspace ${hoodOpen ? 'is-hood-open' : ''}`}>
           <div
             className="tm-stage"

@@ -191,9 +191,9 @@ const ARCH_TRACKS: Record<ArchTrack, { label: string; badge: string; heading: st
   },
   ml: {
     label: 'ML / DL Studio',
-    badge: 'Live v2.6.0',
-    heading: 'How visual ML, CV Lab & NLP Studio run locally.',
-    sub: 'Tabular, Image (MobileNetV3), Audio FFT, Pose/Hand, 6-tool CV Lab (EfficientDet, Splat 2D/3D, OCR, Cutout), and 6-way NLP Studio train locally with smooth diagnostics.',
+    badge: 'Live v2.7.0',
+    heading: 'How visual ML, 102-algo ML Class, CV Lab & NLP run locally.',
+    sub: 'Tabular, Image (MobileNetV3), Audio FFT, Pose/Hand, 102-algorithm ML Class with synced Python/TS code & docs, 6-tool CV Lab, and 6-way NLP Studio — all paired with the offline CDO Debug Duck.',
     stages: [
       {
         idx: 'STAGE 01',
@@ -255,6 +255,8 @@ const COMPARE_ROWS: Array<{
   { cat: 'ml', feat: 'NLP Studio (6-way race + SQLite bridge)', ex: [true, '5 presets + SQL'], docker: [false, 'None'], fiddle: [false, 'None'], tm: [false, 'No NLP'] },
   { cat: 'ml', feat: 'Live Epoch NN Graph & Auto-Tune Parameters', ex: [true, 'Worker-streamed'], docker: [false, 'None'], fiddle: [false, 'None'], tm: [false, 'Basic epoch bar'] },
   { cat: 'ml', feat: 'Zero-pickle .ipynb, predict.py & SQLite export', ex: [true, 'Portable JSON'], docker: [false, 'Custom script'], fiddle: [false, 'None'], tm: [false, 'TF.js / Keras'] },
+  { cat: 'ml', feat: '102-Algorithm ML Class (6 Families + Python/TS/Docs)', ex: [true, '102/102 live'], docker: [false, 'None'], fiddle: [false, 'None'], tm: [false, 'None'] },
+  { cat: 'learning', feat: 'CDO Debug Duck (Offline BM25 + Diff Fixes + Quack)', ex: [true, 'Desktop & Mobile'], docker: [false, 'None'], fiddle: [false, 'None'], tm: [false, 'None'] },
   { cat: 'speed', feat: 'Multi-dialect (PG / MySQL / SQLite / T-SQL)', ex: [true, 'Auto-transpiled'], docker: [false, 'Single engine'], fiddle: [true, 'Separate tabs'], tm: [false, 'No SQL'] },
 ];
 
@@ -454,7 +456,7 @@ export default function LandingPage() {
 
               <div className="exm-eyebrow">
                 <span className="exm-live-dot" />
-                ExNihilo v2.6.0 · SQL, Visual ML, CV Lab &amp; NLP Studio · Local-first WASM
+                ExNihilo v2.7.0 · SQL, 102-Algo ML Class, Debug Duck &amp; CV/NLP · Local-first WASM
               </div>
 
               <h1 className="exm-hero-title">
@@ -928,7 +930,7 @@ export default function LandingPage() {
                 <span className="exm-kicker">ExNihilo Pocket</span>
                 <h2 className="exm-sec-title">Full SQL power, right in your pocket.</h2>
                 <p className="exm-sec-sub">
-                  Our conversational mobile workbench pairs the speed of chat with real SQLite execution, inline scrollable result cards, dry-run verified Copilot, and Obsidian Dark + Warm Paper Light parity.
+                  Our conversational mobile workbench pairs the speed of chat with real SQLite execution, a pre-filled ready-to-run query, inline scrollable result cards, the animated CDO Debug Duck with quack alerts &amp; 1-tap fixes, dry-run verified Copilot, and Obsidian Dark + Warm Paper Light parity.
                 </p>
                 <div className="exm-hero-ctas" style={{ justifyContent: 'flex-start', marginTop: 24, marginBottom: 0 }}>
                   <Link href="/download" className="exm-btn exm-btn-primary">
@@ -961,7 +963,7 @@ export default function LandingPage() {
                 Open Studio (/) <span className="exm-arrow">→</span>
               </Link>
               <Link href="/download" className="exm-btn exm-btn-secondary exm-btn-lg">
-                Download v2.6.0 (.exe)
+                Download v2.7.0 (.exe)
               </Link>
             </div>
           </section>

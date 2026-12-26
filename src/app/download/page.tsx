@@ -120,7 +120,7 @@ export default function DownloadPage() {
         <section className="exm-section" style={{ borderTop: 0, paddingTop: 54, textAlign: 'center', position: 'relative', zIndex: 2 }}>
           <div className="exm-eyebrow">
             <span className="exm-live-dot" />
-            desktop-v2.5.0 · Latest GitHub Release
+            desktop-v2.7.0 · Latest GitHub Release
           </div>
           <h1 className="exm-hero-title" style={{ fontSize: 'clamp(36px, 5.4vw, 62px)' }}>
             Get ExNihilo on<br />every device.
@@ -292,8 +292,32 @@ export default function DownloadPage() {
             <h2 style={{ fontSize: 22, letterSpacing: '-0.025em', margin: '0 0 12px' }}>Release Notes</h2>
             <div className="exm-release-row">
               <div>
+                <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 13, fontWeight: 600 }}>desktop-v2.7.0</div>
+                <div style={{ fontSize: 12, color: 'var(--exm-ink-3)', marginTop: 2 }}>Dec 26, 2026 · Latest</div>
+              </div>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>CDO Debug Duck (Desktop &amp; Mobile), 102-Algo ML Class &amp; Butter-Smooth Polish</div>
+                <div style={{ fontSize: 13.5, color: 'var(--exm-ink-2)', lineHeight: 1.58 }}>
+                  Added Chief Debugging Officer (CDO) Debug Duck across Desktop and Mobile with animated error popups, cross-platform quack audio, instant error-clear sync, inline SQL diffs, and offline BM25 playbook; shipped the 102-algorithm ML Class curriculum with verified live Python/TS line tracking &amp; docs; pre-filled a clean ready-to-run query on mobile; and tuned momentum scrolling &amp; GPU-smooth transitions.
+                </div>
+              </div>
+            </div>
+            <div className="exm-release-row">
+              <div>
+                <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 13, fontWeight: 600 }}>desktop-v2.6.0</div>
+                <div style={{ fontSize: 12, color: 'var(--exm-ink-3)', marginTop: 2 }}>Dec 26, 2026</div>
+              </div>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>CV Lab (6 Tools), NLP Studio (6-Way Race) &amp; Smooth Diagnostics</div>
+                <div style={{ fontSize: 13.5, color: 'var(--exm-ink-2)', lineHeight: 1.58 }}>
+                  Added MobileNetV3 Image embeddings with Multi-Label &amp; Occlusion Saliency, 6-tool CV Lab (Defect, EfficientDet-Lite0 BBox/NMS, Edges &amp; Color, Gaussian Splat 2D/3D with demo scenes, Local OCR → SQLite, Cutout Mask), 5-preset NLP Studio with SQL → NLP Bridge, and smooth monotone spline Under the hood charts.
+                </div>
+              </div>
+            </div>
+            <div className="exm-release-row">
+              <div>
                 <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 13, fontWeight: 600 }}>desktop-v2.5.0</div>
-                <div style={{ fontSize: 12, color: 'var(--exm-ink-3)', marginTop: 2 }}>Dec 23, 2026 · Latest</div>
+                <div style={{ fontSize: 12, color: 'var(--exm-ink-3)', marginTop: 2 }}>Dec 23, 2026</div>
               </div>
               <div>
                 <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>Jupyter-Style SQL Notebooks Extension (.sqlnb / .ipynb)</div>

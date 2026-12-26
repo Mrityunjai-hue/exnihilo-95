@@ -23,6 +23,9 @@ export async function verifyAndRepairCopilotSql(params: {
   if (!cleanSql) {
     return { sql: '', verified: false, repaired: false, error: 'Empty SQL' };
   }
+  if (/^\s*SELECT\s+1\s+AS\s+placeholder\b/i.test(cleanSql)) {
+    return { sql: '', verified: false, repaired: false, error: 'Rejected placeholder query' };
+  }
 
   const dryRun = params.dryRunFn || ((s: string) => sqlWorkerClient.dryRunExplain(s, 1500));
 

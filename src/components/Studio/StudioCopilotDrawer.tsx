@@ -48,9 +48,18 @@ export interface StudioCopilotDrawerProps {
   dialect: Dialect;
   activeSql: string;
   activeResult: ExecutionSuccess | null;
+  tables?: Array<{
+    tableName: string;
+    rowCount?: number;
+    ddl?: string;
+    columns?: Array<{ name: string; logicalType?: string; sqliteType?: string }>;
+    sampleRows?: unknown[][];
+  }>;
   onInsertSql: (sql: string) => void;
   onInsertAndRun: (sql: string) => void;
   onOpenAiSettings?: () => void;
+  prefillPrompt?: string | null;
+  onPrefillConsumed?: () => void;
 }
 
 export const StudioCopilotDrawer: React.FC<StudioCopilotDrawerProps> = ({
@@ -59,11 +68,15 @@ export const StudioCopilotDrawer: React.FC<StudioCopilotDrawerProps> = ({
   dialect,
   activeSql,
   activeResult,
+  tables: tablesProp,
   onInsertSql,
   onInsertAndRun,
   onOpenAiSettings,
+  prefillPrompt,
+  onPrefillConsumed,
 }) => {
-  const { tables, refresh: refreshCatalog } = useCatalog();
+  const { tables: hookTables, refresh: refreshCatalog } = useCatalog();
+  const tables = tablesProp && tablesProp.length > 0 ? tablesProp : hookTables;
   const [prompt, setPrompt] = useState('');
   const [history, setHistory] = useState<CopilotTurn[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -88,6 +101,13 @@ export const StudioCopilotDrawer: React.FC<StudioCopilotDrawerProps> = ({
       }
     } catch {}
   }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen && prefillPrompt) {
+      setPrompt(prefillPrompt);
+      onPrefillConsumed?.();
+    }
+  }, [isOpen, prefillPrompt, onPrefillConsumed]);
 
   const persist = (next: CopilotTurn[]) => {
     const trimmed = next.slice(-14);
@@ -150,7 +170,7 @@ export const StudioCopilotDrawer: React.FC<StudioCopilotDrawerProps> = ({
       let liveTables = tables;
       try {
         const fresh = await refreshCatalog();
-        if (Array.isArray(fresh) && fresh.length > 0) liveTables = fresh;
+        if (Array.isArray(fresh) && fresh.length > liveTables.length) liveTables = fresh;
       } catch {}
 
       const grounded = buildGroundedContextFromCatalog(liveTables);
@@ -189,9 +209,14 @@ export const StudioCopilotDrawer: React.FC<StudioCopilotDrawerProps> = ({
       }
 
       const rawSql = String(data?.sql || '').trim();
+      const isFakePlaceholder = /^\s*SELECT\s+1\s+AS\s+placeholder\b/i.test(rawSql);
+      if (isFakePlaceholder) {
+        setErrorMsg('Copilot returned a placeholder instead of a real fix. Check your SQL/API key or use CDO Inspector.');
+        return;
+      }
       let finalSql = rawSql;
       let isVerified = false;
-      if (rawSql) {
+      if (rawSql && !data?.offlineFallback) {
         try {
           const verified = await verifyAndRepairCopilotSql({
             sql: rawSql,
@@ -205,7 +230,7 @@ export const StudioCopilotDrawer: React.FC<StudioCopilotDrawerProps> = ({
         } catch {}
       }
 
-      const replyText = String(data?.explanation || data?.message || (finalSql ? `Generated ${dialect} query:` : 'Done.'));
+      const replyText = String(data?.explanation || data?.text || data?.message || (finalSql ? `Generated ${dialect} query:` : 'Done.'));
       persist([...nextHistory, { role: 'model', text: replyText, sql: finalSql || undefined, verified: isVerified }]);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to reach AI Copilot.');

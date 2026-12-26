@@ -18,6 +18,7 @@ import {
 } from './copilotHelper';
 import { resolveOmniDomainSchema } from '../engine/omni_domain_classifier';
 import { parseSemanticQuery } from '../engine/semantic_query_parser';
+import { analyzeSqlForCdo } from '../engine/cdo/cdoRules';
 
 export interface CopilotTransportRequest {
   prompt?: string;
@@ -111,8 +112,39 @@ function buildOfflineDesktopFallback(req: CopilotTransportRequest): {
     };
   }
 
+  const embeddedSql =
+    (req.mode === 'repair' && req.failedSql ? req.failedSql : null) ||
+    targetPrompt.match(/(SELECT\b[\s\S]+)/i)?.[1]?.trim() ||
+    null;
+  const ddlNames = Array.isArray(req.ddl)
+    ? req.ddl
+        .map((d) => d.match(/CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+["`\[]?([a-zA-Z0-9_]+)/i)?.[1])
+        .filter((n): n is string => Boolean(n))
+    : [];
+  if (embeddedSql) {
+    const fixes = analyzeSqlForCdo({
+      sql: embeddedSql,
+      dialect,
+      tableNames: ddlNames,
+      execError: req.error || null,
+    });
+    const rewrite = fixes.find((f) => f.fixAction?.kind === 'rewrite_sql');
+    if (rewrite?.fixAction?.kind === 'rewrite_sql') {
+      return {
+        status: 200,
+        data: {
+          ok: true,
+          sql: rewrite.fixAction.nextSql,
+          explanation: `Fixed locally: ${rewrite.title} — ${rewrite.summary}`,
+          offlineFallback: true,
+        },
+      };
+    }
+  }
+
   const parsed = parseSemanticQuery(targetPrompt, {
     activeTable: req.activeContext?.activeTable,
+    knownTables: ddlNames,
   });
   const table = req.activeContext?.activeTable || parsed?.tableName || 'orders';
   const sql = parsed?.sql || `SELECT * FROM "${table}" LIMIT 20;`;
@@ -229,11 +261,15 @@ export async function callCopilotWithTransport(
     const parsedJson = parseSchemaResponse(rawText);
 
     if (parsedJson?.sql) {
+      const cleaned = cleanCopilotResponse(parsedJson.sql);
+      if (/^\s*SELECT\s+1\s+AS\s+placeholder\b/i.test(cleaned)) {
+        return buildOfflineDesktopFallback(payload);
+      }
       return {
         status: 200,
         data: {
           ok: true,
-          sql: cleanCopilotResponse(parsedJson.sql),
+          sql: cleaned,
           explanation: parsedJson.explanation || '',
           intent: parsedJson.intent || '',
         },

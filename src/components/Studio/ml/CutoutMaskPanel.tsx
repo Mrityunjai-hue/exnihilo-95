@@ -15,6 +15,7 @@ import {
 } from '../../../engine/ml/cv/segmenterEngine';
 import { InlineWebcamSnap } from './InlineWebcamSnap';
 import { DonutGauge, SmoothAreaChart } from './HoodCharts';
+import { emitCdoEvent } from '../../../engine/cdo/cdoBus';
 
 export const CutoutMaskColumns: React.FC<{
   leftCardRef: React.RefObject<HTMLDivElement | null>;
@@ -91,6 +92,7 @@ export const CutoutMaskColumns: React.FC<{
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Segmentation failed (check internet for ~250 KB model).';
       setErrorMsg(msg);
+      emitCdoEvent({ surface: 'cv', kind: 'cv_issue', code: 'seg_error', title: 'Cutout segmentation failed', message: msg, severity: 'warn' });
       onNotice(msg, 'danger');
     } finally {
       setRunning(false);

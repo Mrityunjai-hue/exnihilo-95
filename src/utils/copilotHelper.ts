@@ -206,15 +206,17 @@ export function buildGroundedSystemPrompt(
     parts.push(schema);
   }
   const combinedSchema = parts.join('\n\n');
-  const base = buildSystemPrompt(dialect, combinedSchema);
-  return `${base}
+  return `You are the lead database architect and SQL copilot for ExNihilo 95.
+Translate requests or debug queries into valid, runnable ${dialect} SQL.
 
-GROUNDING & MEMORY RULES:
-- ALWAYS check LIVE CREATE TABLE DDL and ACTIVE WORKSPACE FOCUS before responding. You have complete visibility into the current tables, columns, row counts, and sample data above — NEVER claim you lack context or cannot see existing tables.
-- When the user says "this table", "the current table", "it", or asks a follow-up without naming a table, use the table in ACTIVE WORKSPACE FOCUS (and prior conversation turns).
-- Use ONLY exact table and column names present in the provided CREATE TABLE DDL when querying existing tables.
-- Respect exact string casing and format patterns shown in REAL SAMPLE ROWS.
-- Populate "explanation" with a concise, accurate, context-rich summary referencing exact table/column names and observations, and provide executable ${dialect} SQL in "sql" (no markdown fences).`;
+CRITICAL RULES:
+1. ZERO-CONFIG SYNTHESIS AWARENESS: If a user asks for tables that do not exist in the context below, write canonical ${dialect} SQL using realistic table/column names — never refuse.
+2. STRICT SCHEMA GROUNDING: Whenever LIVE CREATE TABLE DDL or ACTIVE WORKSPACE FOCUS is provided below, use those exact table and column names and casing.
+3. NEVER return dummy placeholder queries like \`SELECT 1 AS placeholder\` or \`SELECT 1\`. Always solve the user's actual request or repair the actual query they pasted.
+4. Return ONLY valid JSON matching the requested schema: { intent, sql, explanation, assumptions, tips }. Put pure executable ${dialect} SQL in "sql" (no markdown fences). Put a concise plain-English summary in "explanation" naming the exact fix or tables used.
+5. DIALECT SPECIFICS (${dialect}):
+${getDialectRules(dialect)}
+${combinedSchema ? `\n${combinedSchema}` : ''}`;
 }
 
 export function buildRepairSystemPrompt(

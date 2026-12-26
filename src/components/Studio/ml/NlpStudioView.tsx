@@ -28,6 +28,7 @@ import { useCanvasDragPan } from '../../../hooks/useCanvasDragPan';
 import type { TableEntryDTO } from '../../../engine/worker/catalogAdapter';
 import { sqlWorkerClient } from '../../../engine/worker/SQLWorkerClient';
 import { DonutGauge, SegmentedBar, SmoothAreaChart } from './HoodCharts';
+import { emitCdoEvent } from '../../../engine/cdo/cdoBus';
 
 const CLASS_COLORS = ['#E67701', '#1967D2', '#0D9488', '#D97706', '#7C3AED', '#DC2626'];
 
@@ -409,6 +410,11 @@ export const NlpStudioView: React.FC<{
       });
       setBundle(trained);
       setSelCell(null);
+      if (trained.warnings.length > 0) {
+        emitCdoEvent({ surface: 'nlp', kind: 'nlp_issue', code: trained.warnings[0].code, title: 'NLP Reality Check', message: trained.warnings[0].message, severity: 'warn' });
+      } else {
+        emitCdoEvent({ surface: 'nlp', kind: 'status', code: 'clear_surface' });
+      }
       const msg = trained.insufficientTestData
         ? `Too few unique texts for honest test % (${trained.uniqueTrainGroups}/${trained.uniqueValGroups}/${trained.uniqueTestGroups}). Model: ${NLP_ALGO_LABELS[trained.algo]}.`
         : `Held-out Test: ${(trained.testAcc * 100).toFixed(1)}% (F1 ${(trained.macroF1 * 100).toFixed(1)}%, Baseline ${(trained.baselineAcc * 100).toFixed(1)}%) · ${NLP_ALGO_LABELS[trained.algo]}.`;

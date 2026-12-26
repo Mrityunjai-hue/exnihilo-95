@@ -395,6 +395,21 @@ export const EXTENSION_CATALOG: ExExtensionManifest[] = [
     changelog: [{ version: '1.0.0', date: '2026-12-23', notes: ['Interactive ledge accumulation, cursor brush clearing, and dark/light frost palettes.'] }],
     contributes: { settingsFlags: ['interactiveSnowfall'] },
   },
+  {
+    id: 'exnihilo.cdo-duck',
+    name: 'Chief Debugging Officer (CDO)',
+    publisher: 'ExNihilo Labs',
+    version: '1.0.0',
+    category: 'polish',
+    badge: 'Diagnostic',
+    tagline: 'Minimal yellow-outline rubber duck & offline zero-chat root-cause inspector across SQL, ML, CV & NLP.',
+    description: 'Tiny 34px corner perch and StatusBar pill powered by local deterministic rules plus an offline BM25 troubleshooting playbook. Surfaces inline SQL diffs, Levenshtein table-typo fixes, grounded checklists, and ML/CV/NLP warnings — zero API key required.',
+    sizeLabel: '14 KB',
+    verified: true,
+    defaultInstalled: true,
+    changelog: [{ version: '1.0.0', date: '2026-12-26', notes: ['Hollow yellow-outline vector duck, offline BM25 playbook, SQL diffs, and ML/CV/NLP event hooks.'] }],
+    contributes: { settingsFlags: ['cdoDuck'] },
+  },
 ];
 
 export function getExtensionById(id: string): ExExtensionManifest | undefined {

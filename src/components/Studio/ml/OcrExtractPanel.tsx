@@ -18,6 +18,7 @@ import {
 import { sqlWorkerClient } from '../../../engine/worker/SQLWorkerClient';
 import { InlineWebcamSnap } from './InlineWebcamSnap';
 import { DonutGauge, SmoothAreaChart } from './HoodCharts';
+import { emitCdoEvent } from '../../../engine/cdo/cdoBus';
 
 function makeSampleReceiptDataUrl(): string {
   const cv = document.createElement('canvas');
@@ -98,10 +99,14 @@ export const OcrExtractColumns: React.FC<{
         if (typeof p === 'number') setProgress(Math.max(0.05, Math.min(1, p)));
       });
       setResult(res);
+      if (res.avgConfidence < 65) {
+        emitCdoEvent({ surface: 'cv', kind: 'cv_issue', code: 'ocr_low_conf', title: `Low OCR confidence (${res.avgConfidence.toFixed(0)}%)`, message: 'Retake closer with flat bright lighting before sending to SQLite.', severity: 'warn' });
+      }
       onNotice(`Extracted ${res.words.length} words (${res.avgConfidence.toFixed(0)}% avg confidence).`, res.avgConfidence >= 65 ? 'success' : 'neutral');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'OCR failed.';
       setErrorMsg(msg);
+      emitCdoEvent({ surface: 'cv', kind: 'cv_issue', code: 'ocr_error', title: 'OCR extraction failed', message: msg, severity: 'critical' });
       onNotice(msg, 'danger');
     } finally {
       setRunning(false);

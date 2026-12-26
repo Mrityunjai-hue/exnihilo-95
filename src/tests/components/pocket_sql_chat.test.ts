@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { ChatMessage } from '../../components/Mobile/PocketSQLChat';
+import { DEFAULT_STUDIO_SQL } from '../../utils/workbenchStorage';
+import { analyzeSqlForCdo } from '../../engine/cdo/cdoRules';
+import type { CdoFixAction } from '../../engine/cdo/cdoTypes';
 
 describe('PocketSQLChat Message Logic & Architecture', () => {
   it('creates right-aligned user messages with SQL text', () => {
@@ -144,5 +147,52 @@ describe('PocketSQLChat Message Logic & Architecture', () => {
     expect(restoreMsg.text).toContain('Before Migration');
     expect(restoreMsg.text).toContain('customers, orders, revenue');
     expect(previewQuery).toBe('SELECT * FROM "customers" LIMIT 20;');
+  });
+
+  it('prefills clean DEFAULT_STUDIO_SQL with zero critical or warning CDO findings', () => {
+    expect(DEFAULT_STUDIO_SQL).not.toMatch(/^\s*--/m);
+    const findings = analyzeSqlForCdo({
+      sql: DEFAULT_STUDIO_SQL,
+      dialect: 'PostgreSQL',
+      tableNames: ['customers', 'orders'],
+      tableSchemas: [
+        { tableName: 'customers', columns: ['id', 'name'] },
+        { tableName: 'orders', columns: ['id', 'customer_id', 'total_usd'] },
+      ],
+      execError: null,
+      execMs: null,
+      explainText: null,
+    });
+    const blocking = findings.filter((f) => f.severity === 'critical' || f.severity === 'warn');
+    expect(blocking).toEqual([]);
+  });
+
+  it('picks active SQL from sqlDraft when non-empty and falls back to last executed SQL', () => {
+    const pickActiveSql = (mode: 'sql' | 'ai', draft: string, lastExecuted: string) =>
+      mode === 'sql' && draft.trim() ? draft : lastExecuted;
+
+    expect(pickActiveSql('sql', DEFAULT_STUDIO_SQL, 'SELECT 1;')).toBe(DEFAULT_STUDIO_SQL);
+    expect(pickActiveSql('sql', '   ', 'SELECT * FROM orders LIMIT 5;')).toBe('SELECT * FROM orders LIMIT 5;');
+    expect(pickActiveSql('ai', 'explain orders', 'SELECT * FROM orders LIMIT 5;')).toBe('SELECT * FROM orders LIMIT 5;');
+  });
+
+  it('handles mobile CDO fix actions including desktop-only fallback', () => {
+    const routeFix = (action: CdoFixAction) => {
+      if (action.kind === 'rewrite_sql') return { mode: 'sql', draft: action.nextSql };
+      if (action.kind === 'open_copilot') return { mode: 'ai', draft: action.prompt };
+      if (action.kind === 'copy_text') return { copied: action.text };
+      if (action.kind === 'jump_line') return { toast: `Check line ${action.line}` };
+      return { toast: 'Available in Desktop Studio' };
+    };
+
+    expect(routeFix({ kind: 'rewrite_sql', nextSql: 'SELECT * FROM orders LIMIT 50;' })).toEqual({
+      mode: 'sql',
+      draft: 'SELECT * FROM orders LIMIT 50;',
+    });
+    expect(routeFix({ kind: 'open_copilot', prompt: 'Fix query' })).toEqual({
+      mode: 'ai',
+      draft: 'Fix query',
+    });
+    expect(routeFix({ kind: 'open_explain' })).toEqual({ toast: 'Available in Desktop Studio' });
   });
 });
