@@ -35,6 +35,7 @@ export const QuickOpenModal: React.FC<QuickOpenModalProps> = ({
   const [query, setQuery] = useState('');
   const [selectedIdx, setSelectedIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -63,9 +64,15 @@ export const QuickOpenModal: React.FC<QuickOpenModalProps> = ({
 
   const safeIdx = Math.min(selectedIdx, Math.max(0, filtered.length - 1));
 
+  useEffect(() => {
+    if (!isOpen) return;
+    itemRefs.current[safeIdx]?.scrollIntoView?.({ block: 'nearest' });
+  }, [isOpen, safeIdx]);
+
   return (
     <StudioModal
       isOpen={isOpen}
+      instant
       title={isCommandMode ? 'Command Palette' : 'Quick Open'}
       subtitle={isCommandMode ? 'Type a command or clear > to search tabs & tables' : 'Search tabs, tables, history, snippets — or type > for commands'}
       onClose={onClose}
@@ -103,6 +110,7 @@ export const QuickOpenModal: React.FC<QuickOpenModalProps> = ({
           filtered.map((item, idx) => (
             <button
               key={item.id}
+              ref={(el) => { itemRefs.current[idx] = el; }}
               type="button"
               role="option"
               aria-selected={idx === safeIdx}

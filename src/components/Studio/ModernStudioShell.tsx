@@ -1442,6 +1442,19 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
             onUninstall={(id) => { extStore.uninstallExtension(id); }}
             onToggleEnabled={extStore.setExtensionEnabled}
             onImportCustomTheme={extStore.installCustomTheme}
+            onOpenExtension={(id) => {
+              if (id === 'exnihilo.ml-studio') setActiveView('ml');
+              else if (id === 'exnihilo.notebook') setActiveView('notebook');
+              else if (id === 'exnihilo.erd') setActiveView('erd');
+              else if (id === 'exnihilo.arena') { setArenaInitialTab('practice'); setActiveView('challenges'); }
+              else if (id === 'exnihilo.noir') setActiveView('detective');
+              else if (id === 'exnihilo.dictionary') setActiveView('dictionary');
+              else if (id === 'exnihilo.data-worlds') setActiveView('data');
+              else if (id === 'exnihilo.copilot') setIsCopilotOpen(true);
+              else if (id === 'exnihilo.translator') setIsTranslateOpen(true);
+              else if (id === 'exnihilo.cdo-duck') setCdoOpen(true);
+              else if (id === 'exnihilo.stepper') { setActiveView('editor'); setPanelOpen(true); setResultTab('steps'); }
+            }}
             onNotice={flashNotice}
           />
         ) : (

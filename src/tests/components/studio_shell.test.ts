@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { StudioButton, StudioEmptyState, StudioPill, StudioTabs } from '../../components/Studio/ui';
+import { findTypeaheadIndex, nextActiveIndex, StudioButton, StudioEmptyState, StudioModal, StudioPill, StudioTabs } from '../../components/Studio/ui';
 import { SQLExecutor } from '../../engine/executor';
 
 describe('ExNihilo Studio Design System Kit & Realistic Age Synthesis', () => {
@@ -52,5 +52,24 @@ describe('ExNihilo Studio Design System Kit & Realistic Age Synthesis', () => {
         expect(age).toBeLessThanOrEqual(85);
       }
     }
+  });
+
+  it('supports wrap-around roving index, disabled skipping, typeahead, and instant Command Palette modal', () => {
+    expect(nextActiveIndex(0, 4, 1)).toBe(1);
+    expect(nextActiveIndex(3, 4, 1)).toBe(0);
+    expect(nextActiveIndex(0, 4, -1)).toBe(3);
+    // Skip disabled index 1
+    expect(nextActiveIndex(0, 4, 1, (i) => i === 1)).toBe(2);
+    expect(nextActiveIndex(2, 4, -1, (i) => i === 1)).toBe(0);
+
+    const labels = ['PostgreSQL', 'MySQL', 'SQLite', 'SQL Server'];
+    expect(findTypeaheadIndex(labels, 0, 'm')).toBe(1);
+    expect(findTypeaheadIndex(labels, 2, 'sq')).toBe(3);
+    expect(findTypeaheadIndex(labels, 0, 'zzz')).toBe(-1);
+
+    const modalHtml = renderToStaticMarkup(
+      React.createElement(StudioModal, { isOpen: true, instant: true, title: 'Quick Open', onClose: () => {}, children: 'body' })
+    );
+    expect(modalHtml).toContain('is-instant');
   });
 });

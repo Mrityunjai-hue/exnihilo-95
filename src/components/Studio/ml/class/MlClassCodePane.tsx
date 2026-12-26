@@ -7,7 +7,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { getRequiredPipPackages } from '../../../../engine/ml/class/code';
 import type { MlAlgoSpec } from '../../../../engine/ml/class/types';
 
@@ -151,10 +151,15 @@ export const MlClassCodePane: React.FC<MlClassCodePaneProps> = ({
   onNotice,
 }) => {
   const [lang, setLang] = useState<'py' | 'ts'>('py');
+  const activeRowRef = useRef<HTMLDivElement>(null);
   const code = lang === 'py' ? spec.pythonCode : spec.tsCode;
   const activeLine = lang === 'py' ? activePyLine : activeTsLine;
   const lines = code.split('\n');
   const clampedLine = resolveActiveCodeLine(lines, activeLine, lang);
+
+  useEffect(() => {
+    activeRowRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [spec.id, lang, clampedLine]);
 
   const handleCopy = async () => {
     try {
@@ -192,7 +197,7 @@ export const MlClassCodePane: React.FC<MlClassCodePaneProps> = ({
           const ln = i + 1;
           const hit = ln === clampedLine;
           return (
-            <div key={ln} className={`mlc-code-line ${hit ? 'is-active' : ''}`}>
+            <div key={ln} ref={hit ? activeRowRef : undefined} className={`mlc-code-line ${hit ? 'is-active' : ''}`}>
               <span className="mlc-code-ln">{ln}</span>
               <span className="mlc-code-src">{line ? renderHighlightedLine(line, lang) : ' '}</span>
               {hit && stepNote && (

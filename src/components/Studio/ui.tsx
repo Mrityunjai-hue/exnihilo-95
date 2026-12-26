@@ -8,7 +8,61 @@
 
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+/* ── 0. Motion & Keyboard Ergonomics Helpers ──────────────────────────────── */
+export type PresenceState = 'open' | 'exiting';
+
+/** Keeps overlays mounted briefly during exit so close transitions are symmetric & interruptible. */
+export function usePresence(isOpen: boolean, exitMs: number): { mounted: boolean; state: PresenceState } {
+  const [mounted, setMounted] = useState(isOpen);
+  const [state, setState] = useState<PresenceState>(isOpen ? 'open' : 'exiting');
+
+  useEffect(() => {
+    if (isOpen) {
+      setMounted(true);
+      const raf = typeof window !== 'undefined' && window.requestAnimationFrame
+        ? window.requestAnimationFrame(() => setState('open'))
+        : null;
+      if (raf === null) setState('open');
+      return () => {
+        if (raf !== null) window.cancelAnimationFrame(raf);
+      };
+    }
+    setState('exiting');
+    const t = window.setTimeout(() => setMounted(false), exitMs);
+    return () => window.clearTimeout(t);
+  }, [isOpen, exitMs]);
+
+  return { mounted, state };
+}
+
+/** Circular roving focus index that skips disabled items. */
+export function nextActiveIndex(
+  current: number,
+  length: number,
+  delta: number,
+  isDisabled?: (idx: number) => boolean
+): number {
+  if (length <= 0) return -1;
+  let idx = current;
+  for (let step = 0; step < length; step++) {
+    idx = (idx + delta + length) % length;
+    if (!isDisabled || !isDisabled(idx)) return idx;
+  }
+  return current;
+}
+
+/** Prefix typeahead lookup starting just after the current index. */
+export function findTypeaheadIndex(labels: string[], startIdx: number, prefix: string): number {
+  const needle = prefix.trim().toLowerCase();
+  if (!needle || labels.length === 0) return -1;
+  for (let offset = 1; offset <= labels.length; offset++) {
+    const idx = (startIdx + offset + labels.length) % labels.length;
+    if (labels[idx]?.toLowerCase().startsWith(needle)) return idx;
+  }
+  return -1;
+}
 
 /* ── 1. StudioButton ──────────────────────────────────────────────────────── */
 export interface StudioButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -112,17 +166,32 @@ export function StudioDropdown<T extends string | number = string>({
   menuWidth,
 }: StudioDropdownProps<T>) {
   const [open, setOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const typeBufRef = useRef<{ str: string; timer: number | null }>({ str: '', timer: null });
+  const { mounted, state } = usePresence(open, 150);
+
+  const closeAndFocus = useCallback((restoreFocus = false) => {
+    setOpen(false);
+    if (restoreFocus) triggerRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     if (!open) return;
+    const selIdx = Math.max(0, options.findIndex((o) => o.value === value));
+    setActiveIdx(selIdx);
     const onDocClick = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeAndFocus(true);
+      }
     };
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('keydown', onKey);
@@ -130,13 +199,55 @@ export function StudioDropdown<T extends string | number = string>({
       document.removeEventListener('mousedown', onDocClick);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, options, value, closeAndFocus]);
+
+  useEffect(() => {
+    if (!open) return;
+    itemRefs.current[activeIdx]?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, activeIdx]);
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (options.length === 0) return;
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setOpen(true);
+      }
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx((i) => nextActiveIndex(i, options.length, 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((i) => nextActiveIndex(i, options.length, -1));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setActiveIdx(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setActiveIdx(options.length - 1);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const chosen = options[activeIdx];
+      if (chosen) onChange(chosen.value);
+      closeAndFocus(true);
+    } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (typeBufRef.current.timer !== null) window.clearTimeout(typeBufRef.current.timer);
+      const nextStr = `${typeBufRef.current.str}${e.key}`;
+      typeBufRef.current.str = nextStr;
+      typeBufRef.current.timer = window.setTimeout(() => { typeBufRef.current.str = ''; }, 500);
+      const match = findTypeaheadIndex(options.map((o) => o.label), activeIdx, nextStr);
+      if (match >= 0) setActiveIdx(match);
+    }
+  };
 
   const activeOpt = options.find((o) => o.value === value);
 
   return (
-    <div ref={rootRef} className={`ex-dropdown ${className}`.trim()}>
+    <div ref={rootRef} className={`ex-dropdown ${className}`.trim()} onKeyDown={handleKeyDown}>
       <button
+        ref={triggerRef}
         type="button"
         aria-label={ariaLabel}
         aria-haspopup="listbox"
@@ -163,25 +274,29 @@ export function StudioDropdown<T extends string | number = string>({
         </svg>
       </button>
 
-      {open && (
+      {mounted && (
         <div
           role="listbox"
+          data-state={state}
           className={`ex-dropdown-menu ${align === 'right' ? 'is-right' : ''} ${placement === 'top' ? 'is-top' : ''}`.trim()}
           style={menuWidth ? { minWidth: menuWidth } : undefined}
         >
-          {options.map((opt) => {
+          {options.map((opt, idx) => {
             const selected = opt.value === value;
             return (
               <button
                 key={String(opt.value)}
+                ref={(el) => { itemRefs.current[idx] = el; }}
                 type="button"
                 role="option"
                 aria-selected={selected}
                 data-selected={selected ? 'true' : 'false'}
+                data-highlighted={idx === activeIdx ? 'true' : 'false'}
                 className="ex-dropdown-item"
+                onMouseEnter={() => setActiveIdx(idx)}
                 onClick={() => {
                   onChange(opt.value);
-                  setOpen(false);
+                  closeAndFocus(true);
                 }}
               >
                 <span className="ex-dropdown-item-text">
@@ -275,16 +390,41 @@ export function StudioSegmented<T extends string>({
   onChange,
   className = '',
 }: StudioSegmentedProps<T>) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [ind, setInd] = useState<{ x: number; w: number; ready: boolean }>({ x: 0, w: 0, ready: false });
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const btn = btnRefs.current[activeId];
+      if (!btn) return;
+      setInd({ x: btn.offsetLeft, w: btn.offsetWidth, ready: true });
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined' || !trackRef.current) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(trackRef.current);
+    return () => ro.disconnect();
+  }, [activeId, items]);
+
   return (
-    <div className={`ex-segmented ${className}`.trim()} role="tablist">
+    <div ref={trackRef} className={`ex-segmented ${className}`.trim()} role="tablist">
+      {ind.ready && (
+        <span
+          aria-hidden="true"
+          className="ex-seg-indicator"
+          style={{ width: `${ind.w}px`, transform: `translateX(${ind.x}px)` }}
+        />
+      )}
       {items.map((item) => (
         <button
           key={item.id}
+          ref={(el) => { btnRefs.current[item.id] = el; }}
           type="button"
           role="tab"
           aria-selected={item.id === activeId}
           data-active={item.id === activeId ? 'true' : 'false'}
-          className="ex-segmented-item"
+          className={`ex-segmented-item ${ind.ready ? 'has-slider' : ''}`.trim()}
           onClick={() => onChange(item.id)}
         >
           {item.label}
@@ -314,15 +454,33 @@ export function StudioTabs<T extends string>({
   onChange,
   trailing,
 }: StudioTabsProps<T>) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [ind, setInd] = useState<{ x: number; w: number; ready: boolean }>({ x: 0, w: 0, ready: false });
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const btn = btnRefs.current[activeId];
+      if (!btn) return;
+      setInd({ x: btn.offsetLeft, w: btn.offsetWidth, ready: true });
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined' || !trackRef.current) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(trackRef.current);
+    return () => ro.disconnect();
+  }, [activeId, items]);
+
   return (
-    <div className="ex-tabs" role="tablist">
+    <div ref={trackRef} className="ex-tabs" role="tablist">
       {items.map((item) => (
         <button
           key={item.id}
+          ref={(el) => { btnRefs.current[item.id] = el; }}
           type="button"
           role="tab"
           aria-selected={activeId === item.id}
-          className="ex-tab"
+          className={`ex-tab ${ind.ready ? 'has-slider' : ''}`.trim()}
           data-active={activeId === item.id ? 'true' : 'false'}
           onClick={() => onChange(item.id)}
         >
@@ -330,6 +488,13 @@ export function StudioTabs<T extends string>({
           {item.badge !== undefined && <span className="ex-tree-count">{item.badge}</span>}
         </button>
       ))}
+      {ind.ready && (
+        <span
+          aria-hidden="true"
+          className="ex-tab-indicator"
+          style={{ width: `${ind.w}px`, transform: `translateX(${ind.x}px)` }}
+        />
+      )}
       {trailing}
     </div>
   );
@@ -366,6 +531,7 @@ export interface StudioModalProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   width?: number;
+  instant?: boolean;
 }
 
 export const StudioModal: React.FC<StudioModalProps> = ({
@@ -376,7 +542,10 @@ export const StudioModal: React.FC<StudioModalProps> = ({
   children,
   footer,
   width = 560,
+  instant = false,
 }) => {
+  const { mounted, state } = usePresence(isOpen, instant ? 0 : 180);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -386,11 +555,16 @@ export const StudioModal: React.FC<StudioModalProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (instant ? !isOpen : !mounted) return null;
   return (
-    <div className="ex-overlay" onClick={onClose}>
+    <div
+      className={`ex-overlay ${instant ? 'is-instant' : ''}`.trim()}
+      data-state={instant ? 'open' : state}
+      onClick={onClose}
+    >
       <div
-        className="ex-modal"
+        className={`ex-modal ${instant ? 'is-instant' : ''}`.trim()}
+        data-state={instant ? 'open' : state}
         style={{ width: `min(${width}px, 100%)` }}
         role="dialog"
         aria-label={title}
@@ -432,6 +606,8 @@ export const StudioDrawer: React.FC<StudioDrawerProps> = ({
   footer,
   width = 430,
 }) => {
+  const { mounted, state } = usePresence(isOpen, 220);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -441,11 +617,12 @@ export const StudioDrawer: React.FC<StudioDrawerProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!mounted) return null;
   return (
-    <div className="ex-drawer-overlay" onClick={onClose}>
+    <div className="ex-drawer-overlay" data-state={state} onClick={onClose}>
       <aside
         className="ex-drawer"
+        data-state={state}
         style={{ width: `min(${width}px, 100vw)` }}
         role="dialog"
         aria-label={title}
@@ -505,10 +682,21 @@ export interface StudioToastProps {
 }
 
 export const StudioToast: React.FC<StudioToastProps> = ({ message, tone = 'neutral' }) => {
-  if (!message) return null;
+  const [lastMsg, setLastMsg] = useState<string>(message ?? '');
+  const [lastTone, setLastTone] = useState<'neutral' | 'success' | 'danger'>(tone);
+  const { mounted, state } = usePresence(Boolean(message), 190);
+
+  useEffect(() => {
+    if (message) {
+      setLastMsg(message);
+      setLastTone(tone);
+    }
+  }, [message, tone]);
+
+  if (!mounted || !lastMsg) return null;
   return (
-    <div className={`ex-toast ex-toast-${tone}`.trim()} role="status">
-      {message}
+    <div className={`ex-toast ex-toast-${lastTone}`.trim()} data-state={state} role="status">
+      {lastMsg}
     </div>
   );
 };
@@ -548,7 +736,7 @@ export const StudioAccordionSection: React.FC<StudioAccordionSectionProps> = ({
             strokeWidth="2.3"
             strokeLinecap="round"
             strokeLinejoin="round"
-            style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 140ms ease' }}
+            className="ex-accordion-caret"
             aria-hidden="true"
           >
             <path d="m9 6 6 6-6 6" />
@@ -558,7 +746,9 @@ export const StudioAccordionSection: React.FC<StudioAccordionSectionProps> = ({
         </button>
         {actions && <div className="ex-accordion-actions">{actions}</div>}
       </div>
-      {open && <div className="ex-accordion-body">{children}</div>}
+      <div className="ex-accordion-collapse" data-open={open ? 'true' : 'false'} aria-hidden={!open}>
+        <div className="ex-accordion-body">{children}</div>
+      </div>
     </div>
   );
 };
@@ -588,13 +778,42 @@ export const StudioContextMenu: React.FC<StudioContextMenuProps> = ({
   onClose,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const firstEnabled = Math.max(0, items.findIndex((i) => !i.disabled));
+  const [activeIdx, setActiveIdx] = useState(firstEnabled);
+
+  useEffect(() => {
+    itemRefs.current[activeIdx]?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeIdx]);
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActiveIdx((i) => nextActiveIndex(i, items.length, 1, (k) => Boolean(items[k]?.disabled)));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveIdx((i) => nextActiveIndex(i, items.length, -1, (k) => Boolean(items[k]?.disabled)));
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        setActiveIdx(nextActiveIndex(-1, items.length, 1, (k) => Boolean(items[k]?.disabled)));
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        setActiveIdx(nextActiveIndex(0, items.length, -1, (k) => Boolean(items[k]?.disabled)));
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const chosen = items[activeIdx];
+        if (chosen && !chosen.disabled) {
+          chosen.onSelect();
+          onClose();
+        }
+      }
     };
     document.addEventListener('mousedown', onDoc);
     document.addEventListener('keydown', onKey);
@@ -602,28 +821,36 @@ export const StudioContextMenu: React.FC<StudioContextMenuProps> = ({
       document.removeEventListener('mousedown', onDoc);
       document.removeEventListener('keydown', onKey);
     };
-  }, [onClose]);
+  }, [onClose, items, activeIdx]);
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const estH = Math.max(120, items.length * 32 + 20);
+  const flipX = x > vw - 224;
+  const flipY = y > vh - estH;
   const left = Math.min(Math.max(8, x), Math.max(8, vw - 220));
-  const top = Math.min(Math.max(8, y), Math.max(8, vh - Math.max(120, items.length * 32 + 20)));
+  const top = Math.min(Math.max(8, y), Math.max(8, vh - estH));
+  const origin = `${flipY ? 'bottom' : 'top'} ${flipX ? 'right' : 'left'}`;
 
   return (
     <div
       ref={ref}
       role="menu"
       className="ex-context-menu"
-      style={{ left, top }}
+      data-origin={origin}
+      style={{ left, top, transformOrigin: origin }}
     >
-      {items.map((item) => (
+      {items.map((item, idx) => (
         <React.Fragment key={item.id}>
           {item.dividerBefore && <div className="ex-context-divider" role="separator" />}
           <button
+            ref={(el) => { itemRefs.current[idx] = el; }}
             type="button"
             role="menuitem"
             disabled={item.disabled}
+            data-highlighted={idx === activeIdx ? 'true' : 'false'}
             className={`ex-context-item ${item.danger ? 'is-danger' : ''}`.trim()}
+            onMouseEnter={() => { if (!item.disabled) setActiveIdx(idx); }}
             onClick={() => {
               item.onSelect();
               onClose();
