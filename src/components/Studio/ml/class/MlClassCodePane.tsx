@@ -101,7 +101,48 @@ export interface MlClassCodePaneProps {
   activePyLine: number;
   activeTsLine: number;
   stepNote?: string;
+  stepIndex?: number;
+  totalSteps?: number;
+  metrics?: Record<string, string | number>;
   onNotice?: (msg: string, tone?: 'neutral' | 'success' | 'danger') => void;
+}
+
+export interface LiveOutputLine {
+  label?: string;
+  text: string;
+}
+
+/**
+ * Formats live stdout lines mirroring print()/console.log() statements using the
+ * real computed step metrics & note (never hardcoded placeholder numbers).
+ */
+export function buildLiveCodeOutput(
+  code: string,
+  metrics: Record<string, string | number> | undefined,
+  stepNote: string | undefined,
+  stepIndex: number | undefined,
+  totalSteps: number | undefined,
+  lang: 'py' | 'ts'
+): { hasPrint: boolean; lines: LiveOutputLine[] } {
+  const printRe = lang === 'py' ? /\bprint\s*\(/ : /\bconsole\.log\s*\(/;
+  const hasPrint = printRe.test(code);
+  const entries = Object.entries(metrics ?? {});
+  const lines: LiveOutputLine[] = [];
+
+  if (entries.length > 0) {
+    // Emit live metric readout directly from the computed step snapshot
+    for (let i = 0; i < entries.length; i += 2) {
+      const pair = entries.slice(i, i + 2).map(([k, v]) => `${k}: ${String(v)}`).join('  |  ');
+      lines.push({ text: pair });
+    }
+  }
+  if (stepNote) {
+    const tag = stepIndex !== undefined && totalSteps !== undefined
+      ? `[${stepIndex + 1}/${totalSteps}]`
+      : '[step]';
+    lines.push({ label: tag, text: stepNote });
+  }
+  return { hasPrint, lines };
 }
 
 const NON_EXEC_PY = /^(?:import\s+|from\s+\S+\s+import\s+|#|class\s+|def\s+|[\])},]+\s*$)/;
@@ -148,14 +189,19 @@ export const MlClassCodePane: React.FC<MlClassCodePaneProps> = ({
   activePyLine,
   activeTsLine,
   stepNote,
+  stepIndex,
+  totalSteps,
+  metrics,
   onNotice,
 }) => {
   const [lang, setLang] = useState<'py' | 'ts'>('py');
+  const [outOpen, setOutOpen] = useState(true);
   const activeRowRef = useRef<HTMLDivElement>(null);
   const code = lang === 'py' ? spec.pythonCode : spec.tsCode;
   const activeLine = lang === 'py' ? activePyLine : activeTsLine;
   const lines = code.split('\n');
   const clampedLine = resolveActiveCodeLine(lines, activeLine, lang);
+  const output = buildLiveCodeOutput(code, metrics, stepNote, stepIndex, totalSteps, lang);
 
   useEffect(() => {
     activeRowRef.current?.scrollIntoView?.({ block: 'center' });
@@ -165,6 +211,16 @@ export const MlClassCodePane: React.FC<MlClassCodePaneProps> = ({
     try {
       await navigator.clipboard.writeText(code);
       onNotice?.(`Copied ${lang === 'py' ? 'Python' : 'TypeScript'} snippet`, 'success');
+    } catch {
+      onNotice?.('Clipboard unavailable', 'danger');
+    }
+  };
+
+  const handleCopyOutput = async () => {
+    const txt = output.lines.map((l) => (l.label ? `${l.label} ${l.text}` : l.text)).join('\n');
+    try {
+      await navigator.clipboard.writeText(txt);
+      onNotice?.('Copied live output', 'success');
     } catch {
       onNotice?.('Clipboard unavailable', 'danger');
     }
@@ -207,6 +263,39 @@ export const MlClassCodePane: React.FC<MlClassCodePaneProps> = ({
           );
         })}
       </div>
+      {output.lines.length > 0 && (
+        <div className="mlc-output-panel" data-testid="mlc-output-panel">
+          <div className="mlc-output-head">
+            <button
+              type="button"
+              className="mlc-output-toggle"
+              onClick={() => setOutOpen((v) => !v)}
+              aria-expanded={outOpen}
+            >
+              <span className="mlc-out-dot" aria-hidden="true" />
+              <span>{output.hasPrint ? 'Live Output' : 'Step Console'}</span>
+              <span className="mlc-out-meta">
+                {stepIndex !== undefined && totalSteps !== undefined ? `Step ${stepIndex + 1}/${totalSteps}` : 'Live'}
+                {' · '}local engine
+              </span>
+              <span className="mlc-out-caret">{outOpen ? '▾' : '▸'}</span>
+            </button>
+            <button type="button" className="mlc-out-copy" onClick={handleCopyOutput}>
+              Copy
+            </button>
+          </div>
+          {outOpen && (
+            <div className="mlc-output-body" role="log" aria-live="polite">
+              {output.lines.map((l, idx) => (
+                <div key={idx} className="mlc-out-line">
+                  <span className="mlc-out-prompt" aria-hidden="true">{l.label ?? '>'}</span>
+                  <span>{l.text}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 };

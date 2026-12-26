@@ -6,7 +6,7 @@ import { ALL_ML_CLASS_ALGOS, getDefaultParams } from '../../engine/ml/class/cata
 import { DEFAULT_12X12_DIGIT, getClassificationDataset, getClusteringDataset, getRegressionDataset } from '../../engine/ml/class/datasets';
 import { runMlClassAlgo } from '../../engine/ml/class/runners';
 import { ALL_PYTHON_SCRIPTS, getRequiredPipPackages } from '../../engine/ml/class/code';
-import { resolveActiveCodeLine } from '../../components/Studio/ml/class/MlClassCodePane';
+import { buildLiveCodeOutput, resolveActiveCodeLine } from '../../components/Studio/ml/class/MlClassCodePane';
 
 describe('ML Class real runnable Python scripts (102/102)', () => {
   it('covers every catalog algorithm 1:1 with zero orphan or missing scripts', () => {
@@ -75,5 +75,24 @@ describe('ML Class real runnable Python scripts (102/102)', () => {
     expect(simple[resolveActiveCodeLine(simple, 5, 'py') - 1]).toContain('model.fit');
     const multi = ALL_PYTHON_SCRIPTS.reg_multiple_linear.split('\n');
     expect(multi[resolveActiveCodeLine(multi, 5, 'py') - 1]).toContain('model.fit');
+  });
+
+  it('formats live stdout lines from real computed step metrics for print()/console.log()', () => {
+    const pyOut = buildLiveCodeOutput(
+      'print(f"R2: {r2}")',
+      { 'R²': '0.877', MSE: '0.033', Slope: '0.86' },
+      'Epoch 25/25: slope w₁=0.86',
+      24,
+      25,
+      'py'
+    );
+    expect(pyOut.hasPrint).toBe(true);
+    expect(pyOut.lines[0]?.text).toBe('R²: 0.877  |  MSE: 0.033');
+    expect(pyOut.lines[1]?.text).toBe('Slope: 0.86');
+    expect(pyOut.lines[2]).toEqual({ label: '[25/25]', text: 'Epoch 25/25: slope w₁=0.86' });
+
+    const tsOut = buildLiveCodeOutput('const x = 1;', undefined, undefined, 0, 1, 'ts');
+    expect(tsOut.hasPrint).toBe(false);
+    expect(tsOut.lines).toEqual([]);
   });
 });

@@ -176,7 +176,16 @@ export const MlClassView: React.FC<MlClassViewProps> = ({ onNotice, onToggleMenu
   const [stepIdx, setStepIdx] = useState(0);
   const [presetTag, setPresetTag] = useState('curved');
   const [maxIters, setMaxIters] = useState<number>(25);
+  const [itersDraft, setItersDraft] = useState<string>('25');
   const [liveLabMetrics, setLiveLabMetrics] = useState<Record<string, string | number> | null>(null);
+
+  const commitIters = (raw: string) => {
+    const parsed = parseInt(raw, 10);
+    const next = Number.isFinite(parsed) ? Math.max(5, Math.min(500, parsed)) : maxIters;
+    setMaxIters(next);
+    setItersDraft(String(next));
+    setStepIdx((s) => Math.min(s, Math.max(0, next - 1)));
+  };
 
   const selectAlgo = (id: string, openDocs = false) => {
     const next = findMlAlgoById(id);
@@ -186,7 +195,9 @@ export const MlClassView: React.FC<MlClassViewProps> = ({ onNotice, onToggleMenu
     setPlaying(false);
     setStepIdx(0);
     setLiveLabMetrics(null);
-    setMaxIters(next.id === 'dl_mlp' ? 180 : next.id === 'dl_gan' ? 180 : next.family === 'reinforcement' ? 150 : 25);
+    const nextIters = next.id === 'dl_mlp' ? 180 : next.id === 'dl_gan' ? 180 : next.family === 'reinforcement' ? 150 : 25;
+    setMaxIters(nextIters);
+    setItersDraft(String(nextIters));
     setExpanded((prev) => new Set(prev).add(next.family));
     if (next.presetKind === 'reg') {
       setPresetTag('curved');
@@ -578,43 +589,67 @@ export const MlClassView: React.FC<MlClassViewProps> = ({ onNotice, onToggleMenu
                       min={0}
                       max={Math.max(0, steps.length - 1)}
                       value={safeIdx}
+                      style={{ '--range-pct': `${steps.length > 1 ? (safeIdx / (steps.length - 1)) * 100 : 100}%` } as React.CSSProperties}
                       onChange={(e) => { setPlaying(false); setStepIdx(Number(e.target.value)); }}
                       aria-label="Step scrubber"
                     />
                     <span>{safeIdx + 1}/{steps.length}</span>
                   </div>
 
-                  <div className="mlc-dock-speeds">
-                    <label className="mlc-iter-ctl" title="Set max epochs / iterations for this demonstration">
+                  <div className="mlc-dock-right">
+                    <label className="mlc-iter-ctl" title="Set max epochs / iterations (5–500)">
                       <span>Iters</span>
                       <input
-                        type="number"
-                        min={5}
-                        max={500}
-                        step={5}
-                        value={maxIters}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={3}
+                        value={itersDraft}
                         onChange={(e) => {
-                          const v = Math.max(5, Math.min(500, Number(e.target.value) || 25));
-                          setMaxIters(v);
-                          setStepIdx((s) => Math.min(s, Math.max(0, v - 1)));
+                          const raw = e.target.value;
+                          if (!/^\d*$/.test(raw)) return;
+                          setItersDraft(raw);
+                          if (raw !== '') {
+                            const n = parseInt(raw, 10);
+                            if (n >= 5 && n <= 500) {
+                              setMaxIters(n);
+                              setStepIdx((s) => Math.min(s, Math.max(0, n - 1)));
+                            }
+                          }
+                        }}
+                        onBlur={() => commitIters(itersDraft)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            commitIters(itersDraft);
+                            e.currentTarget.blur();
+                          } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            const delta = e.key === 'ArrowUp' ? 5 : -5;
+                            const base = parseInt(itersDraft, 10);
+                            const next = Math.max(5, Math.min(500, (Number.isFinite(base) ? base : maxIters) + delta));
+                            setMaxIters(next);
+                            setItersDraft(String(next));
+                            setStepIdx((s) => Math.min(s, Math.max(0, next - 1)));
+                          }
                         }}
                         aria-label="Max iterations or epochs"
                       />
                     </label>
-                    {[
-                      { ms: 1000, lbl: '0.5×' },
-                      { ms: 650, lbl: '1×' },
-                      { ms: 320, lbl: '2×' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.ms}
-                        type="button"
-                        className={speedMs === opt.ms ? 'is-on' : ''}
-                        onClick={() => setSpeedMs(opt.ms)}
-                      >
-                        {opt.lbl}
-                      </button>
-                    ))}
+                    <div className="mlc-dock-speeds">
+                      {[
+                        { ms: 1000, lbl: '0.5×' },
+                        { ms: 650, lbl: '1×' },
+                        { ms: 320, lbl: '2×' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.ms}
+                          type="button"
+                          className={speedMs === opt.ms ? 'is-on' : ''}
+                          onClick={() => setSpeedMs(opt.ms)}
+                        >
+                          {opt.lbl}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </>
@@ -625,6 +660,9 @@ export const MlClassView: React.FC<MlClassViewProps> = ({ onNotice, onToggleMenu
               activePyLine={curSnap.activePyLine}
               activeTsLine={curSnap.activeTsLine}
               stepNote={curSnap.note}
+              stepIndex={safeIdx}
+              totalSteps={steps.length}
+              metrics={hasCustomLab && liveLabMetrics ? liveLabMetrics : curSnap.metrics}
               onNotice={onNotice}
             />
           </main>
@@ -661,7 +699,12 @@ export const MlClassView: React.FC<MlClassViewProps> = ({ onNotice, onToggleMenu
                     max={600}
                     step={20}
                     value={maxIters}
-                    onChange={(e) => setMaxIters(Number(e.target.value))}
+                    style={{ '--range-pct': `${((maxIters - 20) / (600 - 20)) * 100}%` } as React.CSSProperties}
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      setMaxIters(next);
+                      setItersDraft(String(next));
+                    }}
                   />
                   <small>Controls how many epochs/steps the live loop runs before pausing cleanly.</small>
                 </label>
@@ -698,6 +741,9 @@ export const MlClassView: React.FC<MlClassViewProps> = ({ onNotice, onToggleMenu
                         max={pm.max}
                         step={pm.step}
                         value={params[pm.key] ?? pm.defaultVal}
+                        style={{
+                          '--range-pct': `${pm.max > pm.min ? (((params[pm.key] ?? pm.defaultVal) - pm.min) / (pm.max - pm.min)) * 100 : 0}%`,
+                        } as React.CSSProperties}
                         onChange={(e) => setParams((prev) => ({ ...prev, [pm.key]: Number(e.target.value) }))}
                       />
                     )}
