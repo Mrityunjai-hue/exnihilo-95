@@ -120,7 +120,7 @@ export default function DownloadPage() {
         <section className="exm-section" style={{ borderTop: 0, paddingTop: 54, textAlign: 'center', position: 'relative', zIndex: 2 }}>
           <div className="exm-eyebrow">
             <span className="exm-live-dot" />
-            desktop-v2.7.0 · Latest GitHub Release
+            desktop-v2.7.1 · Latest GitHub Release
           </div>
           <h1 className="exm-hero-title" style={{ fontSize: 'clamp(36px, 5.4vw, 62px)' }}>
             Get ExNihilo on<br />every device.
@@ -292,8 +292,20 @@ export default function DownloadPage() {
             <h2 style={{ fontSize: 22, letterSpacing: '-0.025em', margin: '0 0 12px' }}>Release Notes</h2>
             <div className="exm-release-row">
               <div>
-                <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 13, fontWeight: 600 }}>desktop-v2.7.0</div>
+                <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 13, fontWeight: 600 }}>desktop-v2.7.1</div>
                 <div style={{ fontSize: 12, color: 'var(--exm-ink-3)', marginTop: 2 }}>Dec 26, 2026 · Latest</div>
+              </div>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>Full Desktop, Landing &amp; SQL Noir Smoothness Sweep</div>
+                <div style={{ fontSize: 13.5, color: 'var(--exm-ink-2)', lineHeight: 1.58 }}>
+                  Eliminated all transition: all rules across landing, ML showcase, and SQL Noir CSS; added contained overscroll &amp; momentum scrolling across all 20 desktop Studio panes; hover-gated touch lifts; and added reduced-motion guards.
+                </div>
+              </div>
+            </div>
+            <div className="exm-release-row">
+              <div>
+                <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 13, fontWeight: 600 }}>desktop-v2.7.0</div>
+                <div style={{ fontSize: 12, color: 'var(--exm-ink-3)', marginTop: 2 }}>Dec 26, 2026</div>
               </div>
               <div>
                 <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>CDO Debug Duck (Desktop &amp; Mobile), 102-Algo ML Class &amp; Butter-Smooth Polish</div>

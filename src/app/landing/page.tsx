@@ -456,7 +456,7 @@ export default function LandingPage() {
 
               <div className="exm-eyebrow">
                 <span className="exm-live-dot" />
-                ExNihilo v2.7.0 · SQL, 102-Algo ML Class, Debug Duck &amp; CV/NLP · Local-first WASM
+                ExNihilo v2.7.1 · SQL, 102-Algo ML Class, Debug Duck &amp; CV/NLP · Local-first WASM
               </div>
 
               <h1 className="exm-hero-title">
@@ -963,7 +963,7 @@ export default function LandingPage() {
                 Open Studio (/) <span className="exm-arrow">→</span>
               </Link>
               <Link href="/download" className="exm-btn exm-btn-secondary exm-btn-lg">
-                Download v2.7.0 (.exe)
+                Download v2.7.1 (.exe)
               </Link>
             </div>
           </section>
