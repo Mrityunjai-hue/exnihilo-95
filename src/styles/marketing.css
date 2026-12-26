@@ -52,21 +52,15 @@
   font-family: var(--font-mono), 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important;
 }
 
-/* Reduced motion */
-.exm-root[data-reduce-motion="true"] *,
-.exm-root[data-reduce-motion="true"] *::before,
-.exm-root[data-reduce-motion="true"] *::after {
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+/* Reduced motion (user toggle only — never kill smooth UI transitions by default) */
+.exm-root[data-reduce-motion="true"] .exm-blob,
+.exm-root[data-reduce-motion="true"] .exm-live-dot {
+  animation: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  .exm-root *,
-  .exm-root *::before,
-  .exm-root *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .exm-blob,
+  .exm-live-dot {
+    animation: none !important;
   }
 }
 

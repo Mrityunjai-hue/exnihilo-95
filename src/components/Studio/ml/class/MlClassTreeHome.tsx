@@ -8,7 +8,7 @@
 
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ALL_ML_CLASS_ALGOS,
   ML_CLASS_TREE,
@@ -23,8 +23,6 @@ export const MlClassTreeHome: React.FC<MlClassTreeHomeProps> = ({ doneIds, onSel
   const [activeFam, setActiveFam] = useState('supervised');
   const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState('');
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const dragRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
 
   const q = query.trim().toLowerCase();
 
@@ -72,22 +70,6 @@ export const MlClassTreeHome: React.FC<MlClassTreeHomeProps> = ({ doneIds, onSel
     return cats.map((_, i) => Math.round(52 + i * step));
   }, [cats]);
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button, input')) return;
-    dragRef.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current) return;
-    setPan({
-      x: dragRef.current.px + (e.clientX - dragRef.current.x),
-      y: dragRef.current.py + (e.clientY - dragRef.current.y),
-    });
-  };
-  const handlePointerUp = () => {
-    dragRef.current = null;
-  };
-
   return (
     <div className="mlc-nodemap" data-testid="mlc-tree-home">
       {/* Slim Top Control Bar */}
@@ -107,9 +89,6 @@ export const MlClassTreeHome: React.FC<MlClassTreeHomeProps> = ({ doneIds, onSel
           />
           <button type="button" className="mlc-ghost-btn" onClick={() => setShowAll((v) => !v)}>
             {showAll ? 'Tree Map' : 'All 6 Expanded'}
-          </button>
-          <button type="button" className="mlc-ghost-btn" onClick={() => setPan({ x: 0, y: 0 })}>
-            Reset View
           </button>
           <span className="mlc-nm-prog">{doneIds.size}/{ALL_ML_CLASS_ALGOS.length} studied</span>
         </div>
@@ -154,16 +133,8 @@ export const MlClassTreeHome: React.FC<MlClassTreeHomeProps> = ({ doneIds, onSel
           })}
         </div>
       ) : (
-        <div
-          className="mlc-nm-viewport"
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-        >
-          <div
-            className="mlc-nm-stage"
-            style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}
-          >
+        <div className="mlc-nm-viewport">
+          <div className="mlc-nm-stage">
             {/* Glowing SVG Bézier Wire Network */}
             <svg className="mlc-nm-wires" viewBox="0 0 1120 520" aria-hidden="true">
               {/* Root -> 6 Families */}
@@ -267,7 +238,7 @@ export const MlClassTreeHome: React.FC<MlClassTreeHomeProps> = ({ doneIds, onSel
             <span><i className="mlc-dot d-exact" /> Exact TS</span>
             <span><i className="mlc-dot d-edu" /> Edu Core</span>
             <span><i className="mlc-dot d-micro" /> Micro-Scale</span>
-            <em>Drag canvas to pan · Click any algorithm leaf to launch its live lab</em>
+            <em>Click any branch to expand · Click any algorithm leaf to launch its live lab</em>
           </div>
         </div>
       )}

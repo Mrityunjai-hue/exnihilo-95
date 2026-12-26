@@ -5407,19 +5407,16 @@ html[data-theme] .ex-studio .tm-shell .mlc-nm-search {
   position: relative;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
-  cursor: grab;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  cursor: default;
   display: flex;
   align-items: center;
   justify-content: center;
   background-color: var(--tm-canvas);
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--tm-fg-3) 34%, transparent) 1px, transparent 1px);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--tm-fg-3) 30%, transparent) 1px, transparent 1px);
   background-size: 24px 24px;
-  user-select: none;
-}
-
-.mlc-nm-viewport:active {
-  cursor: grabbing;
 }
 
 .mlc-nm-stage {
@@ -5427,7 +5424,6 @@ html[data-theme] .ex-studio .tm-shell .mlc-nm-search {
   width: 1120px;
   height: 520px;
   flex-shrink: 0;
-  will-change: transform;
 }
 
 .mlc-nm-wires {
@@ -5440,7 +5436,7 @@ html[data-theme] .ex-studio .tm-shell .mlc-nm-search {
 }
 
 .mlc-nm-wires path {
-  transition: stroke 160ms ease, stroke-opacity 160ms ease, stroke-width 160ms ease;
+  transition: stroke 220ms cubic-bezier(0.22, 1, 0.36, 1), stroke-opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), stroke-width 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .mlc-nm-root {
@@ -5489,7 +5485,7 @@ html[data-theme] .ex-studio .tm-shell .mlc-nm-search {
   gap: 10px;
   text-align: left;
   cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+  transition: border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .mlc-nm-fam>div {
@@ -5602,13 +5598,14 @@ html[data-theme] .ex-studio .tm-shell .mlc-nm-search {
   padding: 4px 9px;
   border-radius: 999px;
   cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease, color 120ms ease, opacity 120ms ease;
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .mlc-nm-leaf:hover {
   border-color: var(--tm-accent);
   background: var(--tm-tint);
   color: var(--tm-accent);
+  transform: translateY(-1px);
 }
 
 .mlc-nm-leaf.is-done {
@@ -6589,7 +6586,7 @@ html[data-theme] .ex-studio .tm-shell .mlc-iter-ctl input {
   text-align: center;
 }
 
-/* Smooth momentum scrolling, crisp easing & reduced-motion guard across ML Studio */
+/* Smooth momentum scrolling & crisp easing across ML Studio */
 .mlc-docs-toc-rail,
 .mlc-docs-sidebar,
 .mlc-docs-article,
@@ -6598,21 +6595,107 @@ html[data-theme] .ex-studio .tm-shell .mlc-iter-ctl input {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }
+
 .resnet-col div,
 .seq-bar i {
-  transition: height 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: height 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+
 .nb-fill {
-  transition: width 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+
+/* Polished airy Light Mode for ML Class Interactive Space */
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-nm-viewport {
+  background-color: #f8fafc;
+  background-image:
+    radial-gradient(680px 380px at 16% 24%, rgba(37, 99, 235, 0.085), transparent 68%),
+    radial-gradient(640px 380px at 84% 72%, rgba(16, 185, 129, 0.065), transparent 68%),
+    radial-gradient(circle, rgba(100, 116, 139, 0.22) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 22px 22px;
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-nm-bar {
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom-color: #e2e8f0;
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-nm-root {
+  background: linear-gradient(145deg, #ffffff 0%, #f0f7ff 100%);
+  border: 1.5px solid #2563eb;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.09), 0 10px 26px rgba(15, 23, 42, 0.08);
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-nm-root span {
+  color: #1d4ed8;
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-nm-fam {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-nm-fam:hover {
+  border-color: #93c5fd;
+  background: #f8fbff;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.1);
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-nm-fam.is-active {
+  background: linear-gradient(135deg, #eff6ff 0%, #e0ecff 100%);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.11), 0 6px 16px rgba(37, 99, 235, 0.1);
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-nm-fam.is-active em {
+  background: #2563eb;
+  color: #ffffff;
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-nm-cat-node {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.055), 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-nm-cat-head {
+  border-bottom-color: #f1f5f9;
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-nm-leaf {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #1e293b;
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-nm-leaf:hover {
+  background: #eff6ff;
+  border-color: #60a5fa;
+  color: #1d4ed8;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.12);
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-nm-leaf.is-done {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .rl-arena {
+  background: #f8fafc;
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .rl-snake-svg,
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .rl-cliff-svg {
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-code-strip {
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .rl-score-pill.is-ham,
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-badge-ok {
+  color: #047857;
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .rl-score-pill.is-spam {
+  color: #b91c1c;
+}
+.tm-shell:not([data-tm-mode="dark"]):not([data-tm-mode="custom-dark"]) .mlc-docs-callout.is-analogy {
+  border-left-color: #059669;
+}
+
+/* Keep smooth opacity/color transitions intact; only stop infinite decorative loops under reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  .tm-shell *,
-  .mlc-code-line,
-  .resnet-col div,
-  .seq-bar i,
-  .nb-fill {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+
+  .tm-dot-pulse,
+  .tm-wave-bar {
+    animation: none !important;
   }
 }

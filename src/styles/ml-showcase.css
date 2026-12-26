@@ -470,10 +470,7 @@ html[data-theme] .exm-root .mls-sub code {
 
 @media (prefers-reduced-motion: reduce) {
   .mls-scanline,
-  .mls-bg-aurora,
-  .mls-section * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .mls-bg-aurora {
+    animation: none !important;
   }
 }

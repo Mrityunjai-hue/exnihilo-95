@@ -2228,11 +2228,8 @@ html[data-desktop-app="1"] .ex-studio {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ex-studio *,
-  .ex-studio *::before,
-  .ex-studio *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+  .ex-status-dot.busy {
+    animation: none !important;
   }
 }
 
