@@ -26,8 +26,8 @@
   <a href="https://exnihilo-95.vercel.app"><img src="https://img.shields.io/badge/Live%20Demo-Vercel-10b981?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases/latest"><img src="https://img.shields.io/badge/Windows%20.EXE-Tauri%20v2-1d4ed8?style=for-the-badge&logo=windows&logoColor=white" alt="Windows Desktop App .exe" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Build-Passing-2ea44f?style=for-the-badge&logo=githubactions&logoColor=white" alt="Build Status" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Vitest-63%20Suites%20Passed-success?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest Suites" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Unit%20Tests-422%20Passed-brightgreen?style=for-the-badge" alt="Unit Tests" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Vitest-68%20Suites%20Passed-success?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest Suites" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/Unit%20Tests-463%20Passed-brightgreen?style=for-the-badge" alt="Unit Tests" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95"><img src="https://img.shields.io/badge/TypeScript-0%20Errors-3178c6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 0 Errors" /></a>
   <a href="https://sql.js.org/"><img src="https://img.shields.io/badge/WebAssembly-SQLite-8A2BE2?style=for-the-badge&logo=webassembly&logoColor=white" alt="WebAssembly" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Code%20License-MIT-blue?style=for-the-badge" alt="License: MIT" /></a>
@@ -42,9 +42,9 @@
 
 - [💡 Core Architectural Manifesto: Self-Made Engine](#-core-architectural-manifesto-self-made-engine)
 - [💾 Software Distribution Depot: Downloads & Installation](#-software-distribution-depot-downloads--installation)
-- [🧠 New in v2.4.0: ExNihilo ML Studio (Tabular, Image, Audio & Pose)](#-new-in-v240-exnihilo-ml-studio)
-- [🗺️ Roadmap — Arriving Soon (NLP & Beyond)](#%EF%B8%8F-roadmap--arriving-soon)
-- [Visual Product Showcase: ExNihilo SQL Studio v2.4.0](#-visual-product-showcase-exnihilo-sql-studio-v240)
+- [🧠 New in v2.6.0: ExNihilo ML Studio (Image v3, CV Lab 6-Tools & NLP Studio)](#-new-in-v260-exnihilo-ml-studio)
+- [🗺️ Roadmap — Arriving Soon](#%EF%B8%8F-roadmap--arriving-soon)
+- [Visual Product Showcase: ExNihilo SQL Studio v2.6.0](#-visual-product-showcase-exnihilo-sql-studio-v260)
   - [Flagship Studio (Dark, Light & Native Desktop Glass Slab)](#-flagship-studio-dark-light--native-desktop-glass-slab)
   - [Interactive Analytics & Logical Execution Visualizer](#-interactive-analytics--logical-execution-visualizer)
 - [✨ What Makes ExNihilo 95 Revolutionary](#-what-makes-exnihilo-95-revolutionary)
@@ -101,7 +101,7 @@ ExNihilo 95 is distributed across multiple channels: as a **Native Windows Deskt
   <a href="https://pypi.org/project/exnihilo-95/"><img src="https://img.shields.io/badge/PyPI-v2.1.0-3775A9?style=for-the-badge&logo=pypi&logoColor=white" alt="PyPI Package" /></a>
   <a href="#option-5-docker-container-github-packages-ghcrio"><img src="https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Container" /></a>
   <a href="https://github.com/Mrityunjai-hue/exnihilo-95/raw/main/public/demo/exnihilo_starter_pack.sql"><img src="https://img.shields.io/badge/SQL%20Kit-Starter%20Pack%20.sql-000080?style=for-the-badge&logo=sqlite&logoColor=white" alt="Download Starter SQL" /></a>
-  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases"><img src="https://img.shields.io/badge/Releases-desktop--v2.5.0-blue?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" /></a>
+  <a href="https://github.com/Mrityunjai-hue/exnihilo-95/releases"><img src="https://img.shields.io/badge/Releases-desktop--v2.6.0-blue?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" /></a>
 </p>
 
 ### 📦 Downloadable Assets & Direct Packages
@@ -197,30 +197,37 @@ print(df.head())
 
 ---
 
-## 🧠 New in v2.4.0: ExNihilo ML Studio
+## 🧠 New in v2.6.0: ExNihilo ML Studio
 
-ExNihilo now includes a calm, **Teachable-Machine-inspired 3-column ML & Deep Learning Studio** right inside the IDE — train real models visually with zero boilerplate code, inspect honest held-out diagnostics, and export anywhere:
+ExNihilo ships a complete, **Teachable-Machine-inspired 3-column ML & Deep Learning Studio** right inside the IDE — train real models visually with zero boilerplate, inspect smooth SVG diagnostics inside **`Under the hood`**, and export anywhere:
 
-- **Tabular Data Project:** Load live SQLite tables, upload CSV/TSV/JSON, or design completely custom datasets from scratch (**+ Blank Custom**, labeled columns, delete any column, inline category weights, editable zero-`eval()` causal rules, live 25-row sample preview & histograms).
-- **Image Project:** Hold-to-record webcam or drag-drop images with center-square cropping, exposure-normalized spatial/chroma/edge features, and balanced class weighting.
+- **Tabular Data Project:** Load live SQLite tables, upload CSV/TSV/JSON, or design completely custom datasets (**+ Blank Custom**, labeled columns, delete any column, inline category weights, editable zero-`eval()` causal rules, live 25-row sample preview & histograms).
+- **Image Project (Upgraded Semantic Vision):** On-demand Google MediaPipe **MobileNetV3-Small** (1024-dim L2-normalized semantic embeddings, offline 72-dim fallback), leakage-proof **`dHash64` burst duplicate grouping**, **Multi-Label (Both Objects)** One-vs-Rest Sigmoid with left/right crop detection, **OOD & Abstention guards**, and interactive **Occlusion Saliency** heatmaps.
 - **Audio Project:** Default locked **Background Noise** class, real-time 20-band microphone visualizer, `Record 1s` / `4× Burst`, `.wav`/`.mp3`/`.ogg`/`.m4a` slicing, and pure TypeScript **Radix-2 FFT** spectrogram features.
-- **Pose Project:** On-demand **MediaPipe Pose Landmarker Lite** (33 real body keypoints + live blue skeleton overlay) with translation- and scale-invariant joint coordinates & limb angles.
-- **Auto-Tune & Live Animated NN Training:** Automatically tunes `epochs`, `batchSize`, `learningRate`, `hiddenLayers`, `activation`, and `L2` regularization from your dataset; smoothly expands the `Training` card to animate real epoch-by-epoch Neural Network convergence and shrinks back when complete (with 1-click **`Replay NN`**).
-- **Multiple Real Architectures:** Neural Network (MLP), Random Forest, Decision Tree, Linear / Logistic Regression, GBDT Booster (binary/regression), and K-Means++ PCA.
-- **Honest `Under the hood` Diagnostics:** Accuracy per class, clickable Confusion Matrix with sample rows, ROC/PR curves, continuous log-loss Feature Importance with readable region/band names, near-duplicate/small-test **Reality Check** warnings, Model Race Leaderboard, Decision Tree SVG, and 2D PCA.
-- **Safe Portable Exports:** Download runnable **Jupyter `.ipynb`** (Inference & full `scikit-learn` Training), standalone **`predict.py`**, **`.exml`** project bundles, or write predictions directly back to SQLite.
+- **Pose & Hand Project:** Switch between **33-pt Body** and **21-pt Hand** landmarks via MediaPipe with exact `object-fit: cover` alignment and translation/scale-invariant joint & angle vectors.
+- **CV Lab (6 Interactive Computer Vision Tools):**
+  - **Defect & Anomaly:** `k-NN (k=3)`, Cosine Centroid, and Diagonal Mahalanobis with leave-one-out calibration, Pass/Borderline/Defect donut gauge, smooth similarity curves, and 8×8 patch diff heatmaps.
+  - **BBox & Detect:** Live **EfficientDet-Lite0** (80 COCO classes) auto-detector, deletable labels, GT boxes, interactive step-by-step **Hard & Soft-NMS**, real `mAP@0.5` smooth PR curve, and Pairwise IoU matrix.
+  - **Edges & Color:** 3×3 Gaussian pre-smoothed **Scharr / Sobel / Roberts** operators with 1-px NMS thinning, smooth log/non-flat gradient density curve, **Redmean K-Means++** palette proportion strip, and full `Gx/Gy` kernels.
+  - **Splat 2D/3D:** Real **2D Photo→Splat Fitter** (greedy MSE safeguard + PSNR + error map) and **3D Splat Viewer** (WebGL2 GPU up to 160K splats with Canvas2D fallback, drag-to-orbit, live webcam 2.5D relief, and **3 bundled binary `.splat` demos** in `public/ml-splats/`).
+  - **OCR Extract (`Tesseract.js v5`):** Local WASM receipt/document reader (`eng/hin/spa/fra/deu`) with structured `key_value`/`table` parser, confidence ring & curve, and 1-click **`Send Table → SQLite`**.
+  - **Cutout Mask (`MediaPipe Selfie Segmenter`):** ~250 KB foreground segmentation with **Cutout** (transparent PNG), **Blur BG**, and **Mask** modes, edge feathering, and area composition donut.
+- **NLP Studio (5 Presets + SQL → NLP Bridge):**
+  - **Sentiment · Intent · Spam · Language · Blank Custom** with full class CRUD, bulk paste, near-duplicate Jaccard `>= 0.90` grouping, and direct **SQLite Table → NLP** import.
+  - **6-Way Model Race:** Softmax Logistic (L2), Complement Naive Bayes, Multinomial Naive Bayes, Linear SVM (Hinge), Nearest Centroid (Cosine), and Char N-gram (2–4) Linear — raced against Majority Baseline on the exact same held-out split.
+  - **Redesigned `Under the hood` Diagnostics:** Smooth monotone cubic spline Loss per epoch curve, Holdout Accuracy & Lift donut, 6-Way Race bars with `+delta%` vs baseline, Per-Class Precision/Recall/F1 mini-bars, Class Balance & Hygiene strip, clickable intensity-shaded Confusion Matrix, and bipolar Top Learned Terms bars.
+  - **Honest Guards & Exports:** Real-time `Unseen Vocabulary` abstention, exact word-level `+ / -` attributions, and zero-pickle standalone **`predict.py`** / **`.ipynb`** / **`.exml`** exports.
 
 ---
 
 ## 🗺️ Roadmap — Arriving Soon
 
-- **NLP Studio (Text & Language ML):** Text classification, sentiment analysis, spam/intent detection, TF-IDF / embedding visualizations, and interactive token-level feature importance right inside the same 3-column flow.
-- **Pretrained Vision & Audio Embeddings:** Optional self-hosted/cached MobileNetV2 & YAMNet embeddings for higher accuracy on complex natural photos and overlapping sounds.
-- **Additional Model Families:** Multi-class GBDT, k-NN, and Naive Bayes alongside richer notebook/ONNX export options.
+- **Remaining Interactive NLP Labs:** Custom user-trainable BIO **NER Tagging**, true-PCA **Topic Discovery (K-Means++)**, **Duplicate Matrix**, **Keyword Co-Occurrence**, and **Semantic Search**.
+- **Richer Model Export Formats:** Quantized ONNX export and direct Hugging Face / notebook dataset templates.
 
 ---
 
-## 🖼️ Visual Product Showcase: ExNihilo SQL Studio v2.4.0
+## 🖼️ Visual Product Showcase: ExNihilo SQL Studio v2.6.0
 
 ExNihilo ships with a ground-up flagship workspace — **Calm Neutral Dark** by default, **Clean Light Precision** one click away, and a **20px Curved Refractive Glass Slab** shell for the native Windows `.exe` app. All secondary tools (Challenges, Mock Interview, PvP Duels, Starter Worlds, CSV/JSON Import, Dialect Translator, Snapshots) live inside **`⌘K`**, and the **Classic Windows 95 Desktop** remains intact behind the bottom-right toggle switch.
 

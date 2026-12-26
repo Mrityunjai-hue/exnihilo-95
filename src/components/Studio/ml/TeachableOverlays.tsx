@@ -25,6 +25,7 @@ import {
   exportTrainingIpynb,
 } from '../../../utils/mlExporters';
 import { sanitizeSqlIdentifier } from '../../../utils/mlValidation';
+import type { TrainedImageBundle } from '../../../engine/ml/image/imageTrainer';
 import { NeuralNetNodeGraph } from './NeuralNetNodeGraph';
 
 function downloadText(filename: string, content: string, mime = 'application/json') {
@@ -82,10 +83,11 @@ export const UnderTheHoodDrawer: React.FC<{
   open: boolean;
   artifact: TrainedModelArtifact | null;
   splitDataset: SplitDataset | null;
+  imageBundle?: TrainedImageBundle | null;
   threshold: number;
   onThresholdChange: (t: number) => void;
   onClose: () => void;
-}> = ({ open, artifact, splitDataset, threshold, onThresholdChange, onClose }) => {
+}> = ({ open, artifact, splitDataset, imageBundle, threshold, onThresholdChange, onClose }) => {
   const [wide, setWide] = useState(false);
   const [selCell, setSelCell] = useState<{ actual: number; pred: number } | null>(null);
 
@@ -134,41 +136,116 @@ export const UnderTheHoodDrawer: React.FC<{
 
             {artifact.evalReport.generalizationWarning && (
               <div className="tm-imbalance-note" data-testid="tm-gen-warning">
-                <strong>Reality check:</strong> {artifact.evalReport.generalizationWarning}
+                <strong>Reality check:</strong>
+                <ul className="tm-warn-list">
+                  {artifact.evalReport.generalizationWarning
+                    .split('\n')
+                    .filter(Boolean)
+                    .map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                </ul>
               </div>
             )}
 
             {/* Accuracy / Metrics Summary */}
-            {cls && (
+            {cls && (() => {
+              const noHonestTest = /too few unique angles/i.test(artifact.evalReport.summary);
+              return (
               <>
-                <div className="tm-kpis">
-                  <div><small>Accuracy</small><b>{(cls.accuracy * 100).toFixed(1)}%</b></div>
-                  <div><small>Baseline</small><b>{(cls.baselineAccuracy * 100).toFixed(1)}%</b></div>
-                  <div><small>ROC-AUC</small><b>{cls.rocAuc.toFixed(2)}</b></div>
+                <div className="tm-kpis is-6" data-testid="tm-hood-kpis">
+                  <div><small>{noHonestTest ? 'Test Acc' : 'Accuracy'}</small><b>{noHonestTest ? 'N/A' : `${(cls.accuracy * 100).toFixed(1)}%`}</b></div>
+                  <div><small>Macro F1</small><b>{noHonestTest ? 'N/A' : `${(cls.macroF1 * 100).toFixed(1)}%`}</b></div>
+                  <div><small>Precision</small><b>{noHonestTest ? 'N/A' : `${(cls.precision * 100).toFixed(1)}%`}</b></div>
+                  <div><small>Recall</small><b>{noHonestTest ? 'N/A' : `${(cls.recall * 100).toFixed(1)}%`}</b></div>
+                  <div><small>ROC-AUC</small><b>{noHonestTest ? 'N/A' : cls.rocAuc.toFixed(2)}</b></div>
+                  <div><small>Baseline</small><b>{noHonestTest ? 'N/A' : `${(cls.baselineAccuracy * 100).toFixed(1)}%`}</b></div>
                 </div>
 
-                {/* Accuracy per class */}
-                <div className="tm-hood-box">
-                  <div className="tm-hood-box-head"><strong>Accuracy per class</strong><span>test split</span></div>
-                  <div className="tm-stack" style={{ gap: 6 }}>
-                    {cls.classLabels.map((lbl, r) => {
-                      const total = cls.confusionMatrix[r]?.reduce((a, b) => a + b, 0) ?? 0;
-                      const ok = cls.confusionMatrix[r]?.[r] ?? 0;
-                      const pct = total > 0 ? (ok / total) * 100 : 0;
-                      return (
-                        <div key={lbl} className="tm-bar-row">
-                          <span className="tm-ellipsis">{lbl}</span>
-                          <div className="tm-bar-track"><i style={{ width: `${pct}%`, background: 'var(--tm-accent)' }} /></div>
-                          <span className="tm-mono">{pct.toFixed(0)}%</span>
-                        </div>
-                      );
-                    })}
+                {/* Dataset Health, Split & Model Spec (scannable at a glance!) */}
+                <div className="tm-hood-box" data-testid="tm-hood-meta">
+                  <div className="tm-hood-box-head">
+                    <strong>Run Overview &amp; Split</strong>
+                    <span>{artifact.evalReport.trainMs} ms</span>
                   </div>
+                  <div className="tm-meta-grid">
+                    <div><small>Model</small><b>{artifact.evalReport.modelLabel}</b></div>
+                    {imageBundle ? (
+                      <>
+                        <div><small>Mode</small><b>{imageBundle.predictionMode === 'multi' ? 'Multi-label (OvR)' : 'Single-label'}</b></div>
+                        <div><small>Unique Split</small><b>{imageBundle.uniqueTrainGroups} / {imageBundle.uniqueValGroups} / {imageBundle.uniqueTestGroups}</b></div>
+                        <div><small>Calibration</small><b>T = {imageBundle.temperature.toFixed(2)}</b></div>
+                        <div><small>Train Acc</small><b>{(imageBundle.trainAcc * 100).toFixed(0)}%</b></div>
+                        <div><small>Val Acc</small><b>{(imageBundle.valAcc * 100).toFixed(0)}%</b></div>
+                      </>
+                    ) : splitDataset ? (
+                      <>
+                        <div><small>Split Rows</small><b>{splitDataset.trainCount} / {splitDataset.valCount} / {splitDataset.testCount}</b></div>
+                        <div><small>Features</small><b>{splitDataset.featureCount} cols</b></div>
+                      </>
+                    ) : null}
+                  </div>
+                  {imageBundle && imageBundle.classStats.length > 0 && (
+                    <div className="tm-perclass-wrap">
+                      <table className="tm-perclass-tbl">
+                        <thead>
+                          <tr><th>Class</th><th>Samples</th><th>Unique</th><th>Blurry</th></tr>
+                        </thead>
+                        <tbody>
+                          {imageBundle.classStats.map((cs) => (
+                            <tr key={cs.name}>
+                              <td>{cs.name}</td>
+                              <td>{cs.total}</td>
+                              <td>{cs.unique}</td>
+                              <td>{cs.blurryCount}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {/* Per-Class Accuracy, Precision, Recall & F1 */}
+                <div className="tm-hood-box">
+                  <div className="tm-hood-box-head">
+                    <strong>Per-class Breakdown</strong>
+                    <span>{noHonestTest ? 'train fallback (not test)' : 'test split'}</span>
+                  </div>
+                  <table className="tm-perclass-tbl">
+                    <thead>
+                      <tr><th>Class</th><th>Acc</th><th>Prec</th><th>Rec</th><th>F1</th></tr>
+                    </thead>
+                    <tbody>
+                      {cls.classLabels.map((lbl, r) => {
+                        const row = cls.confusionMatrix[r] ?? [];
+                        const tp = row[r] ?? 0;
+                        const actualTotal = row.reduce((a, b) => a + b, 0);
+                        const predTotal = cls.confusionMatrix.reduce((a, cr) => a + (cr[r] ?? 0), 0);
+                        const acc = actualTotal > 0 ? tp / actualTotal : 0;
+                        const prec = predTotal > 0 ? tp / predTotal : 0;
+                        const rec = actualTotal > 0 ? tp / actualTotal : 0;
+                        const f1 = prec + rec > 0 ? (2 * prec * rec) / (prec + rec) : 0;
+                        return (
+                          <tr key={lbl}>
+                            <td>{lbl}</td>
+                            <td>{(acc * 100).toFixed(0)}%</td>
+                            <td>{(prec * 100).toFixed(0)}%</td>
+                            <td>{(rec * 100).toFixed(0)}%</td>
+                            <td>{(f1 * 100).toFixed(0)}%</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
 
                 {/* Threshold + Confusion Matrix */}
                 <div className="tm-hood-box">
-                  <div className="tm-hood-box-head"><strong>Confusion Matrix</strong><span>click cell</span></div>
+                  <div className="tm-hood-box-head">
+                    <strong>Confusion Matrix</strong>
+                    <span>{noHonestTest ? 'train fallback' : 'click cell'}</span>
+                  </div>
                   {cls.classLabels.length === 2 && (
                     <label className="tm-slider" style={{ marginBottom: 8 }}>
                       <div><span>Decision threshold</span><b>{threshold.toFixed(2)}</b></div>
@@ -219,7 +296,8 @@ export const UnderTheHoodDrawer: React.FC<{
                   </div>
                 )}
               </>
-            )}
+              );
+            })()}
 
             {artifact.evalReport.regression && (
               <>
@@ -267,33 +345,54 @@ export const UnderTheHoodDrawer: React.FC<{
               </div>
             )}
 
-            {/* Loss curve */}
-            {artifact.evalReport.history.length > 0 && (
-              <div className="tm-hood-box">
-                <div className="tm-hood-box-head">
-                  <strong>Loss per epoch</strong>
-                  <span>{artifact.evalReport.overfitDetected ? 'Overfit alert' : `Best ep ${artifact.evalReport.bestEpoch ?? '—'}`}</span>
-                </div>
-                <svg viewBox="0 0 320 118" width="100%" height="114">
+            {/* Loss per epoch (ALWAYS rendered — real curves for OvR Multi-label, Logistic, GBDT & MLP!) */}
+            <div className="tm-hood-box" data-testid="tm-loss-box">
+              <div className="tm-hood-box-head">
+                <strong>Loss per epoch</strong>
+                <span>
+                  {artifact.evalReport.history.length > 0
+                    ? artifact.evalReport.overfitDetected
+                      ? 'Overfit alert'
+                      : `${artifact.evalReport.history[artifact.evalReport.history.length - 1].totalEpochs} epochs`
+                    : 'Closed-form'}
+                </span>
+              </div>
+              {artifact.evalReport.history.length > 0 ? (
+                <>
                   {(() => {
                     const h = artifact.evalReport.history;
+                    const first = h[0];
+                    const last = h[h.length - 1];
                     const maxL = Math.max(...h.flatMap((p) => [p.trainLoss, p.valLoss]), 0.1);
+                    const minL = 0;
                     const toPts = (k: 'trainLoss' | 'valLoss') =>
-                      h.map((p, i) => `${10 + (i / Math.max(1, h.length - 1)) * 300},${106 - (p[k] / maxL) * 92}`).join(' ');
+                      h.map((p, i) => `${28 + (i / Math.max(1, h.length - 1)) * 282},${106 - ((p[k] - minL) / Math.max(1e-6, maxL - minL)) * 90}`).join(' ');
                     return (
                       <>
-                        <polyline points={toPts('trainLoss')} fill="none" stroke="var(--tm-accent)" strokeWidth="2.2" />
-                        <polyline points={toPts('valLoss')} fill="none" stroke="var(--tm-ok)" strokeWidth="2.2" />
+                        <svg viewBox="0 0 320 122" width="100%" height="118">
+                          <line x1="28" y1="16" x2="310" y2="16" stroke="var(--tm-line)" strokeDasharray="3 3" />
+                          <line x1="28" y1="61" x2="310" y2="61" stroke="var(--tm-line)" strokeDasharray="3 3" />
+                          <line x1="28" y1="106" x2="310" y2="106" stroke="var(--tm-line)" />
+                          <text x="24" y="19" textAnchor="end" fill="var(--tm-fg-3)" fontSize="8" fontFamily="JetBrains Mono, monospace">{maxL.toFixed(2)}</text>
+                          <text x="24" y="64" textAnchor="end" fill="var(--tm-fg-3)" fontSize="8" fontFamily="JetBrains Mono, monospace">{(maxL / 2).toFixed(2)}</text>
+                          <text x="24" y="109" textAnchor="end" fill="var(--tm-fg-3)" fontSize="8" fontFamily="JetBrains Mono, monospace">0.00</text>
+                          <polyline points={toPts('trainLoss')} fill="none" stroke="var(--tm-accent)" strokeWidth="2.2" />
+                          <polyline points={toPts('valLoss')} fill="none" stroke="var(--tm-ok)" strokeWidth="2.2" />
+                        </svg>
+                        <div className="tm-loss-stats">
+                          <span><i style={{ background: 'var(--tm-accent)' }} />Train {first.trainLoss.toFixed(2)} → <b>{last.trainLoss.toFixed(2)}</b></span>
+                          <span><i style={{ background: 'var(--tm-ok)' }} />Val {first.valLoss.toFixed(2)} → <b>{last.valLoss.toFixed(2)}</b></span>
+                        </div>
                       </>
                     );
                   })()}
-                </svg>
-                <div className="tm-legend">
-                  <span><i style={{ background: 'var(--tm-accent)' }} />Train loss</span>
-                  <span><i style={{ background: 'var(--tm-ok)' }} />Val loss</span>
-                </div>
-              </div>
-            )}
+                </>
+              ) : (
+                <p className="tm-muted-sm">
+                  Cosine Prototype computes class centroids in 1 closed-form pass (no gradient epochs). Switch Head Algorithm to <strong>Softmax Logistic</strong> or <strong>MLP</strong> (or enable <strong>Multi-label</strong>) to inspect epoch loss curves.
+                </p>
+              )}
+            </div>
 
             {/* Neural Network full graph */}
             {artifact.weights.type === 'mlp' && (

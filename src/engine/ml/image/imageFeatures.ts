@@ -10,11 +10,16 @@
  */
 
 import type { RawDataset } from '../../../types/ml';
+import { computeDHash64, computeLaplacianSharpness } from '../core/splitGuard';
 
 export interface ImageSample {
   id: string;
   dataUrl: string;
   features: number[];
+  embedding?: number[];
+  dhash?: string;
+  sharpness?: number;
+  blurLabel?: 'sharp' | 'soft' | 'blurry';
 }
 
 export interface ImageClassBucket {
@@ -124,45 +129,70 @@ export function extractFeaturesFromImageData(data: Uint8ClampedArray, size = 64)
   return feats;
 }
 
-/** Center-crops an HTMLImageElement or HTMLVideoElement into a square 64x64 sample + thumbnail. */
-export function captureCroppedSample(
+/**
+ * Draws a square crop (`full`, `left` 65% slice, or `right` 65% slice) onto a fresh canvas.
+ * `left` / `right` crops let Image Project detect two distinct objects placed side by side.
+ */
+export function cropSourceToCanvas(
   source: CanvasImageSource & { videoWidth?: number; videoHeight?: number; naturalWidth?: number; naturalHeight?: number },
-  flipX = false
-): { dataUrl: string; features: number[] } {
-  const sw = source.videoWidth || source.naturalWidth || 64;
-  const sh = source.videoHeight || source.naturalHeight || 64;
-  const side = Math.min(sw, sh);
-  const sx = (sw - side) / 2;
-  const sy = (sh - side) / 2;
+  outSize = 224,
+  flipX = false,
+  region: 'full' | 'left' | 'right' = 'full',
+  centerFocus = false
+): HTMLCanvasElement {
+  const sw = source.videoWidth || source.naturalWidth || outSize;
+  const sh = source.videoHeight || source.naturalHeight || outSize;
+  let sx = 0;
+  let sy = 0;
+  let side = Math.min(sw, sh);
 
-  const work = document.createElement('canvas');
-  work.width = 64;
-  work.height = 64;
-  const ctx = work.getContext('2d', { willReadFrequently: true });
+  if (region === 'left' || region === 'right') {
+    side = Math.max(16, Math.round(Math.min(sw, sh) * 0.72));
+    sy = (sh - side) / 2;
+    const isVisualLeft = flipX ? region === 'right' : region === 'left';
+    sx = isVisualLeft ? 0 : Math.max(0, sw - side);
+  } else {
+    side = centerFocus ? Math.max(16, Math.round(side * 0.64)) : side;
+    sx = (sw - side) / 2;
+    sy = (sh - side) / 2;
+  }
+
+  const cv = document.createElement('canvas');
+  cv.width = outSize;
+  cv.height = outSize;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('Canvas 2D context unavailable.');
   if (flipX) {
-    ctx.translate(64, 0);
+    ctx.translate(outSize, 0);
     ctx.scale(-1, 1);
   }
-  ctx.drawImage(source, sx, sy, side, side, 0, 0, 64, 64);
-  const imgData = ctx.getImageData(0, 0, 64, 64);
-  const features = extractFeaturesFromImageData(imgData.data, 64);
-
-  const thumb = document.createElement('canvas');
-  thumb.width = 96;
-  thumb.height = 96;
-  const tctx = thumb.getContext('2d');
-  if (tctx) {
-    if (flipX) {
-      tctx.translate(96, 0);
-      tctx.scale(-1, 1);
-    }
-    tctx.drawImage(source, sx, sy, side, side, 0, 0, 96, 96);
-  }
-  return { dataUrl: thumb.toDataURL('image/jpeg', 0.8), features };
+  ctx.drawImage(source, sx, sy, side, side, 0, 0, outSize, outSize);
+  return cv;
 }
 
-export function loadFileToImageSample(file: File): Promise<{ dataUrl: string; features: number[] }> {
+/** Center-crops an HTMLImageElement or HTMLVideoElement into a square 64x64 sample + quality hashes. */
+export function captureCroppedSample(
+  source: CanvasImageSource & { videoWidth?: number; videoHeight?: number; naturalWidth?: number; naturalHeight?: number },
+  flipX = false,
+  centerFocus = false
+): { dataUrl: string; features: number[]; dhash: string; sharpness: number; blurLabel: 'sharp' | 'soft' | 'blurry' } {
+  const work = cropSourceToCanvas(source, 64, flipX, 'full', centerFocus);
+  const ctx = work.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Canvas 2D context unavailable.');
+  const imgData = ctx.getImageData(0, 0, 64, 64);
+  const features = extractFeaturesFromImageData(imgData.data, 64);
+  const dhash = computeDHash64(imgData.data, 64, 64);
+  const { sharpness, blurLabel } = computeLaplacianSharpness(imgData.data, 64, 64);
+
+  // Save crisp 224x224 JPEG thumb so on-demand MobileNetV3 can embed saved samples without losing detail
+  const thumb = cropSourceToCanvas(source, 224, flipX, 'full', centerFocus);
+  return { dataUrl: thumb.toDataURL('image/jpeg', 0.85), features, dhash, sharpness, blurLabel };
+}
+
+export function loadFileToImageSample(
+  file: File,
+  centerFocus = false
+): Promise<{ dataUrl: string; features: number[]; dhash: string; sharpness: number; blurLabel: 'sharp' | 'soft' | 'blurry' }> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
@@ -171,7 +201,7 @@ export function loadFileToImageSample(file: File): Promise<{ dataUrl: string; fe
       img.onerror = () => reject(new Error(`Unsupported image: ${file.name}`));
       img.onload = () => {
         try {
-          resolve(captureCroppedSample(img, false));
+          resolve(captureCroppedSample(img, false, centerFocus));
         } catch (err) {
           reject(err);
         }
@@ -180,6 +210,75 @@ export function loadFileToImageSample(file: File): Promise<{ dataUrl: string; fe
     };
     reader.readAsDataURL(file);
   });
+}
+
+export interface OcclusionSaliencyResult {
+  gridSize: number;
+  baseProb: number;
+  rawDrops: number[];
+  drops: number[]; // normalized [0..1]
+  maxDrop: number;
+  topCell: { row: number; col: number; drop: number; index: number };
+}
+
+/**
+ * Exact perturbation occlusion saliency: replaces each `gridSize x gridSize` patch with
+ * the image's mean RGB and measures exact probability drop for `targetScoreFn`.
+ */
+export function computeImageOcclusionSaliency(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  targetScoreFn: (maskedRgba: Uint8ClampedArray) => number,
+  gridSize = 6
+): OcclusionSaliencyResult {
+  const baseProb = targetScoreFn(rgba);
+  let rSum = 0; let gSum = 0; let bSum = 0;
+  const pxCount = Math.max(1, width * height);
+  for (let i = 0; i < rgba.length; i += 4) {
+    rSum += rgba[i]; gSum += rgba[i + 1]; bSum += rgba[i + 2];
+  }
+  const mr = Math.round(rSum / pxCount);
+  const mg = Math.round(gSum / pxCount);
+  const mb = Math.round(bSum / pxCount);
+
+  const cellW = Math.max(1, Math.ceil(width / gridSize));
+  const cellH = Math.max(1, Math.ceil(height / gridSize));
+  const rawDrops = new Array<number>(gridSize * gridSize).fill(0);
+  const buf = new Uint8ClampedArray(rgba);
+  let maxDrop = 0;
+  let topCell = { row: 0, col: 0, drop: 0, index: 0 };
+
+  for (let row = 0; row < gridSize; row++) {
+    for (let col = 0; col < gridSize; col++) {
+      buf.set(rgba);
+      const y0 = row * cellH;
+      const y1 = Math.min(height, y0 + cellH);
+      const x0 = col * cellW;
+      const x1 = Math.min(width, x0 + cellW);
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * width + x) * 4;
+          buf[i] = mr; buf[i + 1] = mg; buf[i + 2] = mb;
+        }
+      }
+      const drop = Math.max(0, baseProb - targetScoreFn(buf));
+      const idx = row * gridSize + col;
+      rawDrops[idx] = drop;
+      if (drop > maxDrop) {
+        maxDrop = drop;
+        topCell = { row, col, drop, index: idx };
+      }
+    }
+  }
+  return {
+    gridSize,
+    baseProb,
+    rawDrops,
+    drops: rawDrops.map((d) => (maxDrop > 1e-6 ? d / maxDrop : 0)),
+    maxDrop,
+    topCell,
+  };
 }
 
 export function buildDatasetFromImageClasses(classes: ImageClassBucket[]): RawDataset {

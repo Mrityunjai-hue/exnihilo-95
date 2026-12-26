@@ -31,12 +31,30 @@ import type { TableEntryDTO } from '../../../engine/worker/catalogAdapter';
 import { DATASET_PRESETS } from '../../../engine/ml/generator/presets';
 import { buildSqliteWriteStatements } from '../../../engine/ml/generator/datasetBuilder';
 import {
-  buildDatasetFromImageClasses,
   captureCroppedSample,
+  computeImageOcclusionSaliency,
+  cropSourceToCanvas,
+  extractFeaturesFromImageData,
   IMAGE_FEATURE_COUNT,
   loadFileToImageSample,
   type ImageClassBucket,
+  type OcclusionSaliencyResult,
 } from '../../../engine/ml/image/imageFeatures';
+import {
+  embedDataUrlWithMobileNet,
+  embedWithMobileNet,
+  getImageEmbedder,
+  type ImageBackboneMode,
+} from '../../../engine/ml/image/imageEmbedder';
+import {
+  predictImageWithGuards,
+  recommendImageAlgo,
+  trainImageWithSplitGuard,
+  type ImageHeadAlgo,
+  type ImagePredictionMode,
+  type TrainedImageBundle,
+} from '../../../engine/ml/image/imageTrainer';
+import { evaluateClassification } from '../../../engine/ml/core/metrics';
 import {
   AUDIO_FEATURE_COUNT,
   buildDatasetFromAudioClasses,
@@ -76,8 +94,8 @@ import { createBlankDatasetSpec, DatasetBuilderSection } from '../ml/DatasetBuil
 import { ImageClassCard } from '../ml/ImageClassCard';
 import { AudioClassCard } from '../ml/AudioClassCard';
 import { PoseClassCard } from '../ml/PoseClassCard';
+import { CvLabView } from '../ml/CvLabView';
 import { NlpStudioView } from '../ml/NlpStudioView';
-import { CvProView } from '../ml/CvProView';
 import { ExportModelModal, UnderTheHoodDrawer } from '../ml/TeachableOverlays';
 import { useCanvasDragPan } from '../../../hooks/useCanvasDragPan';
 
@@ -89,7 +107,7 @@ export interface StudioMLViewProps {
   onNotice: (msg: string, tone?: 'neutral' | 'success' | 'danger') => void;
 }
 
-type ProjectMode = 'picker' | 'tabular' | 'image' | 'audio' | 'pose' | 'nlp' | 'cv';
+type ProjectMode = 'picker' | 'tabular' | 'image' | 'audio' | 'pose' | 'cv_lab' | 'nlp';
 
 interface WireGeom {
   id: string;
@@ -193,6 +211,27 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
   const previewStreamRef = useRef<MediaStream | null>(null);
   const previewTimerRef = useRef<number | null>(null);
   const previewAudioCtxRef = useRef<AudioContext | null>(null);
+
+  // Image Phase 1 Guardrails, Semantic MobileNetV3, Multi-Label & Interactive Occlusion Saliency
+  const [imageBackbone, setImageBackbone] = useState<ImageBackboneMode>('mobilenetv3');
+  const [imagePredMode, setImagePredMode] = useState<ImagePredictionMode>('multi');
+  const [imageAlgo, setImageAlgo] = useState<'auto' | ImageHeadAlgo>('auto');
+  const [centerFocus, setCenterFocus] = useState(false);
+  const [abstentionThr, setAbstentionThr] = useState(0.6);
+  const [salGrid, setSalGrid] = useState<4 | 6 | 8>(4);
+  const [imageBundle, setImageBundle] = useState<TrainedImageBundle | null>(null);
+  const [imageTrainStatus, setImageTrainStatus] = useState<string | null>(null);
+  const [previewImageCrops, setPreviewImageCrops] = useState<{
+    full?: number[];
+    left?: number[] | null;
+    right?: number[] | null;
+  } | null>(null);
+  const [saliency, setSaliency] = useState<OcclusionSaliencyResult | null>(null);
+  const [saliencyLabel, setSaliencyLabel] = useState<string>('');
+  const [salCellIdx, setSalCellIdx] = useState<number | null>(null);
+  const [salOpen, setSalOpen] = useState(false);
+  const [salPlaying, setSalPlaying] = useState(false);
+  const [salComputing, setSalComputing] = useState(false);
 
   // Model & Training Hyperparameters
   const [trainKind, setTrainKind] = useState<MLNodeKind>('train_nn');
@@ -308,16 +347,43 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
           void previewVideoRef.current.play().catch(() => {});
         }
         if (mode === 'image') {
+          let busy = false;
           previewTimerRef.current = window.setInterval(() => {
             const v = previewVideoRef.current;
-            if (!v || v.readyState < 2) return;
-            try {
-              const s = captureCroppedSample(v, previewFlip);
-              setPreviewImageFeatures(s.features);
-            } catch {
-              // ignore transient frame error
-            }
-          }, 220);
+            if (busy || !v || v.readyState < 2) return;
+            busy = true;
+            void (async () => {
+              try {
+                if (imageBundle?.featureSource === 'mobilenetv3') {
+                  const fullCv = cropSourceToCanvas(v, 224, previewFlip, 'full', centerFocus);
+                  const leftCv = cropSourceToCanvas(v, 224, previewFlip, 'left', false);
+                  const rightCv = cropSourceToCanvas(v, 224, previewFlip, 'right', false);
+                  const [full, left, right] = await Promise.all([
+                    embedWithMobileNet(fullCv),
+                    embedWithMobileNet(leftCv),
+                    embedWithMobileNet(rightCv),
+                  ]);
+                  if (full) {
+                    setPreviewImageCrops({ full, left, right });
+                  }
+                } else {
+                  const s = captureCroppedSample(v, previewFlip, centerFocus);
+                  const lCv = cropSourceToCanvas(v, 64, previewFlip, 'left', false);
+                  const rCv = cropSourceToCanvas(v, 64, previewFlip, 'right', false);
+                  const lCtx = lCv.getContext('2d', { willReadFrequently: true });
+                  const rCtx = rCv.getContext('2d', { willReadFrequently: true });
+                  const left = lCtx ? extractFeaturesFromImageData(lCtx.getImageData(0, 0, 64, 64).data, 64) : null;
+                  const right = rCtx ? extractFeaturesFromImageData(rCtx.getImageData(0, 0, 64, 64).data, 64) : null;
+                  setPreviewImageFeatures(s.features);
+                  setPreviewImageCrops({ left, right });
+                }
+              } catch {
+                // ignore transient frame error
+              } finally {
+                busy = false;
+              }
+            })();
+          }, imageBundle?.featureSource === 'mobilenetv3' ? 320 : 220);
         } else if (mode === 'pose' && poseDetector) {
           const tickPose = (now: number) => {
             if (cancelled) return;
@@ -364,7 +430,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
       if (previewTimerRef.current !== null) window.clearInterval(previewTimerRef.current);
       if (previewStreamRef.current) previewStreamRef.current.getTracks().forEach((t) => t.stop());
     };
-  }, [mode, poseTrackMode, artifact, previewInputOn, previewImageSource, previewFlip, builderOpen, onNotice]);
+  }, [mode, poseTrackMode, artifact, previewInputOn, previewImageSource, previewFlip, centerFocus, imageBundle?.featureSource, builderOpen, onNotice]);
 
   // Live Audio Preview microphone classification loop
   useEffect(() => {
@@ -508,6 +574,16 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
   }, []);
   useEffect(() => () => clearNnTimers(), [clearNnTimers]);
 
+  // Persistent saliency patch playback (steps cleanly cell by cell until paused or stopped)
+  useEffect(() => {
+    if (!salPlaying || !salOpen || !saliency) return;
+    const total = saliency.gridSize * saliency.gridSize;
+    const id = window.setInterval(() => {
+      setSalCellIdx((prev) => (prev === null ? 0 : (prev + 1) % total));
+    }, 360);
+    return () => window.clearInterval(id);
+  }, [salPlaying, salOpen, saliency]);
+
   /** Replays REAL epoch snapshots smoothly while the Training card expands, then shrinks cleanly back. */
   const playNnHistoryAnimation = useCallback((history: EpochSnapshot[]) => {
     clearNnTimers();
@@ -611,8 +687,15 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
     setWhatIfRow({});
     setPreviewImageDataUrl(null);
     setPreviewImageFeatures(null);
+    setPreviewImageCrops(null);
     setPreviewAudioFeatures(null);
     setPreviewPoseFeatures(null);
+    setImageBundle(null);
+    setImageTrainStatus(null);
+    setSaliency(null);
+    setSalCellIdx(null);
+    setSalOpen(false);
+    setSalPlaying(false);
     setLastTuneNote(null);
     if (next === 'tabular') {
       setTrainKind('train_nn');
@@ -674,7 +757,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
   const handleTrain = async () => {
     if (!canTrain) return;
     clearNnTimers();
-    const tuned = autoTuneOnTrain ? applyAutoTune(true) : null;
+    const tuned = mode !== 'image' && autoTuneOnTrain ? applyAutoTune(true) : null;
     const effEpochs = tuned?.epochs ?? epochs;
     const effBatch = tuned?.batchSize ?? batchSize;
     const effLr = tuned?.learningRate ?? learningRate;
@@ -687,13 +770,163 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
 
     setIsTraining(true);
     setLiveEpoch(null);
+    setSaliency(null);
+    setSalCellIdx(null);
+    setSalOpen(false);
+    setSalPlaying(false);
+
+    // Phase 1 Image Trainer: MobileNetV3 semantic embeddings (w/ offline fallback) + dHash64 group split + OvR multi-label
+    if (mode === 'image') {
+      setLastTuneNote(null);
+      setImageTrainStatus(null);
+      try {
+        let classesForTrain = imageClasses;
+        let featureSource: 'mobilenetv3' | 'baseline72' = imageBackbone;
+
+        if (imageBackbone === 'mobilenetv3') {
+          try {
+            await getImageEmbedder((msg) => setImageTrainStatus(msg));
+            const totalToEmbed = imageClasses
+              .filter((c) => c.enabled)
+              .reduce((sum, c) => sum + c.samples.filter((s) => !s.embedding?.length).length, 0);
+            let done = 0;
+            const nextClasses: ImageClassBucket[] = [];
+            for (const cls of imageClasses) {
+              if (!cls.enabled) {
+                nextClasses.push(cls);
+                continue;
+              }
+              const nextSamples = [];
+              for (const s of cls.samples) {
+                if (s.embedding && s.embedding.length > 0) {
+                  nextSamples.push(s);
+                  continue;
+                }
+                const emb = await embedDataUrlWithMobileNet(s.dataUrl);
+                done++;
+                if (totalToEmbed > 0) setImageTrainStatus(`Embedding images ${done}/${totalToEmbed}…`);
+                nextSamples.push(emb ? { ...s, embedding: emb } : s);
+              }
+              nextClasses.push({ ...cls, samples: nextSamples });
+            }
+            const hasEmbeddings = nextClasses
+              .filter((c) => c.enabled && c.samples.length > 0)
+              .every((c) => c.samples.some((s) => s.embedding && s.embedding.length > 0));
+            if (!hasEmbeddings) throw new Error('MobileNetV3 returned no embeddings.');
+            classesForTrain = nextClasses;
+            setImageClasses(nextClasses);
+          } catch {
+            featureSource = 'baseline72';
+            onNotice('MobileNetV3 unavailable offline — fell back to 72-dim Color/Edge baseline.', 'neutral');
+          }
+        }
+
+        setImageTrainStatus('Training head & validating splits…');
+        const willUseMlp =
+          imageAlgo === 'mlp' ||
+          (imageAlgo === 'auto' &&
+            recommendImageAlgo(Math.min(...activeImageClasses.map((c) => c.samples.length)), featureSource) === 'mlp');
+        if (willUseMlp) setNnAnimActive(true);
+
+        const bundle = await trainImageWithSplitGuard(
+          classesForTrain,
+          imageAlgo,
+          {
+            epochs: effEpochs,
+            lr: effLr,
+            l2: effL2,
+            paceMs: 45,
+            predictionMode: imagePredMode,
+            featureSource,
+          },
+          (snap) => setLiveEpoch(snap)
+        );
+        const clsEval = evaluateClassification(
+          bundle.testActual,
+          bundle.testProbs,
+          bundle.classLabels,
+          bundle.yTrain,
+          0.5
+        );
+        const algoLabel =
+          bundle.algo === 'prototype'
+            ? 'Cosine Prototype'
+            : bundle.algo === 'logistic'
+              ? 'Softmax Logistic'
+              : 'Neural Network (MLP)';
+        const backboneLabel = bundle.featureSource === 'mobilenetv3' ? 'MobileNetV3-Small (1024-dim semantic)' : '72-dim Color/Edge Baseline';
+        const modeLabel = bundle.predictionMode === 'multi' ? 'Multi-label (Both Objects)' : 'Single-label';
+        const summary = bundle.insufficientTestData
+          ? `Too few unique angles for an honest test % (${bundle.uniqueTrainGroups} train / ${bundle.uniqueValGroups} val / ${bundle.uniqueTestGroups} test unique groups). ${backboneLabel} · ${algoLabel} · ${modeLabel}.`
+          : `Held-out Test: ${(bundle.testAcc * 100).toFixed(1)}%${bundle.lowConfidenceTest ? ` (tiny test: ${bundle.uniqueTestGroups} unique — add more angles!)` : ''} · Val ${(bundle.valAcc * 100).toFixed(1)}% · Baseline ${(bundle.baselineAcc * 100).toFixed(1)}% · ${backboneLabel} · ${modeLabel}.`;
+        const warningText = bundle.warnings.map((w) => w.message).join('\n');
+        const expandedNames = Array.from({ length: bundle.featureDim }, (_, i) => `px_${i}`);
+        const baseReport = {
+          task: 'classification' as const,
+          modelType: bundle.weights.type,
+          modelLabel: `${algoLabel} (${bundle.featureSource === 'mobilenetv3' ? 'MobileNetV3' : 'Baseline'})`,
+          trainMs: bundle.trainMs,
+          history: bundle.history,
+          classification: clsEval,
+          featureImportance: [],
+          summary,
+          overfitDetected: bundle.trainAcc - bundle.valAcc > 0.15,
+          generalizationWarning: warningText || undefined,
+        };
+        const trained: TrainedModelArtifact = {
+          schemaVersion: 1,
+          modelId: makeMlId('imgmdl'),
+          label: baseReport.modelLabel,
+          createdAt: new Date().toISOString(),
+          task: 'classification',
+          preprocessor: {
+            task: 'classification',
+            targetColumn: 'class_label',
+            inputColumns: expandedNames,
+            encoders: [],
+            expandedNames,
+            classLabels: bundle.classLabels,
+          },
+          weights: bundle.weights,
+          evalReport: baseReport,
+          race: [...bundle.race]
+            .sort((a, b) => b.testAcc - a.testAcc || b.valAcc - a.valAcc)
+            .map((r) => ({
+              modelType: r.id === 'prototype' ? 'logistic' : r.id === 'baseline' ? 'baseline' : r.id,
+              label: r.label,
+              score: r.testAcc,
+              metricName: 'Test Acc',
+              trainMs: bundle.trainMs,
+              weights: bundle.weights,
+              evalReport: baseReport,
+            })),
+        };
+        setImageBundle(bundle);
+        setPreviewImageCrops(null);
+        setSplitDataset(null);
+        setArtifact(trained);
+        onNotice(summary, bundle.insufficientTestData || bundle.lowConfidenceTest ? 'neutral' : 'success');
+        if (bundle.algo === 'mlp' && bundle.history.length > 0) {
+          setLiveEpoch(bundle.history[bundle.history.length - 1]);
+          const shrinkTid = window.setTimeout(() => setNnAnimActive(false), 850);
+          nnPlayTimersRef.current.push(shrinkTid);
+        } else {
+          setNnAnimActive(false);
+        }
+      } catch (err) {
+        setNnAnimActive(false);
+        onNotice(err instanceof Error ? err.message : 'Image training failed.', 'danger');
+      } finally {
+        setImageTrainStatus(null);
+        setIsTraining(false);
+      }
+      return;
+    }
+
     if (trainKind === 'train_nn') setNnAnimActive(true);
     try {
       let ds: RawDataset;
-      if (mode === 'image') {
-        ds = buildDatasetFromImageClasses(imageClasses);
-        if (ds.rows.length < 4) throw new Error('Add at least 2 images to at least 2 classes.');
-      } else if (mode === 'audio') {
+      if (mode === 'audio') {
         ds = buildDatasetFromAudioClasses(audioClasses);
         if (ds.rows.length < 4) throw new Error('Add at least 2 audio samples to at least 2 classes.');
       } else if (mode === 'pose') {
@@ -718,15 +951,13 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
 
       setRawDataset(ds);
       const effectiveTarget =
-        mode === 'image'
-          ? 'class_label'
-          : mode === 'audio'
-            ? 'sound_class'
-            : mode === 'pose'
-              ? 'pose_class'
-              : trainKind === 'train_kmeans'
-                ? undefined
-                : targetColumn || datasetSpec.targetColumn || ds.columns[ds.columns.length - 1];
+        mode === 'audio'
+          ? 'sound_class'
+          : mode === 'pose'
+            ? 'pose_class'
+            : trainKind === 'train_kmeans'
+              ? undefined
+              : targetColumn || datasetSpec.targetColumn || ds.columns[ds.columns.length - 1];
 
       const { split, artifact: trained } = await mlWorkerClient.train(
         trainKind,
@@ -862,8 +1093,24 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
     return runWhatIfPrediction(artifact.weights, artifact.preprocessor, { ...base, ...whatIfRow }, threshold);
   }, [mode, artifact, splitDataset, whatIfRow, threshold]);
 
+  const imageGuardPred = useMemo(() => {
+    if (mode !== 'image' || !imageBundle) return null;
+    const vec =
+      imageBundle.featureSource === 'mobilenetv3'
+        ? previewImageCrops?.full ?? null
+        : previewImageFeatures;
+    if (!vec || vec.length !== imageBundle.featureDim) return null;
+    return predictImageWithGuards(imageBundle, vec, abstentionThr, {
+      left: previewImageCrops?.left,
+      right: previewImageCrops?.right,
+    });
+  }, [mode, imageBundle, previewImageCrops, previewImageFeatures, abstentionThr]);
+
   const liveMediaProbs = useMemo(() => {
     if (!artifact) return null;
+    if (mode === 'image' && imageGuardPred && imageBundle) {
+      return imageBundle.classLabels.map((lbl, idx) => ({ label: lbl, prob: imageGuardPred.probs[idx] ?? 0 }));
+    }
     if (mode === 'image' && previewImageFeatures) {
       const row: Record<string, number> = {};
       previewImageFeatures.forEach((v, i) => { row[`px_${i}`] = v; });
@@ -883,7 +1130,121 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
       return artifact.preprocessor.classLabels.map((lbl, idx) => ({ label: lbl, prob: pred.probs?.[idx] ?? 0 }));
     }
     return null;
-  }, [mode, artifact, previewImageFeatures, previewAudioFeatures, previewPoseFeatures]);
+  }, [mode, artifact, imageGuardPred, imageBundle, previewImageFeatures, previewAudioFeatures, previewPoseFeatures]);
+
+  const runExplainFrame = useCallback(async () => {
+    if (mode !== 'image' || !imageBundle) return;
+    let srcUrl = previewImageDataUrl;
+    if (previewImageSource === 'webcam' && previewVideoRef.current && previewVideoRef.current.readyState >= 2) {
+      const snap = captureCroppedSample(previewVideoRef.current, previewFlip, centerFocus);
+      srcUrl = snap.dataUrl;
+      setPreviewImageDataUrl(snap.dataUrl);
+      setPreviewImageFeatures(snap.features);
+      if (imageBundle.featureSource === 'mobilenetv3') {
+        const fullCv = cropSourceToCanvas(previewVideoRef.current, 224, previewFlip, 'full', centerFocus);
+        const emb = await embedWithMobileNet(fullCv);
+        if (emb) setPreviewImageCrops({ full: emb });
+      }
+    }
+    if (!srcUrl) {
+      onNotice('Upload or capture a test image first to explain it.', 'neutral');
+      return;
+    }
+    setSalComputing(true);
+    setSalPlaying(false);
+    try {
+      const img = await new Promise<HTMLImageElement>((res, rej) => {
+        const i = new Image();
+        i.onload = () => res(i);
+        i.onerror = () => rej(new Error('Could not decode test image.'));
+        i.src = srcUrl!;
+      });
+
+      if (imageBundle.featureSource === 'mobilenetv3') {
+        const cv = document.createElement('canvas');
+        cv.width = 224;
+        cv.height = 224;
+        const ctx = cv.getContext('2d', { willReadFrequently: true });
+        if (!ctx) throw new Error('Canvas unavailable.');
+        ctx.drawImage(img, 0, 0, 224, 224);
+        const rgba = ctx.getImageData(0, 0, 224, 224).data;
+        const baseEmb = await embedWithMobileNet(cv);
+        if (!baseEmb) throw new Error('MobileNetV3 embedder unavailable.');
+        const basePred = predictImageWithGuards(imageBundle, baseEmb, abstentionThr);
+        const baseProb = basePred.probs[basePred.topIdx] ?? 0;
+
+        let rSum = 0; let gSum = 0; let bSum = 0;
+        const pxN = 224 * 224;
+        for (let i = 0; i < rgba.length; i += 4) { rSum += rgba[i]; gSum += rgba[i + 1]; bSum += rgba[i + 2]; }
+        const mr = Math.round(rSum / pxN);
+        const mg = Math.round(gSum / pxN);
+        const mb = Math.round(bSum / pxN);
+
+        const g = Math.min(6, salGrid);
+        const cell = Math.ceil(224 / g);
+        const rawDrops = new Array<number>(g * g).fill(0);
+        let maxDrop = 0;
+        let topCell = { row: 0, col: 0, drop: 0, index: 0 };
+        const work = document.createElement('canvas');
+        work.width = 224;
+        work.height = 224;
+        const wctx = work.getContext('2d');
+        if (!wctx) throw new Error('Canvas unavailable.');
+
+        for (let r = 0; r < g; r++) {
+          for (let c = 0; c < g; c++) {
+            wctx.drawImage(cv, 0, 0);
+            wctx.fillStyle = `rgb(${mr},${mg},${mb})`;
+            wctx.fillRect(c * cell, r * cell, cell, cell);
+            const emb = await embedWithMobileNet(work);
+            const p = emb ? predictImageWithGuards(imageBundle, emb, abstentionThr).probs[basePred.topIdx] ?? 0 : baseProb;
+            const drop = Math.max(0, baseProb - p);
+            const idx = r * g + c;
+            rawDrops[idx] = drop;
+            if (drop > maxDrop) {
+              maxDrop = drop;
+              topCell = { row: r, col: c, drop, index: idx };
+            }
+          }
+        }
+        setSaliency({
+          gridSize: g,
+          baseProb,
+          rawDrops,
+          drops: rawDrops.map((d) => (maxDrop > 1e-6 ? d / maxDrop : 0)),
+          maxDrop,
+          topCell,
+        });
+        setSaliencyLabel(basePred.label);
+        setSalCellIdx(topCell.index);
+        setSalOpen(true);
+      } else {
+        const cv = document.createElement('canvas');
+        cv.width = 64;
+        cv.height = 64;
+        const ctx = cv.getContext('2d', { willReadFrequently: true });
+        if (!ctx) throw new Error('Canvas unavailable.');
+        ctx.drawImage(img, 0, 0, 64, 64);
+        const rgba = ctx.getImageData(0, 0, 64, 64).data;
+        const pred = predictImageWithGuards(imageBundle, extractFeaturesFromImageData(rgba, 64), abstentionThr);
+        const res = computeImageOcclusionSaliency(
+          rgba,
+          64,
+          64,
+          (masked) => predictImageWithGuards(imageBundle, extractFeaturesFromImageData(masked, 64), abstentionThr).probs[pred.topIdx] ?? 0,
+          salGrid
+        );
+        setSaliency(res);
+        setSaliencyLabel(pred.label);
+        setSalCellIdx(res.topCell.index);
+        setSalOpen(true);
+      }
+    } catch (err) {
+      onNotice(err instanceof Error ? err.message : 'Saliency analysis failed.', 'danger');
+    } finally {
+      setSalComputing(false);
+    }
+  }, [mode, imageBundle, previewImageDataUrl, previewImageSource, previewFlip, centerFocus, abstentionThr, salGrid, onNotice]);
 
   const availableCols = useMemo(() => {
     if (tabularSource === 'builder') return datasetSpec.columns.map((c) => c.name);
@@ -938,7 +1299,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
         </button>
         {mode !== 'picker' && (
           <span className="tm-mode-chip">
-            {mode === 'image' ? 'Image' : mode === 'audio' ? 'Audio' : mode === 'pose' ? 'Pose' : mode === 'nlp' ? 'NLP' : mode === 'cv' ? 'CV Pro' : 'Tabular'}
+            {mode === 'image' ? 'Image' : mode === 'audio' ? 'Audio' : mode === 'pose' ? 'Pose' : mode === 'cv_lab' ? 'CV Lab' : mode === 'nlp' ? 'NLP Studio' : 'Tabular'}
           </span>
         )}
 
@@ -949,9 +1310,8 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
             <button type="button" onClick={() => openMode('image')}>Image Project</button>
             <button type="button" onClick={() => openMode('audio')}>Audio Project</button>
             <button type="button" onClick={() => openMode('pose')}>Pose &amp; Hand Project</button>
-            <hr />
-            <button type="button" onClick={() => openMode('nlp')}>NLP Studio</button>
-            <button type="button" onClick={() => openMode('cv')}>Computer Vision Pro</button>
+            <button type="button" onClick={() => openMode('cv_lab')}>CV Lab (Defect · BBox · Edges · Splat)</button>
+            <button type="button" onClick={() => openMode('nlp')}>NLP Studio (Sentiment · Intent · Spam · Lang)</button>
             <hr />
             <button type="button" onClick={() => { setMenuOpen(false); importFileRef.current?.click(); }}>
               Open project from file (.exml)
@@ -1052,42 +1412,38 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
               </div>
             </button>
 
-            <button
-              type="button"
-              className="tm-project-card"
-              data-testid="tm-pick-nlp"
-              onClick={() => openMode('nlp')}
-            >
-              <div className="tm-preview-strip is-nlp" aria-hidden="true">
-                <span className="tm-strip-tile is-sm">Text</span>
-                <span className="tm-strip-tile is-hi is-sm">Attn</span>
-                <span className="tm-strip-tile is-sm">NER</span>
+            <button type="button" className="tm-project-card" data-testid="tm-pick-cvlab" onClick={() => openMode('cv_lab')}>
+              <div className="tm-preview-strip is-image" aria-hidden="true">
+                <span className="tm-strip-tile is-sm">DEF</span>
+                <span className="tm-strip-tile is-hi is-sm">NMS</span>
+                <span className="tm-strip-tile is-sm">3D</span>
               </div>
               <div className="tm-project-copy">
-                <h2>NLP Studio</h2>
-                <p>8 real offline tasks: Sentiment, Intent, Spam, NER, Topics, Duplicates, Keywords &amp; Language with .ipynb export.</p>
+                <h2>CV Lab</h2>
+                <p>Defect inspection (LOO), BBox &amp; Soft-NMS step scrubber, Scharr/Sobel edge &amp; palette tools, and 2D/3D Gaussian Splatting.</p>
               </div>
             </button>
 
-            <button
-              type="button"
-              className="tm-project-card"
-              data-testid="tm-pick-cv"
-              onClick={() => openMode('cv')}
-            >
-              <div className="tm-preview-strip is-cv" aria-hidden="true">
-                <span className="tm-strip-tile is-sm">BBox</span>
-                <span className="tm-strip-tile is-hi is-sm">CAM</span>
-                <span className="tm-strip-tile is-sm">Mask</span>
+            <button type="button" className="tm-project-card" data-testid="tm-pick-nlp" onClick={() => openMode('nlp')}>
+              <div className="tm-preview-strip is-tabular" aria-hidden="true">
+                <span className="tm-strip-tile is-sm">TF-IDF</span>
+                <span className="tm-strip-tile is-hi is-sm">SVM</span>
+                <span className="tm-strip-tile is-sm">CNB</span>
               </div>
               <div className="tm-project-copy">
-                <h2>Computer Vision Pro</h2>
-                <p>Real occlusion saliency heatmaps, augmentations, cosine defect finder, and interactive BBox &amp; NMS Lab.</p>
+                <h2>NLP Studio</h2>
+                <p>Sentiment, Intent, Spam &amp; Language with 6-way algorithm race, dedup splits, live word attribution &amp; Unseen Vocab checks.</p>
               </div>
             </button>
           </div>
         </main>
       )}
+
+      {/* ── VIEW 1B: PHASE 2 CV LAB (Defect · BBox & Detect · Edges & Color · Splat 2D/3D · OCR · Cutout) ── */}
+      {mode === 'cv_lab' && <CvLabView onNotice={onNotice} onRefreshCatalog={onRefreshCatalog} />}
+
+      {/* ── VIEW 1C: PHASE 3 NLP STUDIO (Sentiment · Intent · Spam · Language · SQL Bridge) ── */}
+      {mode === 'nlp' && <NlpStudioView tables={tables} onNotice={onNotice} />}
 
       {/* ── VIEW 2: FULL-WIDTH INLINE CUSTOM DATASET BUILDER ────────────── */}
       {mode === 'tabular' && builderOpen && (
@@ -1123,12 +1479,8 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
         </div>
       )}
 
-      {mode === 'nlp' && <NlpStudioView onNotice={onNotice} />}
-
-      {mode === 'cv' && <CvProView onNotice={onNotice} />}
-
       {/* ── VIEW 3: CALM 3-COLUMN CONNECTED WORKSPACE ───────────────────── */}
-      {mode !== 'picker' && mode !== 'nlp' && mode !== 'cv' && !builderOpen && (
+      {mode !== 'picker' && mode !== 'cv_lab' && mode !== 'nlp' && !builderOpen && (
         <div className={`tm-workspace ${hoodOpen ? 'is-hood-open' : ''}`}>
           <div
             className="tm-stage"
@@ -1166,6 +1518,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                         key={bucket.id}
                         bucket={bucket}
                         canDelete={imageClasses.length > 2}
+                        centerFocus={centerFocus}
                         cardRef={(el) => {
                           if (el) leftCardRefs.current[bucket.id] = el;
                           else delete leftCardRefs.current[bucket.id];
@@ -1577,7 +1930,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                       ✦ Auto-Tune Parameters
                     </button>
 
-                    {lastTuneNote && !nnAnimActive && (
+                    {lastTuneNote && !nnAnimActive && mode !== 'image' && (
                       <p className="tm-tune-note">{lastTuneNote}</p>
                     )}
 
@@ -1588,9 +1941,19 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                     )}
 
                     {artifact?.evalReport.generalizationWarning && !nnAnimActive && (
-                      <p className="tm-imbalance-note" data-testid="tm-train-gen-warn">
-                        {artifact.evalReport.generalizationWarning}
-                      </p>
+                      <button
+                        type="button"
+                        className="tm-imbalance-note tm-warn-btn"
+                        data-testid="tm-train-gen-warn"
+                        onClick={() => setHoodOpen(true)}
+                      >
+                        {(() => {
+                          const lines = artifact.evalReport.generalizationWarning.split('\n').filter(Boolean);
+                          return lines.length > 1
+                            ? `${lines.length} reality checks flagged — view Under the hood →`
+                            : artifact.evalReport.generalizationWarning;
+                        })()}
+                      </button>
                     )}
 
                     {!canTrain && mode !== 'tabular' && (
@@ -1600,16 +1963,27 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                           : `Need 12+ total ${mode === 'audio' ? 'clips' : mode === 'pose' ? 'poses' : 'samples'} (${mediaTotalSamples}/12).`}
                       </p>
                     )}
+                    {imageTrainStatus && (
+                      <p className="tm-tune-note" data-testid="tm-img-status">{imageTrainStatus}</p>
+                    )}
+
                     {artifact && !isTraining && !nnAnimActive && (
                       <div className="tm-train-done-row">
-                        <span className="tm-train-done">
-                          {artifact.evalReport.classification
-                            ? `${(artifact.evalReport.classification.accuracy * 100).toFixed(1)}% accuracy`
-                            : artifact.evalReport.regression
-                              ? `R² ${artifact.evalReport.regression.r2.toFixed(2)}`
-                              : `Silhouette ${artifact.evalReport.clustering?.silhouette.toFixed(2)}`}
+                        <span
+                          className={`tm-train-done ${mode === 'image' && imageBundle?.lowConfidenceTest && !imageBundle.insufficientTestData ? 'is-warn' : ''}`}
+                          data-testid="tm-train-summary"
+                        >
+                          {mode === 'image' && imageBundle?.insufficientTestData
+                            ? 'Too few unique angles for honest test %'
+                            : mode === 'image' && imageBundle?.lowConfidenceTest && artifact.evalReport.classification
+                              ? `${(artifact.evalReport.classification.accuracy * 100).toFixed(0)}% (tiny test: ${imageBundle.uniqueTestGroups} unique)`
+                              : artifact.evalReport.classification
+                                ? `${(artifact.evalReport.classification.accuracy * 100).toFixed(1)}% accuracy`
+                                : artifact.evalReport.regression
+                                  ? `R² ${artifact.evalReport.regression.r2.toFixed(2)}`
+                                  : `Silhouette ${artifact.evalReport.clustering?.silhouette.toFixed(2)}`}
                         </span>
-                        {trainKind === 'train_nn' && artifact.evalReport.history.length > 0 && (
+                        {artifact.weights.type === 'mlp' && artifact.evalReport.history.length > 0 && (
                           <button
                             type="button"
                             className="tm-mini-link"
@@ -1639,6 +2013,84 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
 
                     {advancedOpen && (
                       <div className="tm-adv-body">
+                        {mode === 'image' ? (
+                          <>
+                            <label className="tm-adv-row is-stacked">
+                              <span>Backbone</span>
+                              <select
+                                data-testid="tm-image-backbone"
+                                value={imageBackbone}
+                                onChange={(e) => setImageBackbone(e.target.value as ImageBackboneMode)}
+                              >
+                                <option value="mobilenetv3">MobileNetV3-Small (semantic ★)</option>
+                                <option value="baseline72">Color/Edge Baseline (72-dim offline)</option>
+                              </select>
+                            </label>
+                            <label className="tm-adv-row is-stacked">
+                              <span>Detection Mode</span>
+                              <select
+                                data-testid="tm-image-predmode"
+                                value={imagePredMode}
+                                onChange={(e) => setImagePredMode(e.target.value as ImagePredictionMode)}
+                              >
+                                <option value="multi">Multi-label (Both Objects ★)</option>
+                                <option value="single">Single-label (Softmax)</option>
+                              </select>
+                            </label>
+                            <label className="tm-adv-row is-stacked">
+                              <span>Head Algorithm</span>
+                              <select
+                                data-testid="tm-image-algo"
+                                value={imageAlgo}
+                                onChange={(e) => setImageAlgo(e.target.value as 'auto' | ImageHeadAlgo)}
+                              >
+                                <option value="auto">Auto ★ (matches unique count)</option>
+                                <option value="prototype">Cosine Prototype (few-shot)</option>
+                                <option value="logistic">Softmax Logistic (L2)</option>
+                                <option value="mlp">Neural Network (MLP)</option>
+                              </select>
+                            </label>
+                            <label className="tm-switch">
+                              <input
+                                type="checkbox"
+                                data-testid="tm-center-focus-toggle"
+                                checked={centerFocus}
+                                onChange={(e) => setCenterFocus(e.target.checked)}
+                              />
+                              <span>Center-Focus Crop (inner 64%)</span>
+                            </label>
+                            <div className="tm-adv-row is-stacked">
+                              <span>Abstention Threshold</span>
+                              <input
+                                type="number"
+                                data-testid="tm-abstention-input"
+                                min={0.4}
+                                max={0.85}
+                                step={0.05}
+                                value={abstentionThr}
+                                onChange={(e) => setAbstentionThr(Math.max(0.4, Math.min(0.85, Number(e.target.value) || 0.6)))}
+                              />
+                            </div>
+                            <div className="tm-adv-row is-stacked">
+                              <span>Saliency Grid</span>
+                              <select
+                                data-testid="tm-saliency-grid"
+                                value={salGrid}
+                                onChange={(e) => setSalGrid(Number(e.target.value) as 4 | 6 | 8)}
+                              >
+                                <option value={4}>4×4 (fast)</option>
+                                <option value={6}>6×6 (balanced)</option>
+                                <option value={8}>8×8 (detailed)</option>
+                              </select>
+                            </div>
+                            <p className="tm-adv-note">
+                              {imageBackbone === 'mobilenetv3'
+                                ? <><strong>MobileNetV3-Small (~4 MB CDN)</strong> extracts 1024-dim semantic features + left/right crops for dual-object detection. Falls back to 72-dim offline if blocked.</>
+                                : <><strong>72-dim Color/Edge Baseline (0 MB offline)</strong>. Uses group-aware dHash64 splits to prevent duplicate leakage.</>}
+                            </p>
+                          </>
+                        ) : (
+                        <>
                         <label className="tm-switch" style={{ marginBottom: 2 }}>
                           <input type="checkbox" checked={autoTuneOnTrain} onChange={(e) => setAutoTuneOnTrain(e.target.checked)} />
                           <span>Auto-tune on train</span>
@@ -1727,6 +2179,8 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                         <button type="button" className="tm-adv-reset" onClick={resetDefaults}>
                           ↺ Reset Defaults
                         </button>
+                        </>
+                        )}
                       </div>
                     )}
 
@@ -1823,6 +2277,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                         previewImageSource === 'webcam' ? (
                           <div className="tm-cam-box is-preview" style={{ position: 'relative' }}>
                             <video ref={previewVideoRef} playsInline muted style={{ transform: previewFlip ? 'scaleX(-1)' : undefined }} />
+                            {mode === 'image' && centerFocus && <div className="tm-crop-guide" data-testid="tm-preview-crop-guide" aria-hidden="true" />}
                             {mode === 'pose' && <canvas ref={previewPoseOverlayRef} width={320} height={320} className="tm-pose-overlay" />}
                           </div>
                         ) : (
@@ -1862,9 +2317,31 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                                     setPreviewImageDataUrl(s.dataUrl);
                                     setPreviewPoseFeatures(s.features);
                                   } else {
-                                    const s = await loadFileToImageSample(f);
+                                    const s = await loadFileToImageSample(f, centerFocus);
                                     setPreviewImageDataUrl(s.dataUrl);
                                     setPreviewImageFeatures(s.features);
+                                    setPreviewImageCrops(null);
+                                    setSaliency(null);
+                                    setSalCellIdx(null);
+                                    setSalOpen(false);
+                                    setSalPlaying(false);
+                                    if (imageBundle?.featureSource === 'mobilenetv3') {
+                                      const img = await new Promise<HTMLImageElement>((res, rej) => {
+                                        const el = new Image();
+                                        el.onload = () => res(el);
+                                        el.onerror = () => rej(new Error('Image load failed'));
+                                        el.src = s.dataUrl;
+                                      });
+                                      const fullCv = cropSourceToCanvas(img, 224, false, 'full', centerFocus);
+                                      const leftCv = cropSourceToCanvas(img, 224, false, 'left', false);
+                                      const rightCv = cropSourceToCanvas(img, 224, false, 'right', false);
+                                      const [full, left, right] = await Promise.all([
+                                        embedWithMobileNet(fullCv),
+                                        embedWithMobileNet(leftCv),
+                                        embedWithMobileNet(rightCv),
+                                      ]);
+                                      if (full) setPreviewImageCrops({ full, left, right });
+                                    }
                                   }
                                 } catch (err) {
                                   onNotice(err instanceof Error ? err.message : 'Invalid image.', 'danger');
@@ -1882,7 +2359,48 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
 
                       <div className="tm-arrow-down" aria-hidden="true">↓</div>
 
-                      <div className="tm-output-head">Output</div>
+                      <div className="tm-output-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span>Output</span>
+                        {mode === 'image' && imageBundle && (previewImageDataUrl || previewImageSource === 'webcam') && (
+                          <button
+                            type="button"
+                            className="tm-mini-link"
+                            data-testid="tm-explain-frame"
+                            disabled={salComputing}
+                            onClick={() => {
+                              if (salOpen && saliency) {
+                                setSalOpen(false);
+                                setSalPlaying(false);
+                              } else {
+                                void runExplainFrame();
+                              }
+                            }}
+                          >
+                            {salComputing ? 'Explaining…' : salOpen ? 'Hide Saliency' : 'Explain Frame'}
+                          </button>
+                        )}
+                      </div>
+
+                      {mode === 'image' && imageGuardPred && (imageGuardPred.detectedLabels.length >= 2 || imageGuardPred.isUncertain || imageGuardPred.isOod) && (
+                        <div className="tm-guard-row" data-testid="tm-guard-badges">
+                          {imageGuardPred.detectedLabels.length >= 2 && (
+                            <span className="tm-guard-pill is-multi" data-testid="tm-multi-pill">
+                              Both detected: {imageGuardPred.detectedLabels.join(' + ')}
+                            </span>
+                          )}
+                          {imageGuardPred.isUncertain && (
+                            <span className="tm-guard-pill">
+                              Uncertain (&lt; {Math.round(abstentionThr * 100)}%)
+                            </span>
+                          )}
+                          {imageGuardPred.isOod && (
+                            <span className="tm-guard-pill is-ood">
+                              Unfamiliar frame (OOD)
+                            </span>
+                          )}
+                        </div>
+                      )}
+
                       <div className="tm-prob-list">
                         {(() => {
                           const list = liveMediaProbs ?? artifact.preprocessor.classLabels.map((lbl) => ({ label: lbl, prob: 0 }));
@@ -1901,6 +2419,76 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
                           });
                         })()}
                       </div>
+
+                      {mode === 'image' && salOpen && saliency && previewImageDataUrl && (
+                        <div className="tm-saliency-box" data-testid="tm-saliency-box">
+                          <div className="tm-saliency-head">
+                            <strong>Occlusion Saliency ({saliency.gridSize}×{saliency.gridSize})</strong>
+                            <button type="button" className="tm-mini-link" onClick={() => void runExplainFrame()}>Refresh</button>
+                          </div>
+                          <div className="tm-saliency-frame">
+                            <img src={previewImageDataUrl} alt="Saliency preview" />
+                            <div
+                              className="tm-saliency-grid"
+                              style={{ gridTemplateColumns: `repeat(${saliency.gridSize}, 1fr)`, gridTemplateRows: `repeat(${saliency.gridSize}, 1fr)` }}
+                            >
+                              {saliency.drops.map((norm, idx) => (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  data-testid={`tm-sal-cell-${idx}`}
+                                  aria-label={`Patch ${idx + 1}: -${Math.round((saliency.rawDrops[idx] ?? 0) * 100)}%`}
+                                  className={`tm-saliency-cell ${salCellIdx === idx ? 'is-sel' : ''}`}
+                                  style={{ background: `rgba(217, 48, 37, ${(norm * 0.62).toFixed(3)})` }}
+                                  onClick={() => { setSalPlaying(false); setSalCellIdx(idx); }}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                          <div className="tm-saliency-controls">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSalPlaying(false);
+                                const total = saliency.gridSize * saliency.gridSize;
+                                setSalCellIdx((prev) => ((prev ?? 0) - 1 + total) % total);
+                              }}
+                            >
+                              Prev
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setSalPlaying((p) => !p)}
+                            >
+                              {salPlaying ? 'Pause' : 'Play'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSalPlaying(false);
+                                const total = saliency.gridSize * saliency.gridSize;
+                                setSalCellIdx((prev) => ((prev ?? -1) + 1) % total);
+                              }}
+                            >
+                              Step
+                            </button>
+                          </div>
+                          {(() => {
+                            const idx = salCellIdx ?? saliency.topCell.index;
+                            const drop = saliency.rawDrops[idx] ?? 0;
+                            const basePct = Math.round(saliency.baseProb * 100);
+                            const maskedPct = Math.max(0, Math.round((saliency.baseProb - drop) * 100));
+                            const deltaPct = Math.round(drop * 100);
+                            const r = Math.floor(idx / saliency.gridSize) + 1;
+                            const c = (idx % saliency.gridSize) + 1;
+                            return (
+                              <div className="tm-saliency-readout" data-testid="tm-saliency-readout">
+                                Patch ({r},{c}) · {saliencyLabel}: {basePct}% → {maskedPct}% (−{deltaPct}%)
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="tm-preview-body">
@@ -1960,6 +2548,7 @@ export const StudioMLView: React.FC<StudioMLViewProps> = ({
             open={hoodOpen}
             artifact={artifact}
             splitDataset={splitDataset}
+            imageBundle={mode === 'image' ? imageBundle : null}
             threshold={threshold}
             onThresholdChange={setThreshold}
             onClose={() => setHoodOpen(false)}

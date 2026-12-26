@@ -10,22 +10,25 @@
 
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   captureCroppedSample,
   loadFileToImageSample,
   type ImageClassBucket,
+  type ImageSample,
 } from '../../../engine/ml/image/imageFeatures';
+import { groupImageBurstDuplicates } from '../../../engine/ml/core/splitGuard';
 import { makeMlId } from '../../../utils/mlStorage';
 
 export interface ImageClassCardProps {
   bucket: ImageClassBucket;
   canDelete: boolean;
+  centerFocus?: boolean;
   onRename: (id: string, name: string) => void;
   onToggleEnabled: (id: string) => void;
   onDelete: (id: string) => void;
   onClearSamples: (id: string) => void;
-  onAddSamples: (id: string, samples: Array<{ id: string; dataUrl: string; features: number[] }>) => void;
+  onAddSamples: (id: string, samples: ImageSample[]) => void;
   onRemoveSample: (id: string, sampleId: string) => void;
   onNotice: (msg: string, tone?: 'neutral' | 'success' | 'danger') => void;
   cardRef?: (el: HTMLElement | null) => void;
@@ -34,6 +37,7 @@ export interface ImageClassCardProps {
 export const ImageClassCard: React.FC<ImageClassCardProps> = ({
   bucket,
   canDelete,
+  centerFocus = true,
   onRename,
   onToggleEnabled,
   onDelete,
@@ -118,11 +122,16 @@ export const ImageClassCard: React.FC<ImageClassCardProps> = ({
     };
   }, [inputMode]);
 
+  const burstSummary = useMemo(
+    () => groupImageBurstDuplicates(bucket.samples.map((s) => s.dhash ?? ''), 6),
+    [bucket.samples]
+  );
+
   const captureOnce = () => {
     const v = videoRef.current;
     if (!v || v.readyState < 2) return;
     try {
-      const sample = captureCroppedSample(v, flipCam);
+      const sample = captureCroppedSample(v, flipCam, centerFocus);
       onAddSamples(bucket.id, [{ id: makeMlId('img'), ...sample }]);
     } catch (err) {
       onNotice(err instanceof Error ? err.message : 'Capture failed.', 'danger');
@@ -145,11 +154,11 @@ export const ImageClassCard: React.FC<ImageClassCardProps> = ({
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const loaded: Array<{ id: string; dataUrl: string; features: number[] }> = [];
+    const loaded: ImageSample[] = [];
     for (const file of Array.from(files).slice(0, 60)) {
       if (!file.type.startsWith('image/')) continue;
       try {
-        const s = await loadFileToImageSample(file);
+        const s = await loadFileToImageSample(file, centerFocus);
         loaded.push({ id: makeMlId('img'), ...s });
       } catch {
         // skip unreadable image
@@ -285,7 +294,9 @@ export const ImageClassCard: React.FC<ImageClassCardProps> = ({
               </svg>
               <span>Choose images from your files, or drag &amp; drop here</span>
             </label>
-            <p className="tm-crop-note">Images will be cropped to square</p>
+            <p className="tm-crop-note">
+              {centerFocus ? 'Center-focus crop (inner 64%)' : 'Images will be cropped to square'}
+            </p>
           </div>
         )}
 
@@ -305,6 +316,7 @@ export const ImageClassCard: React.FC<ImageClassCardProps> = ({
               <>
                 <div className="tm-cam-box">
                   <video ref={videoRef} playsInline muted style={{ transform: flipCam ? 'scaleX(-1)' : undefined }} />
+                  {centerFocus && <div className="tm-crop-guide" data-testid="tm-crop-guide" aria-hidden="true" />}
                 </div>
                 <div className="tm-cam-btns">
                   <button
@@ -331,15 +343,22 @@ export const ImageClassCard: React.FC<ImageClassCardProps> = ({
             <span>
               {bucket.samples.length === 0
                 ? 'Add Image Samples:'
-                : `${bucket.samples.length} Image Sample${bucket.samples.length === 1 ? '' : 's'}`}
+                : `${bucket.samples.length} Image Sample${bucket.samples.length === 1 ? '' : 's'} · ${burstSummary.uniqueCount} unique`}
             </span>
           </div>
+
+          {bucket.samples.length >= 6 && burstSummary.duplicateRatio >= 0.35 && (
+            <p className="tm-burst-warn" data-testid={`tm-burst-warn-${bucket.id}`}>
+              {burstSummary.duplicateCount} near-duplicate frame{burstSummary.duplicateCount === 1 ? '' : 's'} detected — vary angle, distance &amp; background.
+            </p>
+          )}
 
           {bucket.samples.length > 0 && (
             <div className="tm-thumbs">
               {bucket.samples.map((s) => (
-                <div key={s.id} className="tm-thumb">
+                <div key={s.id} className="tm-thumb" title={s.blurLabel === 'blurry' ? 'Blurry sample (low edge sharpness)' : undefined}>
                   <img src={s.dataUrl} alt="" />
+                  {s.blurLabel === 'blurry' && <i className="tm-thumb-blur" aria-label="Blurry sample" />}
                   <button type="button" aria-label="Remove sample" onClick={() => onRemoveSample(bucket.id, s.id)}>×</button>
                 </div>
               ))}

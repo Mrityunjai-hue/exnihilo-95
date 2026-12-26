@@ -132,7 +132,7 @@ const PRESETS: Record<PresetKey, { label: string; sql: Record<string, string> }>
   },
 };
 
-type ArchTrack = 'sql' | 'ml' | 'nlp' | 'cv';
+type ArchTrack = 'sql' | 'ml';
 
 interface ArchStage {
   idx: string;
@@ -191,9 +191,9 @@ const ARCH_TRACKS: Record<ArchTrack, { label: string; badge: string; heading: st
   },
   ml: {
     label: 'ML / DL Studio',
-    badge: 'Live v2.4.1',
-    heading: 'How visual ML & live neural network training runs locally.',
-    sub: 'Every mode — Tabular, Image, Audio FFT, Body 33-pt & Hand 21-pt — extracts clean numeric vectors and trains off-thread in a dedicated Web Worker.',
+    badge: 'Live v2.6.0',
+    heading: 'How visual ML, CV Lab & NLP Studio run locally.',
+    sub: 'Tabular, Image (MobileNetV3), Audio FFT, Pose/Hand, 6-tool CV Lab (EfficientDet, Splat 2D/3D, OCR, Cutout), and 6-way NLP Studio train locally with smooth diagnostics.',
     stages: [
       {
         idx: 'STAGE 01',
@@ -233,94 +233,6 @@ const ARCH_TRACKS: Record<ArchTrack, { label: string; badge: string; heading: st
       },
     ],
   },
-  nlp: {
-    label: 'NLP Studio',
-    badge: 'Live v2.5.0',
-    heading: '9 zero-download NLP workflows, animated training & honest metrics.',
-    sub: 'Every NLP task runs strictly client-side in pure TypeScript with train-only TF-IDF (zero leakage), multi-algorithm Model Race, and zero-pickle Python exports.',
-    stages: [
-      {
-        idx: 'NLP 01',
-        kicker: 'CLASSIFY · 4 TASKS',
-        title: 'Sentiment, Intent, Spam & Language',
-        short: 'Dynamic add/rename/delete classes + train-only TF-IDF (1–2 grams & char grams).',
-        desc: 'Supports unlimited classes with inline rename, Clear, and Delete. Fits TF-IDF vocabulary strictly on the training split (reporting duplicate leaks), then trains with balanced class weights and live expanding word-weight epoch animation.',
-        files: ['src/engine/ml/nlp/nlpEngine.ts', 'src/components/Studio/ml/NlpStudioView.tsx'],
-        code: `// Supervised NLP Pipeline (0 MB offline)\nSentiment · Intent · Spam (+ URL/caps/urgency) · Language\ntrain: stratifiedSplit() -> fitTfidf(TRAIN ONLY)\nanim:  trainNlpClassifierAsync() -> LiveWordWeightGraph\nexport: exnihilo_nlp_<task>.ipynb & predict.py`,
-      },
-      {
-        idx: 'NLP 02',
-        kicker: 'MODEL RACE · 3 ALGOS',
-        title: 'Logistic, Naive Bayes & Nearest Centroid',
-        short: 'Pick an algorithm in Advanced ⌄ and compare all 3 + Baseline head-to-head.',
-        desc: 'Every algorithm outputs exact linear log-odds/weight matrices so word attributions, live inference, and zero-pickle .ipynb / predict.py exports work identically across all 3 models — with task-specific ★ Recommended picks.',
-        files: ['src/engine/ml/nlp/nlpEngine.ts', 'src/components/Studio/ml/NlpCvHoodDrawer.tsx'],
-        code: `// Head-to-Head Model Race (same split)\n1. Softmax Logistic (L2)   — calibrated word weights\n2. Multinomial Naive Bayes — tiny/sparse Spam & Lang\n3. Nearest Centroid        — cosine prototype matcher\n4. Majority Baseline       — honest lift benchmark`,
-      },
-      {
-        idx: 'NLP 03',
-        kicker: 'UNSUPERVISED · 4 TASKS',
-        title: 'Topics, Duplicates, Keywords & NER',
-        short: 'Animated K-Means++, live Duplicate Test + N×N Matrix, TextRank & BIO NER.',
-        desc: 'Topics plots translucent cluster halos with numbered points, Silhouette sweep & animated K-Means++ steps. Duplicates offers live Test Duplicate scoring + clickable 12×12 heatmap. Keywords animates TextRank power-iteration. NER tags BIO spans with custom Gazetteer rules.',
-        files: ['src/engine/ml/nlp/nlpEngine.ts', 'src/styles/nlp-cv-studio.css'],
-        code: `Topics:     TF-IDF -> K-Means++ -> Silhouette -> 2D PCA\nDuplicates: Live Test + N×N Jaccard / Cosine Matrix\nKeywords:   TextRank Power-Iteration + Doc Highlight\nNER Tags:   Rule + Custom Gazetteer BIO -> JSON`,
-      },
-      {
-        idx: 'NLP 04',
-        kicker: 'RETRIEVAL · 0 MB',
-        title: 'Hybrid Offline Semantic Search',
-        short: 'Stemming + concept recall + TF-IDF cosine ranked live in-browser.',
-        desc: 'Matches exact keywords and related concepts (e.g. "refund invoice" ↔ billing/payment/receipt) using pure offline vector math with zero model downloads and clickable concept chips.',
-        files: ['src/engine/ml/nlp/nlpEngine.ts', 'src/components/Studio/ml/NlpStudioView.tsx'],
-        code: `// Hybrid Local Vector Search\nquery: "refund accidental billing payment"\ntokens: stem + CONCEPT_GROUPS recall tags\nscore:  cosine(qVec, docVec)\noutput: ranked bars + matched terms + ≈ concept chips`,
-      },
-    ],
-  },
-  cv: {
-    label: 'CV Pro',
-    badge: 'Live v2.5.0',
-    heading: 'Computer Vision Pro: webcam capture, saliency sweeps & real geometry.',
-    sub: '4 real offline vision workflows styled on native Teachable Machine tiles — live webcam capture, multi-class training, Model Race, and animated inspections.',
-    stages: [
-      {
-        idx: 'CV 01',
-        kicker: 'SALIENCY · MULTI-CLASS',
-        title: 'Occlusion Saliency & Augmentation',
-        short: 'Unlimited classes (Webcam + Upload) + real 4×4 / 6×6 / 8×8 patch sweeps.',
-        desc: 'Add, rename, clear, and delete image classes freely. Generates flip, rotate & brightness previews automatically, then masks each patch with mean RGB to compute exact probability drops animated live over the photo.',
-        files: ['src/engine/ml/cv/cvEngine.ts', 'src/components/Studio/ml/CvProView.tsx', 'src/components/Studio/ml/WebcamSnapPanel.tsx'],
-        code: `// Real Perturbation Occlusion Saliency\nfor patch in grid(4x4 | 6x6 | 8x8):\n  masked = fillMeanRgb(rgba, patch)\n  drop   = max(0, baseProb - modelProb(masked))\n// Zero fake blobs — highlights true signal regions`,
-      },
-      {
-        idx: 'CV 02',
-        kicker: 'MODEL RACE · 3 ARCHS',
-        title: 'Logistic, MLP & Decision Tree Race',
-        short: 'Switch vision classifier in Advanced ⌄ with automatic dataset guidance.',
-        desc: 'Extracts 72-dim exposure-normalized RGB + chroma + Sobel edge vectors per 64×64 crop, recommends Logistic on <24 images or Neural Network (MLP) on 24+, and races MLP, Logistic, Decision Tree & Baseline inside Under the hood.',
-        files: ['src/engine/ml/image/imageFeatures.ts', 'src/engine/ml/tabular/models.ts'],
-        code: `// Vision Classifier Architectures\n- Linear / Logistic ★ (<24 imgs, calibrated)\n- Neural Network (MLP) ★ (24+ imgs, non-linear)\n- Decision Tree (interpretable feature splits)\n- Majority Baseline (honest lift reference)`,
-      },
-      {
-        idx: 'CV 03',
-        kicker: 'DETECTION & ANOMALY',
-        title: 'BBox & NMS Lab + Defect Inspector',
-        short: 'Draw labeled boxes, train crop scorer, animate NMS IoU sweeps & live defects.',
-        desc: 'Similarity & Defect compares webcam/uploaded test items against a "Good" reference centroid (Cosine or Euclidean) with auto μ − 2σ cutoff. BBox & NMS Lab lets you draw, label, delete, train a crop scorer, and animate step-by-step NMS suppression.',
-        files: ['src/engine/ml/cv/cvEngine.ts', 'src/components/Studio/ml/CvProView.tsx'],
-        code: `// Exact Geometry & Anomaly Scoring\nIoU:     interArea / unionArea\nNMS:     sort(score desc) -> suppress IoU > thr\nmAP@0.5: precision-recall integration\nDefect:  cosine/L2 vs Good centroid (auto μ - 2σ)`,
-      },
-      {
-        idx: 'CV 04',
-        kicker: 'EDGE & COLOR · LIVE',
-        title: 'Sobel 3×3 / Roberts 2×2 & Palette Lab',
-        short: 'Real-time edge detection, ink/luma metrics & 3–8 color quantization.',
-        desc: 'Runs at live webcam speed with zero external CDN fetches. Switch operators (Sobel 3×3 ★ vs Roberts 2×2), tune threshold live, and inspect dominant RGB palette percentages, edge density, and ink/dark ratios.',
-        files: ['src/engine/ml/cv/cvEngine.ts', 'src/components/Studio/ml/CvProView.tsx'],
-        code: `// Offline Real-Time Frame Analysis\noperator:  Sobel 3x3 (noise-resilient) | Roberts 2x2\nmetrics:   edgeDensity · inkRatio · brightness\nquantize:  stride-sampled top 3–8 hex swatches\nsource:    Live Webcam | Local File Upload`,
-      },
-    ],
-  },
 };
 
 const COMPARE_ROWS: Array<{
@@ -338,11 +250,11 @@ const COMPARE_ROWS: Array<{
   { cat: 'learning', feat: 'Interactive Chart + Steps + Explain + Notebook', ex: [true, 'Built in'], docker: [false, 'Separate tools'], fiddle: [false, 'Raw table only'], tm: [false, 'No SQL'] },
   { cat: 'learning', feat: '130 SQL Challenges, Noir Cases & PvP Duels', ex: [true, 'Integrated'], docker: [false, 'None'], fiddle: [false, 'None'], tm: [false, 'None'] },
   { cat: 'ml', feat: 'Tabular ML + Custom Causal Dataset Builder', ex: [true, '6 algorithms'], docker: [false, 'Manual setup'], fiddle: [false, 'None'], tm: [false, 'No Tabular'] },
-  { cat: 'ml', feat: 'Image, Audio FFT, Body 33-pt & Hand 21-pt', ex: [true, 'Built in'], docker: [false, 'None'], fiddle: [false, 'None'], tm: [true, 'Img/Audio/Pose'] },
+  { cat: 'ml', feat: 'Image, Audio FFT, Body 33-pt & Hand 21-pt', ex: [true, 'MobileNetV3 + FFT'], docker: [false, 'None'], fiddle: [false, 'None'], tm: [true, 'Img/Audio/Pose'] },
+  { cat: 'ml', feat: 'CV Lab (Defect, EfficientDet, Splat 3D, OCR, Cutout)', ex: [true, '6 live tools'], docker: [false, 'None'], fiddle: [false, 'None'], tm: [false, 'None'] },
+  { cat: 'ml', feat: 'NLP Studio (6-way race + SQLite bridge)', ex: [true, '5 presets + SQL'], docker: [false, 'None'], fiddle: [false, 'None'], tm: [false, 'No NLP'] },
   { cat: 'ml', feat: 'Live Epoch NN Graph & Auto-Tune Parameters', ex: [true, 'Worker-streamed'], docker: [false, 'None'], fiddle: [false, 'None'], tm: [false, 'Basic epoch bar'] },
   { cat: 'ml', feat: 'Zero-pickle .ipynb, predict.py & SQLite export', ex: [true, 'Portable JSON'], docker: [false, 'Custom script'], fiddle: [false, 'None'], tm: [false, 'TF.js / Keras'] },
-  { cat: 'ml', feat: 'NLP Studio (9 tasks + Model Race + .ipynb)', ex: [true, 'Live v2.5.0'], docker: [false, 'Manual libs'], fiddle: [false, 'None'], tm: [false, 'None'] },
-  { cat: 'ml', feat: 'CV Pro (Saliency, Defect, BBox/NMS, Edges)', ex: [true, 'Live v2.5.0'], docker: [false, 'Manual libs'], fiddle: [false, 'None'], tm: [false, 'Class only'] },
   { cat: 'speed', feat: 'Multi-dialect (PG / MySQL / SQLite / T-SQL)', ex: [true, 'Auto-transpiled'], docker: [false, 'Single engine'], fiddle: [true, 'Separate tabs'], tm: [false, 'No SQL'] },
 ];
 
@@ -542,7 +454,7 @@ export default function LandingPage() {
 
               <div className="exm-eyebrow">
                 <span className="exm-live-dot" />
-                ExNihilo v2.4.1 · SQL &amp; Visual ML Studio · Local-first WASM
+                ExNihilo v2.6.0 · SQL, Visual ML, CV Lab &amp; NLP Studio · Local-first WASM
               </div>
 
               <h1 className="exm-hero-title">
@@ -642,7 +554,7 @@ export default function LandingPage() {
                   <div className="exm-metric-lbl">PostgreSQL, MySQL, SQLite &amp; T-SQL</div>
                 </div>
                 <div className="exm-metric-card">
-                  <div className="exm-metric-val">436 / 436</div>
+                  <div className="exm-metric-val">426 / 426</div>
                   <div className="exm-metric-lbl">Vitest SQL &amp; ML/Pose/Hand checks passing</div>
                 </div>
               </div>
@@ -1049,7 +961,7 @@ export default function LandingPage() {
                 Open Studio (/) <span className="exm-arrow">→</span>
               </Link>
               <Link href="/download" className="exm-btn exm-btn-secondary exm-btn-lg">
-                Download v2.4.1 (.exe)
+                Download v2.6.0 (.exe)
               </Link>
             </div>
           </section>
@@ -1065,7 +977,7 @@ export default function LandingPage() {
             <p className="exm-sec-sub">{activeArch.sub}</p>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '22px 0 8px' }} role="tablist" aria-label="Architecture tracks">
-              {(['sql', 'ml', 'nlp', 'cv'] as ArchTrack[]).map((t) => (
+              {(['sql', 'ml'] as ArchTrack[]).map((t) => (
                 <button
                   key={t}
                   type="button"

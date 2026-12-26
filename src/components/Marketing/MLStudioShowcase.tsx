@@ -78,16 +78,6 @@ const AUDIO_SPECTRA: Record<AudioSample, { label: string; probs: [number, number
   },
 };
 
-const NLP_TOKENS = [
-  { word: 'This', w: 0.14 },
-  { word: 'studio', w: 0.28 },
-  { word: 'makes', w: 0.34 },
-  { word: 'ML', w: 0.42 },
-  { word: 'effortless', w: 0.96 },
-  { word: '&', w: 0.12 },
-  { word: 'fast!', w: 0.88 },
-];
-
 export function MLStudioShowcase() {
   const [mode, setMode] = useState<MLMode>('tabular');
   const [paused, setPaused] = useState(false);
@@ -149,10 +139,10 @@ export function MLStudioShowcase() {
       <div className="mls-bg-aurora" aria-hidden="true" />
 
       <div className="mls-head">
-        <span className="mls-kicker">NEW IN v2.5.0 · SQL, ML, NLP &amp; CV STUDIO</span>
+        <span className="mls-kicker">EXNIHILO ML STUDIO · TABULAR, VISION, CV LAB &amp; NLP</span>
         <h2 className="mls-title">Train real ML models visually.<br />Zero boilerplate.</h2>
         <p className="mls-sub">
-          Interactive 3-column studio inspired by Teachable Machine — complete with <strong>Auto-Tune</strong>, smoothly expanding live <strong>Neural Network animations</strong>, honest <strong>Under the hood</strong> diagnostics, and zero-pickle <code>.ipynb</code> / <code>predict.py</code> exports.
+          Interactive 3-column studio inspired by Teachable Machine — now with <strong>MobileNetV3 Vision</strong>, 6-tool <strong>CV Lab</strong> (Defect, EfficientDet-Lite0, Edges, Gaussian Splat 2D/3D, OCR → SQLite, Cutout Mask), 6-way <strong>NLP Studio</strong>, smooth <strong>Under the hood</strong> curves, and zero-pickle <code>.ipynb</code> / <code>predict.py</code> exports.
         </p>
       </div>
 
@@ -438,71 +428,12 @@ export function MLStudioShowcase() {
         </div>
       </div>
 
-      {/* Dual Live v2.5.0 Showcase: NLP Studio + Computer Vision Pro */}
-      <div className="mls-roadmap-duo">
-        <div className="mls-nlp-banner">
-          <div className="mls-nlp-copy">
-            <span className="mls-nlp-pill">LIVE IN v2.5.0 · 0 MB OFFLINE</span>
-            <h3>NLP Studio — 9 Real Language Tasks</h3>
-            <p>
-              Sentiment, Intent, Spam, Language, BIO NER (+ custom rules), Topics (K-Means++ halos), Duplicates (live Test + N×N matrix), Keywords (TextRank) &amp; Hybrid Semantic Search — with Logistic, Naive Bayes &amp; Centroid Model Race and .ipynb export.
-            </p>
-          </div>
-          <div className="mls-nlp-viz" aria-label="Animated NLP token attention preview">
-            <div className="mls-tokens">
-              {NLP_TOKENS.map((t, i) => {
-                const pulse = Math.max(t.w, ((tick + i * 2) % 7 === 0 ? 0.85 : t.w));
-                return (
-                  <span
-                    key={t.word}
-                    style={{
-                      background: `rgba(96, 165, 250, ${(0.08 + pulse * 0.42).toFixed(2)})`,
-                      borderColor: `rgba(147, 197, 253, ${(0.22 + pulse * 0.5).toFixed(2)})`,
-                    }}
-                  >
-                    {t.word}
-                  </span>
-                );
-              })}
-            </div>
-            <div className="mls-nlp-out">
-              <span>Predicted Sentiment</span>
-              <strong>Positive · 94%</strong>
-            </div>
-          </div>
-        </div>
-
-        <div className="mls-nlp-banner is-cv">
-          <div className="mls-nlp-copy">
-            <span className="mls-nlp-pill is-cv">LIVE IN v2.5.0 · WEBCAM + UPLOAD</span>
-            <h3>Computer Vision Pro — 4 Live Labs</h3>
-            <p>
-              Multi-class Occlusion Saliency (4×4/6×6/8×8 real patch sweeps), Cosine/Euclidean Defect Inspector, Interactive BBox &amp; NMS Sweep Lab (+ crop scorer), and real-time Sobel/Roberts Edge &amp; Palette Vision.
-            </p>
-          </div>
-          <div className="mls-cv-viz" aria-label="Animated Computer Vision detection and Grad-CAM preview">
-            <div className={`mls-cv-box box-a ${tick % 6 < 3 ? 'is-hot' : ''}`}>
-              <small>person 0.96</small>
-            </div>
-            <div className={`mls-cv-box box-b ${tick % 6 >= 2 ? 'is-hot' : ''}`}>
-              <small>bottle 0.92</small>
-            </div>
-            <div className="mls-cv-heat" aria-hidden="true" />
-            <div className="mls-cv-legend">
-              <span>Grad-CAM</span>
-              <span>IoU 0.84</span>
-              <span>BBox</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <div className="mls-ctas">
         <Link href="/" className="exm-btn exm-btn-primary exm-btn-lg">
           Launch ML Studio (/) <span className="exm-arrow">→</span>
         </Link>
         <Link href="/download" className="exm-btn exm-btn-secondary exm-btn-lg">
-          Download v2.5.0 (.exe)
+          Download v2.6.0 (.exe)
         </Link>
       </div>
     </section>
