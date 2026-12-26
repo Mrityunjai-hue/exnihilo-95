@@ -5289,3 +5289,28 @@ table.ex-nb-ct td.is-null { color: var(--nb-fg-3); font-style: italic; }
   .ex-nb-kpi-strip { gap: 10px; }
   .ex-nb-kpi b { font-size: 17px; }
 }
+
+/* Smooth momentum scrolling & contained overscroll across all desktop Studio panes */
+.ex-tree-scroll,
+.ex-table-scroll,
+.ex-modal-body,
+.ex-chart-list,
+.ex-dropdown-menu,
+.ex-drawer-body,
+.ex-view-scroll,
+.ex-studio-surface,
+.ex-explorer-scroll,
+.ex-problems-list,
+.ex-quickopen-list,
+.ex-market-list,
+.ex-market-detail-scroll,
+.ex-chart-body,
+.ex-explain-shell,
+.ex-settings-nav-scroll,
+.ex-settings-body,
+.ex-nb-cells,
+.ex-nb-focus-body,
+.ex-nb-focus-table-scroll {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
