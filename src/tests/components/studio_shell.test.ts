@@ -68,7 +68,7 @@ describe('ExNihilo Studio Design System Kit & Realistic Age Synthesis', () => {
     expect(findTypeaheadIndex(labels, 0, 'zzz')).toBe(-1);
 
     const modalHtml = renderToStaticMarkup(
-      React.createElement(StudioModal, { isOpen: true, instant: true, title: 'Quick Open', onClose: () => {}, children: 'body' })
+      React.createElement(StudioModal, { isOpen: true, instant: true, title: 'Quick Open', onClose: () => {} }, 'body')
     );
     expect(modalHtml).toContain('is-instant');
   });

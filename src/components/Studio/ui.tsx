@@ -528,7 +528,7 @@ export interface StudioModalProps {
   title: string;
   subtitle?: string;
   onClose: () => void;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   footer?: React.ReactNode;
   width?: number;
   instant?: boolean;
