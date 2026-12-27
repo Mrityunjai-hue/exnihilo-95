@@ -732,11 +732,109 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
             renderRows(visibleDbRows)
           )}
         </div>
+      </div>
 
-        <div className="ex-exp-section-sep">
-          <div className="ex-exp-head">
-            <span className="ex-exp-title">Workspace</span>
-            <div className="ex-exp-actions">
+      {/* VS Code-style bottom-docked collapsible sections */}
+      <div className="ex-sidebar-bottom-dock">
+        <StudioAccordionSection
+          title="History"
+          count={filteredHistory.length}
+          defaultOpen={false}
+          actions={
+            history.length > 0 ? (
+              <button
+                type="button"
+                className="ex-accordion-btn"
+                onClick={onClearHistory}
+                title="Clear unpinned history"
+              >
+                Clear
+              </button>
+            ) : null
+          }
+        >
+          {filteredHistory.length === 0 ? (
+            <div className="ex-sidebar-empty">Executed queries appear here automatically.</div>
+          ) : (
+            <div className="ex-history-list">
+              {filteredHistory.map((h) => (
+                <div key={h.id} className="ex-history-item">
+                  <button
+                    type="button"
+                    className="ex-history-main"
+                    onClick={() => onOpenHistoryQuery(h, false)}
+                    onDoubleClick={() => onOpenHistoryQuery(h, true)}
+                    title={`${h.sql}\n\nClick to load · Double-click to run`}
+                  >
+                    <span className="ex-history-sql">
+                      <span className={`ex-history-dot ${h.ok ? 'ok' : 'err'}`} aria-hidden="true" />
+                      {h.sql.replace(/\s+/g, ' ')}
+                    </span>
+                    <span className="ex-history-meta">
+                      <span>{h.dialect}</span>
+                      <span>·</span>
+                      <span>{h.ok ? `${h.rowCount}r` : 'err'}</span>
+                      <span>·</span>
+                      <span>{relTime(h.executedAt)}</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`ex-history-pin ${h.pinned ? 'is-pinned' : ''}`.trim()}
+                    onClick={() => onTogglePinHistory(h.id)}
+                    aria-label={h.pinned ? 'Unpin query' : 'Pin query'}
+                    title={h.pinned ? 'Unpin' : 'Pin query'}
+                  >
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill={h.pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+                      <path d="M12 17v5" />
+                      <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v1a1 1 0 0 0 1 1 1 1 0 0 1 1 1z" />
+                    </svg>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </StudioAccordionSection>
+
+        <StudioAccordionSection
+          title="Snippets"
+          count={allSnippets.length}
+          defaultOpen={false}
+          actions={
+            proSnippets.length === 0 ? (
+              <button
+                type="button"
+                className="ex-accordion-btn"
+                onClick={onOpenMarketplaceSnippets}
+                title="Browse SQL Power Snippets in Marketplace"
+              >
+                + Pack
+              </button>
+            ) : null
+          }
+        >
+          <div className="ex-history-list">
+            {allSnippets.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className="ex-snippet-item"
+                onClick={() => onOpenSnippet(s.sql, `${s.name.slice(0, 22).replace(/\s+/g, '_').toLowerCase()}.sql`)}
+                title={s.sql}
+              >
+                <span className="ex-snippet-name">{s.name}</span>
+                <span className="ex-snippet-tag">{s.tag}</span>
+              </button>
+            ))}
+          </div>
+        </StudioAccordionSection>
+
+        <StudioAccordionSection
+          title="Workspace"
+          count={fsEntries.length}
+          defaultOpen={false}
+          actions={
+            <>
               <button
                 type="button"
                 className="ex-exp-icon-btn"
@@ -744,7 +842,7 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
                 aria-label="New file"
                 title="New File"
               >
-                <NewFileIcon size={13} />
+                <NewFileIcon size={12} />
               </button>
               <button
                 type="button"
@@ -753,10 +851,11 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
                 aria-label="New folder"
                 title="New Folder"
               >
-                <NewFolderIcon size={13} />
+                <NewFolderIcon size={12} />
               </button>
-            </div>
-          </div>
+            </>
+          }
+        >
           <div
             className={`ex-dtree ${osDropActive ? 'is-drop-target' : ''}`}
             role="tree"
@@ -768,109 +867,15 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
             onDrop={(e) => void handleDropMove(e, '/')}
           >
             {visibleWsRows.length === 0 ? (
-              <div className="ex-sidebar-empty">
-                {filter.trim() ? 'No matching files.' : 'Create or drop .sql, .py, .ipynb, or .csv files here.'}
+              <div className="ex-ws-drop-hint">
+                <UploadIcon size={12} />
+                <span>{filter.trim() ? 'No matching files' : 'Drop files or click + to add'}</span>
               </div>
             ) : (
               renderRows(visibleWsRows)
             )}
           </div>
-        </div>
-
-        <div className="ex-exp-section-sep">
-          <StudioAccordionSection
-            title="History"
-            count={filteredHistory.length}
-            defaultOpen={false}
-            actions={
-              history.length > 0 ? (
-                <button
-                  type="button"
-                  className="ex-accordion-btn"
-                  onClick={onClearHistory}
-                  title="Clear unpinned history"
-                >
-                  Clear
-                </button>
-              ) : null
-            }
-          >
-            {filteredHistory.length === 0 ? (
-              <div className="ex-sidebar-empty">Executed queries appear here automatically.</div>
-            ) : (
-              <div className="ex-history-list">
-                {filteredHistory.map((h) => (
-                  <div key={h.id} className="ex-history-item">
-                    <button
-                      type="button"
-                      className="ex-history-main"
-                      onClick={() => onOpenHistoryQuery(h, false)}
-                      onDoubleClick={() => onOpenHistoryQuery(h, true)}
-                      title={`${h.sql}\n\nClick to load · Double-click to run`}
-                    >
-                      <span className="ex-history-sql">
-                        <span className={`ex-history-dot ${h.ok ? 'ok' : 'err'}`} aria-hidden="true" />
-                        {h.sql.replace(/\s+/g, ' ')}
-                      </span>
-                      <span className="ex-history-meta">
-                        <span>{h.dialect}</span>
-                        <span>·</span>
-                        <span>{h.ok ? `${h.rowCount}r` : 'err'}</span>
-                        <span>·</span>
-                        <span>{relTime(h.executedAt)}</span>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`ex-history-pin ${h.pinned ? 'is-pinned' : ''}`.trim()}
-                      onClick={() => onTogglePinHistory(h.id)}
-                      aria-label={h.pinned ? 'Unpin query' : 'Pin query'}
-                      title={h.pinned ? 'Unpin' : 'Pin query'}
-                    >
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill={h.pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
-                        <path d="M12 17v5" />
-                        <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v1a1 1 0 0 0 1 1 1 1 0 0 1 1 1z" />
-                      </svg>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </StudioAccordionSection>
-
-          <StudioAccordionSection
-            title="Snippets"
-            count={allSnippets.length}
-            defaultOpen={false}
-            actions={
-              proSnippets.length === 0 ? (
-                <button
-                  type="button"
-                  className="ex-accordion-btn"
-                  onClick={onOpenMarketplaceSnippets}
-                  title="Browse SQL Power Snippets in Marketplace"
-                >
-                  + Pack
-                </button>
-              ) : null
-            }
-          >
-            <div className="ex-history-list">
-              {allSnippets.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className="ex-snippet-item"
-                  onClick={() => onOpenSnippet(s.sql, `${s.name.slice(0, 22).replace(/\s+/g, '_').toLowerCase()}.sql`)}
-                  title={s.sql}
-                >
-                  <span className="ex-snippet-name">{s.name}</span>
-                  <span className="ex-snippet-tag">{s.tag}</span>
-                </button>
-              ))}
-            </div>
-          </StudioAccordionSection>
-        </div>
+        </StudioAccordionSection>
       </div>
 
       {erdEnabled && (

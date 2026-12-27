@@ -53,8 +53,8 @@
 
 /* ── Flagship Theme Tokens (Exact Match to Approved Preview) ── */
 .ex-m-shell {
-  --m-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
-  --m-mono: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, Consolas, monospace;
+  --m-sans: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+  --m-mono: var(--font-mono), 'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, Consolas, monospace;
   font-family: var(--m-sans);
   background: var(--m-bg);
   color: var(--m-ink);
@@ -472,3 +472,1103 @@ html[data-safe-mode="true"] .ex-orbit-cw,
 html[data-safe-mode="true"] .ex-orbit-ccw,
 html[data-safe-mode="true"] .ex-node-pulse,
 html[data-safe-mode="true"] .ex-eq-bars i { animation: none !important; }
+
+/* ── Unified Living Observatory Backdrop (ONE scene smoothly transforms Night <-> Golden Dawn!) ── */
+.ex-obs-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: #030b2f;
+  transition: background-color 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ex-obs-backdrop.is-light {
+  /* Harmonious crisp dawn sky matching the lavender-blue clouds seamlessly */
+  background: #9fc2e6;
+}
+
+.ex-obs-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("/mobile/observatory-night.webp");
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center bottom;
+  image-rendering: auto;
+  mask-image: linear-gradient(transparent 34%, #000 50%);
+  -webkit-mask-image: linear-gradient(transparent 34%, #000 50%);
+  filter: brightness(1) saturate(1) contrast(1) sepia(0);
+  transition: filter 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Same exact observatory seamlessly re-lit into crisp golden-hour dawn (zero milky washout!) */
+.ex-obs-backdrop.is-light .ex-obs-art {
+  filter: brightness(1.42) saturate(1.12) contrast(1.04) sepia(0.08);
+}
+
+.ex-obs-daywash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(165, 200, 238, 0.48) 0%,
+    rgba(218, 212, 236, 0.3) 44%,
+    rgba(253, 224, 155, 0.16) 72%,
+    rgba(255, 248, 220, 0.08) 100%
+  );
+  mix-blend-mode: screen;
+  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ex-obs-backdrop.is-light .ex-obs-daywash {
+  opacity: 1;
+}
+
+/* Interactive glowing Moon (Night) <-> Sun (Dawn) sky toggle — sits at z-index 60 above launchpad */
+.ex-obs-celestial {
+  appearance: none;
+  position: absolute;
+  top: calc(78px + env(safe-area-inset-top, 0px));
+  left: 20px;
+  z-index: 60;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ex-obs-celestial:active {
+  transform: scale(0.9);
+}
+
+.ex-obs-moon,
+.ex-obs-sun {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ex-obs-celestial.is-night .ex-obs-moon {
+  opacity: 1;
+  transform: translateY(0) rotate(0deg) scale(1);
+  filter: drop-shadow(0 0 12px rgba(224, 242, 254, 0.72));
+}
+
+.ex-obs-celestial.is-night .ex-obs-sun {
+  opacity: 0;
+  transform: translateY(18px) rotate(-65deg) scale(0.45);
+}
+
+.ex-obs-celestial.is-day .ex-obs-moon {
+  opacity: 0;
+  transform: translateY(18px) rotate(55deg) scale(0.45);
+}
+
+.ex-obs-celestial.is-day .ex-obs-sun {
+  opacity: 1;
+  transform: translateY(0) rotate(0deg) scale(1);
+}
+
+/* Luminous atmospheric solar orb (replaces chunky stick-ray weather icon!) */
+@keyframes exSunBreathe {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+
+.ex-obs-sun-corona {
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 252, 232, 0.92) 0%,
+    rgba(254, 240, 138, 0.56) 28%,
+    rgba(253, 186, 116, 0.22) 56%,
+    rgba(253, 186, 116, 0) 78%
+  );
+  animation: exSunBreathe 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.ex-obs-sun-core {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 38% 36%,
+    #ffffff 0%,
+    #fef9c3 48%,
+    #fcd34d 86%,
+    #f59e0b 100%
+  );
+  box-shadow:
+    0 0 14px rgba(254, 240, 138, 0.95),
+    0 0 32px rgba(251, 191, 36, 0.52);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ex-obs-sun-corona {
+    animation: none !important;
+  }
+}
+
+.ex-obs-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+@keyframes exUfoHover {
+  0%, 100% { transform: translate(-50%, 0px) rotate(-1.5deg); }
+  50% { transform: translate(-50%, -6px) rotate(1.5deg); }
+}
+
+@keyframes exUfoZip {
+  0% { transform: translate(-50%, 0px) rotate(-4deg) scale(1); opacity: 1; }
+  35% { transform: translate(-220%, -18px) rotate(-14deg) scale(0.92); opacity: 0.9; }
+  65% { transform: translate(160%, -10px) rotate(10deg) scale(0.92); opacity: 0; }
+  100% { transform: translate(-50%, 0px) rotate(-1.5deg) scale(1); opacity: 1; }
+}
+
+@keyframes exUfoSpark {
+  0%, 100% { opacity: 0.2; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.ex-obs-ufo {
+  position: absolute;
+  left: 50%;
+  top: calc(96px + env(safe-area-inset-top, 0px));
+  width: 96px;
+  height: 50px;
+  transform: translate(-50%, 0);
+  pointer-events: none;
+  z-index: 1;
+  animation: exUfoHover 3.4s ease-in-out infinite;
+  filter: drop-shadow(0 6px 14px rgba(56, 189, 248, 0.28));
+}
+
+.ex-obs-backdrop.is-light .ex-obs-ufo {
+  filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.16));
+}
+
+.ex-obs-ufo.is-quiet {
+  animation: none;
+}
+
+.ex-obs-ufo.is-zip {
+  animation: exUfoZip 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ex-obs-ufo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+}
+
+.ex-obs-spark {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: #fde047;
+  clip-path: polygon(40% 0, 60% 0, 60% 40%, 100% 40%, 100% 60%, 60% 60%, 60% 100%, 40% 100%, 40% 60%, 0 60%, 0 40%, 40% 40%);
+  animation: exUfoSpark 2.2s ease-in-out infinite;
+}
+
+.ex-obs-backdrop.is-light .ex-obs-spark {
+  opacity: 0 !important;
+  animation: none !important;
+}
+
+.ex-obs-spark.s1 { top: -2px; left: -6px; animation-delay: 0s; }
+.ex-obs-spark.s2 { top: 4px; right: -8px; width: 5px; height: 5px; animation-delay: 0.7s; }
+.ex-obs-spark.s3 { top: -8px; left: 52%; width: 5px; height: 5px; animation-delay: 1.3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ex-obs-ufo,
+  .ex-obs-spark {
+    animation: none !important;
+  }
+}
+
+/* Clean Launchpad Top Bar matching approved mockup */
+.ex-m-lp-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  height: calc(52px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 16px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.ex-m-lp-brand {
+  appearance: none;
+  pointer-events: auto;
+  border: 0;
+  background: transparent;
+  padding: 6px 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--m-sans) !important;
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #f8fafc;
+  cursor: pointer;
+}
+
+.ex-m-lp-topbar.is-light .ex-m-lp-brand {
+  color: #0f172a;
+}
+
+.ex-m-lp-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.ex-m-lp-icon-btn {
+  appearance: none;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: rgba(241, 245, 249, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.ex-m-lp-icon-btn:active {
+  transform: scale(0.92);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ex-m-lp-topbar.is-light .ex-m-lp-icon-btn {
+  color: #1e293b;
+}
+
+.ex-m-lp-topbar.is-light .ex-m-lp-icon-btn svg {
+  filter: drop-shadow(0 0 0.8px rgba(15, 23, 42, 0.3));
+}
+
+.ex-m-lp-topbar.is-light .ex-m-lp-icon-btn[data-testid="mobile-cdo-toggle"] svg {
+  filter: brightness(0.68) saturate(1.4) contrast(1.2);
+}
+
+/* FreeAI-exact high-contrast header action pill ("Tables") */
+.ex-m-lp-cta-pill {
+  appearance: none;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 0;
+  background: #e9edf3;
+  color: #0b1120;
+  font-family: var(--m-sans) !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 0.5s ease, color 0.5s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ex-m-lp-cta-pill:active {
+  transform: scale(0.95);
+}
+
+.ex-m-lp-topbar.is-light .ex-m-lp-cta-pill {
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+.ex-m-lp-topbar.is-light .ex-m-lp-icon-btn:active {
+  background: rgba(15, 23, 42, 0.08);
+}
+
+/* Launchpad Hero (State A) — generous open sky above headline & composer */
+.ex-m-launchpad {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: calc(194px + env(safe-area-inset-top, 0px)) 18px 24px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  -webkit-overflow-scrolling: touch;
+  font-family: var(--m-sans) !important;
+}
+
+.ex-m-lp-inner {
+  width: 100%;
+  max-width: 386px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.ex-m-lp-hero {
+  text-align: center;
+  max-width: 344px;
+}
+
+html[data-theme] .ex-m-launchpad .ex-m-lp-hero h1,
+.ex-m-lp-hero h1 {
+  margin: 0;
+  font-family: var(--m-sans) !important;
+  font-size: clamp(2.18rem, 9.8vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  color: #f8fafc !important;
+  text-shadow: 0 2px 24px rgba(3, 11, 47, 0.55) !important;
+}
+
+html[data-theme] .ex-m-launchpad.is-light .ex-m-lp-hero h1,
+.ex-m-launchpad.is-light .ex-m-lp-hero h1 {
+  color: #0f172a !important;
+  text-shadow: 0 1px 14px rgba(255, 255, 255, 0.65) !important;
+}
+
+.ex-m-lp-hero p {
+  margin: 12px 0 0;
+  font-family: var(--m-sans) !important;
+  font-size: 14.5px;
+  font-weight: 450;
+  line-height: 1.5;
+  color: rgba(241, 245, 249, 0.92);
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-hero p {
+  color: #1e293b;
+}
+
+.ex-m-lp-under-wrap {
+  position: relative;
+  display: inline-block;
+  font-weight: 500;
+}
+
+@keyframes exUnderlineShimmer {
+  0% { background-position: -120% 0; }
+  100% { background-position: 220% 0; }
+}
+
+.ex-m-lp-glow-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(245, 158, 11, 0.7) 0%,
+    #fbbf24 32%,
+    #fef08a 50%,
+    #fbbf24 68%,
+    rgba(245, 158, 11, 0.7) 100%
+  );
+  background-size: 220% 100%;
+  box-shadow:
+    0 0 8px rgba(251, 191, 36, 0.8),
+    0 0 18px rgba(245, 158, 11, 0.42);
+  animation: exUnderlineShimmer 3.6s linear infinite;
+  pointer-events: none;
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-glow-line {
+  background: linear-gradient(
+    90deg,
+    rgba(217, 119, 6, 0.85) 0%,
+    #f59e0b 32%,
+    #fde047 50%,
+    #f59e0b 68%,
+    rgba(217, 119, 6, 0.85) 100%
+  );
+  background-size: 220% 100%;
+  box-shadow:
+    0 0 8px rgba(245, 158, 11, 0.7),
+    0 0 16px rgba(217, 119, 6, 0.36);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ex-m-lp-glow-line {
+    animation: none !important;
+  }
+}
+
+/* Flagship Double-Ring Glass Launchpad Composer + Alive Spinning AI Aurora Border */
+@property --ex-ai-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes exAiBorderSpin {
+  to {
+    --ex-ai-angle: 360deg;
+  }
+}
+
+.ex-m-lp-composer {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  border-radius: 22px;
+  padding: 15px 14px 12px 16px;
+  background: rgba(15, 22, 48, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  box-shadow: 0 0 0 4px rgba(148, 163, 184, 0.08), 0 18px 42px rgba(2, 6, 23, 0.44);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  view-transition-name: ex-mobile-chat;
+  transition: border-color 320ms ease, box-shadow 360ms ease, background-color 0.5s ease;
+}
+
+/* Crisp rotating conic-gradient glowing border ring */
+.ex-m-lp-composer::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 23px;
+  padding: 1.8px;
+  background: conic-gradient(
+    from var(--ex-ai-angle),
+    #a855f7 0deg,
+    #38bdf8 95deg,
+    #818cf8 185deg,
+    #ec4899 275deg,
+    #a855f7 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 320ms ease;
+}
+
+/* Ambient breathing aurora halo radiating softly outward from the spinning ring */
+.ex-m-lp-composer::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 26px;
+  background: conic-gradient(
+    from var(--ex-ai-angle),
+    rgba(168, 85, 247, 0.52) 0deg,
+    rgba(56, 189, 248, 0.46) 110deg,
+    rgba(129, 140, 248, 0.44) 210deg,
+    rgba(236, 72, 153, 0.4) 300deg,
+    rgba(168, 85, 247, 0.52) 360deg
+  );
+  filter: blur(16px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+  transition: opacity 380ms ease;
+}
+
+.ex-m-lp-composer > * {
+  position: relative;
+  z-index: 1;
+}
+
+.ex-m-lp-composer.is-ai {
+  border-color: transparent;
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.48);
+}
+
+.ex-m-lp-composer.is-ai::before {
+  opacity: 1;
+  animation: exAiBorderSpin 3.4s linear infinite;
+}
+
+.ex-m-lp-composer.is-ai::after {
+  opacity: 0.72;
+  animation: exAiBorderSpin 3.4s linear infinite;
+}
+
+.ex-m-lp-composer.is-ai .ex-m-lp-send:not(:disabled) {
+  background: linear-gradient(135deg, #c4b5fd 0%, #818cf8 100%);
+  color: #0b1120;
+  box-shadow: 0 0 14px rgba(139, 92, 246, 0.45);
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-composer {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.42), 0 14px 34px rgba(30, 41, 72, 0.14);
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-composer.is-ai {
+  border-color: transparent;
+  box-shadow: 0 14px 34px rgba(30, 41, 72, 0.14);
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-composer.is-ai::after {
+  opacity: 0.52;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ex-m-lp-composer.is-ai::before,
+  .ex-m-lp-composer.is-ai::after {
+    animation: none !important;
+  }
+}
+
+.ex-m-lp-composer textarea {
+  width: 100%;
+  min-height: 48px;
+  max-height: 132px;
+  padding: 0 !important;
+  font-size: 16px !important;
+  line-height: 1.48;
+  color: #f8fafc !important;
+  resize: none;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.32) transparent;
+}
+
+.ex-m-lp-composer textarea::-webkit-scrollbar,
+.ex-m-chat-frame ::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.ex-m-lp-composer textarea::-webkit-scrollbar-thumb,
+.ex-m-chat-frame ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.32);
+  border-radius: 999px;
+}
+
+.ex-m-lp-composer textarea::-webkit-scrollbar-track,
+.ex-m-chat-frame ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ex-m-chat-frame * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+}
+
+.ex-m-lp-composer textarea::placeholder {
+  color: rgba(203, 213, 225, 0.62) !important;
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-composer textarea {
+  color: #0f172a !important;
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-composer textarea::placeholder {
+  color: rgba(71, 85, 105, 0.62) !important;
+}
+
+.ex-m-lp-composer textarea.is-sql {
+  font-family: var(--m-mono) !important;
+  font-size: 14px !important;
+}
+
+@media (max-width: 640px) {
+  .ex-m-lp-composer textarea.is-sql {
+    /* Maintain 16px floor on iOS Safari to prevent focus auto-zoom */
+    font-size: 16px !important;
+  }
+}
+
+.ex-m-lp-cfoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ex-m-lp-cfoot-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Real unmistakable sliding [ SQL | AI ] toggle */
+.ex-m-lp-seg {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  height: 30px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgba(2, 6, 23, 0.42);
+  box-sizing: border-box;
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-seg {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.ex-m-lp-seg-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  height: calc(100% - 4px);
+  border-radius: 999px;
+  background: #e2e8f0;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 0.4s ease;
+  pointer-events: none;
+}
+
+.ex-m-lp-seg.is-ai .ex-m-lp-seg-knob {
+  transform: translateX(100%);
+  background: #c4b5fd;
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-seg-knob {
+  background: #0f172a;
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-seg.is-ai .ex-m-lp-seg-knob {
+  background: #6d28d9;
+}
+
+.ex-m-lp-seg button {
+  position: relative;
+  z-index: 1;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0 11px;
+  height: 100%;
+  font-family: var(--m-sans) !important;
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1;
+  color: rgba(226, 232, 240, 0.72);
+  cursor: pointer;
+  transition: color 180ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ex-m-lp-seg button[aria-pressed="true"] {
+  color: #0b1120;
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-seg button {
+  color: #475569;
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-seg button[aria-pressed="true"] {
+  color: #ffffff;
+}
+
+.ex-m-lp-dialect {
+  appearance: none;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-family: var(--m-sans) !important;
+  font-size: 11.5px;
+  font-weight: 550;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ex-m-lp-dialect svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-dialect {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: #f1f5f9;
+  color: #1e293b;
+}
+
+html[data-theme] .ex-m-launchpad a.ex-m-lp-gh,
+.ex-m-lp-gh {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(226, 232, 240, 0.9) !important;
+  transition: transform 120ms ease, color 0.4s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-theme] .ex-m-launchpad a.ex-m-lp-gh svg {
+  fill: currentColor !important;
+  color: inherit !important;
+}
+
+.ex-m-lp-gh:active {
+  transform: scale(0.92);
+}
+
+html[data-theme] .ex-m-launchpad.is-light a.ex-m-lp-gh,
+.ex-m-launchpad.is-light .ex-m-lp-gh {
+  color: #334155 !important;
+}
+
+.ex-m-lp-mode {
+  appearance: none;
+  height: 31px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f1f5f9;
+  font-family: var(--m-sans) !important;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color 0.5s ease, color 0.5s ease, border-color 0.5s ease;
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-mode {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.ex-m-lp-send {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  background: #f8fafc;
+  color: #0b1120;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(248, 250, 252, 0.22);
+  transition: transform 120ms ease, opacity 140ms ease;
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-send {
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+}
+
+.ex-m-lp-send:disabled {
+  opacity: 0.42;
+  cursor: default;
+  box-shadow: none;
+}
+
+.ex-m-lp-send:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+/* 2x2 Quick-Start Pills (optically aligned 15px vector SVGs, uniform stroke rhythm) */
+.ex-m-lp-pills {
+  width: 100%;
+  max-width: 344px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.ex-m-lp-pills button {
+  appearance: none;
+  height: 37px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 232, 240, 0.18);
+  background: rgba(12, 18, 40, 0.76);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 4px 12px rgba(2, 6, 23, 0.26);
+  color: #f8fafc;
+  font-family: var(--m-sans) !important;
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms ease, border-color 140ms ease, background-color 0.45s ease, box-shadow 0.45s ease;
+}
+
+.ex-m-lp-pills button:active {
+  transform: scale(0.96);
+}
+
+.ex-m-lp-pills button svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+.ex-m-lp-pills button span {
+  display: block;
+  line-height: 1;
+  transform: translateY(0.5px);
+}
+
+.ex-m-lp-pills .ico-flights { color: #60a5fa; }
+.ex-m-lp-pills .ico-join { color: #fbbf24; }
+.ex-m-lp-pills .ico-ai { color: #a78bfa; }
+.ex-m-lp-pills .ico-duck { color: #34d399; }
+
+/* Frosted glass pills in Dawn Mode (never stark flat opaque stickers over clouds!) */
+.ex-m-launchpad.is-light .ex-m-lp-pills button {
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.64);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 4px 16px rgba(30, 41, 72, 0.14);
+  color: #0f172a;
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-pills .ico-flights { color: #2563eb; }
+.ex-m-launchpad.is-light .ex-m-lp-pills .ico-join { color: #d97706; }
+.ex-m-launchpad.is-light .ex-m-lp-pills .ico-ai { color: #7c3aed; }
+.ex-m-launchpad.is-light .ex-m-lp-pills .ico-duck { color: #059669; }
+
+/* Framed Morph Message Workbench (State B — solid opaque panel, zero heavy blur!) */
+.ex-m-chat-frame {
+  position: relative;
+  z-index: 5;
+  flex: 1;
+  min-height: 0;
+  margin: calc(52px + env(safe-area-inset-top, 0px)) 10px 8px;
+  border-radius: 20px;
+  background: var(--m-bg);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06), 0 20px 50px rgba(2, 6, 23, 0.45);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  view-transition-name: ex-mobile-chat;
+}
+
+.ex-m-chat-frame.is-light {
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.42), 0 18px 40px rgba(15, 23, 42, 0.16);
+}
+
+.ex-m-chat-head {
+  height: 48px;
+  flex-shrink: 0;
+  padding: 0 6px 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--m-hair);
+  background: var(--m-elev);
+}
+
+.ex-m-chat-head-l,
+.ex-m-chat-head-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.ex-m-chat-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--m-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ex-m-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: #10b981;
+}
+
+.ex-m-live-pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ex-m-live-pill.is-warn {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.3);
+  color: #d97706;
+}
+
+.ex-m-live-pill.is-err {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #ef4444;
+}
+
+.ex-m-chat-dialect {
+  appearance: none;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--m-hair-strong);
+  background: var(--m-soft);
+  color: var(--m-ink-2);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Accessible 40x40 touch target close button (upgraded from 28px!) */
+.ex-m-chat-close {
+  appearance: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--m-ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ex-m-chat-close:active {
+  background: var(--m-soft);
+  color: var(--m-ink);
+}
+
+/* Shared View-Transition Morph (Silky Bidirectional Spring-Curve Launchpad <-> Fullscreen Chat) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.36s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-group(ex-mobile-chat) {
+  animation-duration: 0.52s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  border-radius: 22px;
+  overflow: clip;
+}
+
+::view-transition-old(ex-mobile-chat) {
+  animation-duration: 0.22s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  height: 100%;
+  object-fit: cover;
+}
+
+::view-transition-new(ex-mobile-chat) {
+  animation-duration: 0.38s;
+  animation-delay: 0.06s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  height: 100%;
+  object-fit: cover;
+}
+
+@keyframes exChatCardEnter {
+  from { opacity: 0.72; transform: translateY(20px) scale(0.965); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.ex-m-chat-frame {
+  animation: exChatCardEnter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ex-m-chat-frame {
+    animation: none !important;
+  }
+  ::view-transition-group(ex-mobile-chat),
+  ::view-transition-old(ex-mobile-chat),
+  ::view-transition-new(ex-mobile-chat),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}

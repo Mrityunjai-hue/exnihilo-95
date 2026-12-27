@@ -264,11 +264,20 @@
   gap: 6px;
   font-size: 11px;
   line-height: 1.35;
-  color: var(--ex-text-secondary, #a1a6b3);
+  color: var(--ex-text-secondary, #a1a6b3) !important;
   cursor: pointer;
 }
-.cdo-panel.is-light .cdo-check { color: #374151; }
-.cdo-check input { margin-top: 2px; accent-color: #eab308; }
+.cdo-panel.is-light .cdo-check,
+html[data-theme] .cdo-panel.is-light label.cdo-check {
+  color: #374151 !important;
+}
+.cdo-panel.is-light label.cdo-check strong {
+  color: #111827 !important;
+}
+.cdo-panel:not(.is-light) label.cdo-check strong {
+  color: var(--ex-text-primary, #f3f4f6) !important;
+}
+.cdo-check input { margin-top: 2px; accent-color: #eab308; flex-shrink: 0; }
 
 .cdo-btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .cdo-btn {
@@ -439,7 +448,8 @@ html[data-theme] .ex-m-shell .cdo-panel.is-light .cdo-search,
   opacity: 0;
   transform: translateY(-6px) scale(0.95);
   pointer-events: none;
-  transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1), transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  visibility: hidden;
+  transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1), transform 200ms cubic-bezier(0.23, 1, 0.32, 1), visibility 200ms linear;
   -webkit-tap-highlight-color: transparent;
 }
 .cdo-m-toast.is-light {
@@ -450,6 +460,7 @@ html[data-theme] .ex-m-shell .cdo-panel.is-light .cdo-search,
 }
 .cdo-m-toast.is-visible {
   opacity: 1;
+  visibility: visible;
   transform: translateY(0) scale(1);
   pointer-events: auto;
 }

@@ -40,7 +40,7 @@ describe('Dynamic Explorer & Catalog Introspection', () => {
     const defaultSchema = tree.find((n) => n.label === 'default');
     expect(defaultSchema?.children?.some((c) => c.kind === 'view_group' && c.count === 1)).toBe(true);
     expect(defaultSchema?.children?.some((c) => c.kind === 'routine_group' && c.count === 1)).toBe(true);
-    expect(defaultSchema?.children?.some((c) => c.kind === 'extension_group' && c.count === 1)).toBe(true);
+    expect(defaultSchema?.children?.some((c) => c.kind === 'extension_group')).toBe(false);
 
     // Analytics has zero views/routines, so empty groups stay hidden by default
     const analytics = tree.find((n) => n.label === 'analytics');

@@ -363,7 +363,7 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   const installedExtensions = useMemo(
     () =>
       EXTENSION_CATALOG
-        .filter((ext) => extStore.state.installed[ext.id]?.enabled)
+        .filter((ext) => ext.category !== 'themes' && extStore.state.installed[ext.id]?.enabled)
         .map((ext) => ({ id: ext.id, name: ext.name, version: ext.version, category: ext.category })),
     [extStore.state.installed]
   );

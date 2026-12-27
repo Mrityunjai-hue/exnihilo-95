@@ -2876,15 +2876,15 @@ html[data-desktop-app="1"] .ex-studio {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 4px 6px;
+  padding: 2px 4px 6px;
   gap: 6px;
   flex-shrink: 0;
 }
 
 .ex-exp-title {
   font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--ex-text-muted);
 }
@@ -3016,7 +3016,7 @@ html[data-desktop-app="1"] .ex-studio {
 }
 
 .ex-dtree-row.is-schema .ex-dtree-icon {
-  color: var(--ex-info);
+  color: var(--ex-text-secondary);
 }
 
 .ex-dtree-row.is-schema {
@@ -3088,9 +3088,38 @@ html[data-desktop-app="1"] .ex-studio {
 }
 
 .ex-exp-section-sep {
-  margin-top: 8px;
-  padding-top: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
   border-top: 1px solid var(--ex-border-subtle);
+}
+
+/* VS Code-style bottom-docked collapsible accordions pinned above Visual ERD footer */
+.ex-sidebar-bottom-dock {
+  flex-shrink: 0;
+  margin-top: auto;
+  border-top: 1px solid var(--ex-border-subtle);
+  padding-top: 4px;
+  max-height: 46%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.ex-sidebar-bottom-dock .ex-accordion + .ex-accordion {
+  border-top: 1px solid var(--ex-border-subtle);
+}
+
+.ex-ws-drop-hint {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 10px;
+  margin: 2px 2px 0;
+  border-radius: 6px;
+  border: 1px dashed var(--ex-border-strong);
+  font-size: 11.5px;
+  color: var(--ex-text-muted);
+  user-select: none;
 }
 
 .ex-exp-create-pop {
@@ -3184,16 +3213,25 @@ html[data-desktop-app="1"] .ex-studio {
 }
 
 .ex-accordion-count {
-  font-weight: 500;
+  font-weight: 400;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
-  opacity: 0.72;
+  color: var(--ex-text-muted);
+}
+
+.ex-accordion-count::before {
+  content: '(';
+}
+
+.ex-accordion-count::after {
+  content: ')';
 }
 
 .ex-accordion-btn {
   appearance: none;
   border: none;
   background: transparent;
-  color: var(--ex-info);
+  color: var(--ex-text-muted);
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
@@ -3203,6 +3241,7 @@ html[data-desktop-app="1"] .ex-studio {
 
 .ex-accordion-btn:hover {
   background: var(--ex-bg-hover);
+  color: var(--ex-text-primary);
 }
 
 .ex-accordion-body {

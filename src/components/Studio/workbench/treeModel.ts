@@ -151,7 +151,7 @@ export interface BuildDatabaseTreeOptions {
 
 export function buildDatabaseTree(
   snapshot: CatalogSnapshotDTO,
-  installedExtensions: ExtensionSummaryItem[] = [],
+  _installedExtensions: ExtensionSummaryItem[] = [],
   options: BuildDatabaseTreeOptions = {}
 ): ExplorerNode[] {
   const showEmpty = Boolean(options.showEmptyGroups);
@@ -238,26 +238,6 @@ export function buildDatabaseTree(
         payload: { dbName: db },
       });
     }
-    if (dbKey === 'default' && (installedExtensions.length > 0 || showEmpty)) {
-      schemaChildren.push({
-        id: `db:${db}/extensions`,
-        kind: 'extension_group',
-        label: 'extensions',
-        count: installedExtensions.length,
-        children: installedExtensions
-          .slice()
-          .sort((a, b) => a.name.localeCompare(b.name))
-          .map((ext) => ({
-            id: `ext:${ext.id}`,
-            kind: 'extension' as const,
-            label: ext.name,
-            meta: `v${ext.version}`,
-            title: `${ext.name} (${ext.category})`,
-            payload: ext,
-          })),
-      });
-    }
-
     return {
       id: `db:${db}`,
       kind: 'schema',

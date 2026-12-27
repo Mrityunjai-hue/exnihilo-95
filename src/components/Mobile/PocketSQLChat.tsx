@@ -13,7 +13,8 @@
 
 'use client';
 
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { flushSync } from 'react-dom';
 import '../../styles/mobileFlow.css';
 import type { Dialect } from '../../engine/parser';
 import type { ExecutionSuccess } from '../../engine/executor';
@@ -79,6 +80,13 @@ import {
   saveChatHistory,
 } from '../../utils/chatHistoryStorage';
 import { DEFAULT_STUDIO_SQL } from '../../utils/workbenchStorage';
+import {
+  MobileLiveCanvas,
+  loadMobileSceneMode,
+  saveMobileSceneMode,
+  type MobileLiveCanvasHandle,
+  type MobileSceneMode,
+} from './MobileLiveCanvas';
 import { DebuggingDuckOverlay } from '../Studio/cdo/DebuggingDuckOverlay';
 import { DuckAvatar } from '../Studio/cdo/DuckAvatar';
 import { subscribeCdoFindings } from '../../engine/cdo/cdoBus';
@@ -283,8 +291,12 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
 
   // Tab, Sheet & Mode Navigation
   const [activeTab, setActiveTab] = useState<MobileTabId>('chat');
+  const [showLaunchpad, setShowLaunchpad] = useState<boolean>(true);
+  const [sceneMode, setSceneMode] = useState<MobileSceneMode>(() => loadMobileSceneMode());
+  const [sqlPulseNonce, setSqlPulseNonce] = useState(0);
+  const liveCanvasRef = useRef<MobileLiveCanvasHandle>(null);
   const [composerMode, setComposerMode] = useState<'sql' | 'ai'>('sql');
-  const [sqlDraft, setSqlDraft] = useState(DEFAULT_STUDIO_SQL);
+  const [sqlDraft, setSqlDraft] = useState('SELECT * FROM flights LIMIT 5;');
   const [aiDraft, setAiDraft] = useState('');
   const [selectedText, setSelectedText] = useState('');
 
@@ -733,12 +745,39 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
     }
   };
 
+  const switchLaunchpad = useCallback((nextShow: boolean) => {
+    if (nextShow) {
+      // Keep the Launchpad composer warm & immediately runnable with a crisp starter query
+      setSqlDraft((prev) => (prev.trim() ? prev : 'SELECT * FROM flights LIMIT 5;'));
+    }
+    if (typeof document !== 'undefined') {
+      const docWithVt = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (docWithVt.startViewTransition && !reduced) {
+        try {
+          docWithVt.startViewTransition(() => {
+            flushSync(() => {
+              setShowLaunchpad(nextShow);
+            });
+          });
+          return;
+        } catch {
+          // Graceful fallback if a view transition is interrupted
+        }
+      }
+    }
+    setShowLaunchpad(nextShow);
+  }, []);
+
   const handleSend = async (forcedInput?: string, forcedMode?: 'sql' | 'ai') => {
     const modeToUse = forcedMode || composerMode;
     const raw = (forcedInput !== undefined ? forcedInput : modeToUse === 'sql' ? sqlDraft : aiDraft).trim();
     if (!raw) return;
 
     playSendSound();
+    if (showLaunchpad) switchLaunchpad(false);
+    setActiveTab('chat');
+    setSqlPulseNonce((n) => n + 1);
     const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
     const isExplicitAi = raw.startsWith('@ai') || raw.startsWith('/ai');
@@ -782,6 +821,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
     setComposerMode('sql');
     setSqlDraft(sql);
     setActiveTab('chat');
+    if (showLaunchpad) switchLaunchpad(false);
     setTimeout(() => textareaRef.current?.focus({ preventScroll: true }), 40);
   };
 
@@ -975,14 +1015,120 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           overflow: 'hidden',
         }}
       >
-        {/* Subtle Ambient Top Halo */}
-        <div
-          aria-hidden="true"
-          className="ex-m-ambient"
-          style={{ background: composerMode === 'ai' ? 'var(--m-glow-ai)' : 'var(--m-glow-blue)' }}
-        />
+        {/* Living Observatory 2D Canvas Backdrop (Night + Day pair, active on Chat & Launchpad) */}
+        {activeTab === 'chat' && (
+          <MobileLiveCanvas
+            ref={liveCanvasRef}
+            theme={mobileTheme}
+            mode={sceneMode}
+            pulseNonce={sqlPulseNonce}
+            showHeroSprite={showLaunchpad}
+          />
+        )}
 
-        {/* ── Ultra-Clean Floating Top Header (Exact Flagship Rhythm) ── */}
+        {/* Top-level interactive Moon (Night) <-> Sun (Dawn) toggle outside backdrop stacking context */}
+        {activeTab === 'chat' && showLaunchpad && (
+          <button
+            type="button"
+            className={`ex-obs-celestial ${mobileTheme === 'light' ? 'is-day' : 'is-night'}`}
+            onClick={toggleMobileTheme}
+            aria-label={mobileTheme === 'dark' ? 'Switch to daylight mode' : 'Switch to night mode'}
+            title={mobileTheme === 'dark' ? 'Tap moon for Daylight' : 'Tap sun for Night'}
+            data-testid="mobile-celestial-toggle"
+          >
+            <span className="ex-obs-moon" aria-hidden="true">
+              <svg viewBox="0 0 36 36" width="32" height="32">
+                <defs>
+                  <radialGradient id="exMoonGrad" cx="32%" cy="35%" r="70%">
+                    <stop offset="0%" stopColor="#ffffff" />
+                    <stop offset="68%" stopColor="#e2e8f0" />
+                    <stop offset="100%" stopColor="#94a3b8" />
+                  </radialGradient>
+                </defs>
+                <path
+                  d="M25.5 23.2A11.5 11.5 0 0 1 12.8 7.5a11.8 11.8 0 1 0 12.7 15.7Z"
+                  fill="url(#exMoonGrad)"
+                />
+              </svg>
+            </span>
+            <span className="ex-obs-sun" aria-hidden="true">
+              <span className="ex-obs-sun-corona" />
+              <span className="ex-obs-sun-core" />
+            </span>
+          </button>
+        )}
+
+        {/* Subtle Ambient Top Halo (secondary tabs only) */}
+        {activeTab !== 'chat' && (
+          <div
+            aria-hidden="true"
+            className="ex-m-ambient"
+            style={{ background: composerMode === 'ai' ? 'var(--m-glow-ai)' : 'var(--m-glow-blue)' }}
+          />
+        )}
+
+        {/* ── Clean Top Header: Minimal Observatory Bar on Launchpad, Floating Pill elsewhere ── */}
+        {activeTab === 'chat' && showLaunchpad ? (
+          <header className={`ex-m-lp-topbar ${mobileTheme === 'light' ? 'is-light' : 'is-dark'}`}>
+            <button
+              type="button"
+              className="ex-m-lp-brand"
+              onClick={() => {
+                setIsQuickMenuOpen(false);
+                setCdoOpen(false);
+                setIsDialectMenuOpen((prev) => !prev);
+              }}
+              aria-label="ExNihilo — Switch SQL dialect"
+              title="Switch SQL dialect"
+            >
+              <ExNihiloLogo size={21} showText={false} />
+              <span>ExNihilo</span>
+            </button>
+            <div className="ex-m-lp-top-actions">
+              {cdoInstalled && (
+                <button
+                  type="button"
+                  className={`ex-m-lp-icon-btn ${cdoCount > 0 ? 'is-alert' : ''} ${cdoHopping ? 'is-hop' : ''}`.trim()}
+                  data-testid="mobile-cdo-toggle"
+                  onClick={() => {
+                    setIsDialectMenuOpen(false);
+                    setIsQuickMenuOpen(false);
+                    setCdoOpen((prev) => !prev);
+                  }}
+                  aria-label={`Chief Debugging Officer (${cdoCount} issues)`}
+                  aria-pressed={cdoOpen}
+                  title="Chief Debugging Officer"
+                >
+                  <DuckAvatar
+                    mood={cdoCrit > 0 ? 'alert' : isLoading ? 'thinking' : cdoOpen ? 'calm' : 'sleeping'}
+                    size={20}
+                    scheme={mobileTheme}
+                    strokeWidth={2.4}
+                  />
+                  {cdoCount > 0 && (
+                    <span className={`cdo-perch-badge ${cdoCrit === 0 ? 'is-warn' : ''}`}>{cdoCount}</span>
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                className="ex-m-lp-icon-btn"
+                onClick={() => {
+                  setIsDialectMenuOpen(false);
+                  setCdoOpen(false);
+                  setConfirmClearChat(false);
+                  setIsQuickMenuOpen((prev) => !prev);
+                }}
+                aria-label="Quick Actions"
+                title="Quick Actions"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+              </button>
+            </div>
+          </header>
+        ) : (
         <div
           style={{
             position: 'absolute',
@@ -1019,13 +1165,13 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
               title={mobileTheme === 'dark' ? 'Light theme' : 'Dark theme'}
             >
               {mobileTheme === 'dark' ? (
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
-                </svg>
-              ) : (
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                   <circle cx="12" cy="12" r="4" />
                   <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                </svg>
+              ) : (
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
                 </svg>
               )}
             </button>
@@ -1106,6 +1252,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
             </button>
           </div>
         </div>
+        )}
 
         {/* Compact Animated CDO Error Popup (auto-dismisses; tap to open Inspector) */}
         {cdoInstalled && (
@@ -1212,6 +1359,29 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                   className="ex-pill-btn"
                   style={{ flex: 1, minHeight: '34px' }}
                   onClick={() => {
+                    const next: MobileSceneMode = sceneMode === 'live' ? 'quiet' : 'live';
+                    setSceneMode(next);
+                    saveMobileSceneMode(next);
+                    showToast(next === 'live' ? 'Live Observatory ON' : 'Quiet Focus ON');
+                  }}
+                >
+                  <span>{sceneMode === 'live' ? 'Live Scene' : 'Quiet Mode'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="ex-pill-btn"
+                  style={{ flex: 1, minHeight: '34px' }}
+                  onClick={() => { setIsQuickMenuOpen(false); setActiveTab('tables'); }}
+                >
+                  <span>Tables ({catalogTables.length})</span>
+                </button>
+              </div>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <button
+                  type="button"
+                  className="ex-pill-btn"
+                  style={{ flex: 1, minHeight: '34px' }}
+                  onClick={() => {
                     toggleMute();
                     showToast(isMuted ? 'Sound ON' : 'Muted');
                   }}
@@ -1298,9 +1468,192 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           }}
         />
 
-        {/* ── TAB 1: CHAT WORKBENCH ── */}
-        {activeTab === 'chat' && (
-          <div key="tab-chat" className="ex-flow-stage" style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        {/* ── TAB 1: OBSERVATORY LAUNCHPAD HERO OR FRAMED MORPH MESSAGE WORKBENCH ── */}
+        {activeTab === 'chat' && showLaunchpad && (
+          <section
+            key="tab-launchpad"
+            className={`ex-m-launchpad ${mobileTheme === 'light' ? 'is-light' : 'is-dark'}`}
+            data-testid="mobile-launchpad"
+            aria-label="ExNihilo SQL launchpad"
+            onPointerMove={(e) => liveCanvasRef.current?.handleScenePointerMove(e.clientX, e.clientY)}
+            onPointerLeave={() => liveCanvasRef.current?.handleScenePointerLeave()}
+            onPointerDown={(e) => {
+              const target = e.target as HTMLElement | null;
+              if (target?.closest('button, a, input, textarea, [data-scene-ignore]')) return;
+              liveCanvasRef.current?.handleSceneTap(e.clientX, e.clientY);
+            }}
+          >
+            <div className="ex-m-lp-inner">
+              <div className="ex-m-lp-hero" data-scene-ignore="true">
+                <h1>Zero-schema SQL.</h1>
+                <p>
+                  Type any query.{' '}
+                  <span className="ex-m-lp-under-wrap">
+                    Real tables synthesize locally.
+                    <span className="ex-m-lp-glow-line" aria-hidden="true" />
+                  </span>
+                </p>
+              </div>
+
+              <form
+                className={`ex-m-lp-composer ${composerMode === 'ai' ? 'is-ai' : ''}`}
+                data-scene-ignore="true"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleSend();
+                }}
+              >
+                <textarea
+                  id="ex-m-lp-composer-input"
+                  name="sql-prompt"
+                  ref={textareaRef}
+                  value={activeDraft}
+                  onChange={(e) => {
+                    setActiveDraft(e.target.value);
+                    if (composerMode === 'sql') setCdoExecError(null);
+                  }}
+                  onFocus={() => { if (typeof window !== 'undefined') window.scrollTo(0, 0); }}
+                  placeholder={composerMode === 'sql' ? 'SELECT * FROM flights LIMIT 5;' : 'Ask Copilot anything about your data…'}
+                  rows={2}
+                  aria-label={composerMode === 'sql' ? 'SQL query composer' : 'Copilot prompt composer'}
+                  className={composerMode === 'sql' ? 'is-sql' : ''}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleSend();
+                    }
+                  }}
+                />
+                <div className="ex-m-lp-cfoot">
+                  <div className="ex-m-lp-cfoot-l">
+                    {/* Real unmistakable sliding [ SQL | AI ] toggle */}
+                    <div
+                      className={`ex-m-lp-seg ${composerMode === 'ai' ? 'is-ai' : 'is-sql'}`}
+                      role="group"
+                      aria-label="Composer mode"
+                    >
+                      <span className="ex-m-lp-seg-knob" aria-hidden="true" />
+                      <button
+                        type="button"
+                        aria-pressed={composerMode === 'sql'}
+                        onClick={() => setComposerMode('sql')}
+                      >
+                        SQL
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={composerMode === 'ai'}
+                        onClick={() => setComposerMode('ai')}
+                      >
+                        AI
+                      </button>
+                    </div>
+                    {/* Real clickable dialect picker matching its chevron */}
+                    <button
+                      type="button"
+                      className="ex-m-lp-dialect"
+                      onClick={() => setIsDialectMenuOpen((prev) => !prev)}
+                      aria-label={`Switch dialect (${dialect})`}
+                    >
+                      <span>{shortDialectLabel(dialect)}</span>
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </button>
+                    <a
+                      href="https://github.com/Mrityunjai-hue/exnihilo-95"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="ex-m-lp-gh"
+                      aria-label="View ExNihilo on GitHub"
+                      title="GitHub Repository"
+                    >
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+                      </svg>
+                    </a>
+                  </div>
+                  <button
+                    type="submit"
+                    className="ex-m-lp-send"
+                    disabled={isLoading || isAiLoading || !activeDraft.trim()}
+                    aria-label={composerMode === 'ai' ? 'Send prompt' : 'Run SQL query'}
+                  >
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 19V5" />
+                      <path d="m5 12 7-7 7 7" />
+                    </svg>
+                  </button>
+                </div>
+              </form>
+
+              <div className="ex-m-lp-pills" data-scene-ignore="true">
+                <button type="button" onClick={() => void handleSend('SELECT * FROM flights LIMIT 10;', 'sql')}>
+                  <svg className="ico-flights" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8" />
+                  </svg>
+                  <span>Explore flights</span>
+                </button>
+                <button type="button" onClick={() => void handleSend(DEFAULT_STUDIO_SQL, 'sql')}>
+                  <svg className="ico-join" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="18" cy="18" r="3" />
+                    <circle cx="6" cy="6" r="3" />
+                    <path d="M6 21V9a9 9 0 0 0 9 9" />
+                  </svg>
+                  <span>Revenue join</span>
+                </button>
+                <button type="button" onClick={() => { setComposerMode('ai'); setTimeout(() => textareaRef.current?.focus({ preventScroll: true }), 40); }}>
+                  <svg className="ico-ai" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0L14.06 8.5a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96l-6.14 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z" />
+                  </svg>
+                  <span>Ask Copilot</span>
+                </button>
+                <button type="button" onClick={() => { setCdoOpen(true); }}>
+                  <svg className="ico-duck" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 20c3.3 0 6-2.7 6-6v-2a6 6 0 1 0-12 0v2c0 3.3 2.7 6 6 6Z" />
+                    <path d="m8 2 1.88 1.88M14.12 3.88 16 2M9 7.13v-1a3 3 0 1 1 6 0v1M12 20v-9M6.53 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4" />
+                  </svg>
+                  <span>Debug Duck</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {activeTab === 'chat' && !showLaunchpad && (
+          <div key="tab-chat" className={`ex-flow-stage ex-m-chat-frame ${mobileTheme === 'light' ? 'is-light' : 'is-dark'}`} data-chat="true">
+            <header className="ex-m-chat-head">
+              <div className="ex-m-chat-head-l">
+                <span className="ex-m-chat-title">
+                  {composerMode === 'ai' ? 'Copilot' : 'SQL Studio'}
+                </span>
+                <span className={`ex-m-live-pill ${!isOnline ? 'is-warn' : cdoExecError ? 'is-err' : ''}`}>
+                  <i />
+                  <span>{!isOnline ? 'Offline' : cdoExecError ? 'Error' : 'Live'}</span>
+                </span>
+              </div>
+              <div className="ex-m-chat-head-r">
+                <button
+                  type="button"
+                  className="ex-m-chat-dialect"
+                  onClick={() => setIsDialectMenuOpen(true)}
+                >
+                  {shortDialectLabel(dialect)}
+                </button>
+                <button
+                  type="button"
+                  className="ex-m-chat-close"
+                  onClick={() => switchLaunchpad(true)}
+                  aria-label="Back to launchpad"
+                  title="Back to launchpad"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </header>
             <div
               ref={chatScrollContainerRef}
               onScroll={(e) => {
@@ -1315,7 +1668,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
                 background: 'transparent',
                 overflowY: 'auto',
                 overflowX: 'hidden',
-                padding: 'calc(58px + env(safe-area-inset-top, 0px)) 14px 12px 14px',
+                padding: '12px 14px 12px 14px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '15px',
@@ -1760,6 +2113,8 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
             <div style={{ padding: '4px 12px 6px', flexShrink: 0, width: '100%', boxSizing: 'border-box', position: 'relative', zIndex: 2 }}>
               <div className={`ex-m-composer ${composerMode === 'ai' ? 'is-ai' : ''}`.trim()}>
                 <textarea
+                  id="ex-m-lp-composer-input"
+                  name="sql-prompt"
                   ref={textareaRef}
                   value={activeDraft}
                   onChange={(e) => {
@@ -2139,7 +2494,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
       </div>
 
       {/* ── One-time Dismissible Draggable-Pill Coachmark ── */}
-      {!coachDismissed && !isKeyboardOpen && (
+      {!coachDismissed && !isKeyboardOpen && !(activeTab === 'chat' && showLaunchpad) && (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '0 14px 4px', background: 'transparent' }}>
           <button
             type="button"
@@ -2155,14 +2510,16 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
         </div>
       )}
 
-      {/* ── Fixed Bottom Tab Bar (Hidden gracefully when soft keyboard opens) ── */}
-      <MobileTabBar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        tableCount={catalogTables.length}
-        hidden={isKeyboardOpen}
-        onTabSnap={() => triggerHaptic(6)}
-      />
+      {/* ── Fixed Bottom Tab Bar (Hidden on Launchpad & when soft keyboard opens) ── */}
+      {!(activeTab === 'chat' && showLaunchpad) && (
+        <MobileTabBar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          tableCount={catalogTables.length}
+          hidden={isKeyboardOpen}
+          onTabSnap={() => triggerHaptic(6)}
+        />
+      )}
 
       {/* ── Swipeable Table Detail Bottom Sheet ── */}
       <MobileTableInspector
