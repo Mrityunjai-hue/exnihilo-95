@@ -1087,6 +1087,49 @@ export class SQLExecutor {
   }
 
   /**
+   * Return real SQLite indexes for a table via PRAGMA index_list / index_info.
+   */
+  getTableIndexes(tableName: string): Array<{ name: string; unique: boolean; columns: string[]; origin: 'c' | 'u' | 'pk' }> {
+    if (!this.db) return [];
+    try {
+      const safe = tableName.replace(/"/g, '""');
+      const listRes = this.db.exec(`PRAGMA index_list("${safe}");`);
+      const rows = listRes?.[0]?.values ?? [];
+      return rows.map((row: unknown[]) => {
+        const idxName = String(row[1] ?? '');
+        const unique = Number(row[2] ?? 0) === 1;
+        const originRaw = String(row[3] ?? 'c');
+        const origin: 'c' | 'u' | 'pk' = originRaw === 'u' ? 'u' : originRaw === 'pk' ? 'pk' : 'c';
+        let columns: string[] = [];
+        try {
+          const infoRes = this.db!.exec(`PRAGMA index_info("${idxName.replace(/"/g, '""')}");`);
+          columns = (infoRes?.[0]?.values ?? []).map((c: unknown[]) => String(c[2] ?? '')).filter(Boolean);
+        } catch { /* ignore */ }
+        return { name: idxName, unique, columns, origin };
+      }).filter((x: { name: string }) => x.name.length > 0);
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Return real columns of a SQLite view via PRAGMA table_info.
+   */
+  getViewColumns(viewName: string): Array<{ name: string; sqliteType: string }> {
+    if (!this.db) return [];
+    try {
+      const safe = viewName.replace(/"/g, '""');
+      const res = this.db.exec(`PRAGMA table_info("${safe}");`);
+      return (res?.[0]?.values ?? []).map((r: unknown[]) => ({
+        name: String(r[1] ?? ''),
+        sqliteType: String(r[2] ?? 'TEXT'),
+      })).filter((c: { name: string }) => c.name.length > 0);
+    } catch {
+      return [];
+    }
+  }
+
+  /**
    * Non-destructive dry-run query validation via SQLite EXPLAIN QUERY PLAN.
    * Always transpiles dialect-specific SQL syntax to SQLite before validation.
    */

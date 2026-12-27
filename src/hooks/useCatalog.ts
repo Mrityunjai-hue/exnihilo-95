@@ -12,7 +12,14 @@ import type { CatalogSnapshotDTO } from '../engine/worker/catalogAdapter';
 
 const subscribe = (onStoreChange: () => void) => sqlWorkerClient.onCatalogChange(onStoreChange);
 const getSnapshot = (): CatalogSnapshotDTO => sqlWorkerClient.getCatalogSnapshot();
-const SERVER_SNAPSHOT: CatalogSnapshotDTO = { databases: ['default'], tables: [], version: 0 };
+const SERVER_SNAPSHOT: CatalogSnapshotDTO = {
+  databases: ['default'],
+  tables: [],
+  views: [],
+  routines: [],
+  triggers: [],
+  version: 0,
+};
 const getServerSnapshot = (): CatalogSnapshotDTO => SERVER_SNAPSHOT;
 
 export function useCatalog() {
@@ -25,6 +32,9 @@ export function useCatalog() {
   return {
     snapshot,
     tables: snapshot.tables,
+    views: snapshot.views ?? [],
+    routines: snapshot.routines ?? [],
+    triggers: snapshot.triggers ?? [],
     databases: snapshot.databases,
     version: snapshot.version,
     refresh,

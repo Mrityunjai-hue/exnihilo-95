@@ -165,8 +165,8 @@
 }
 
 /* Master Dark Mode Input & Select Overrides */
-[data-theme="win95-noir"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
-[data-theme="win95-noir"] select,
+[data-theme="win95-noir"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not(.ex-input),
+[data-theme="win95-noir"] select:not(.ex-select),
 [data-theme="win95-noir"] textarea {
   background-color: #0f172a !important;
   color: #f8fafc !important;
@@ -509,8 +509,8 @@
 }
 
 /* Windows 7 Aero Form Controls */
-[data-theme="win7-aero"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
-[data-theme="win7-aero"] select,
+[data-theme="win7-aero"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not(.ex-input),
+[data-theme="win7-aero"] select:not(.ex-select),
 [data-theme="win7-aero"] textarea,
 [data-theme="win7-aero"] .win95-sunken,
 [data-theme="win7-aero"] .win95-inset {
@@ -520,8 +520,8 @@
   font-family: 'Segoe UI', Tahoma, sans-serif !important;
 }
 
-[data-theme="win7-aero"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):focus,
-[data-theme="win7-aero"] select:focus,
+[data-theme="win7-aero"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not(.ex-input):focus,
+[data-theme="win7-aero"] select:not(.ex-select):focus,
 [data-theme="win7-aero"] textarea:focus {
   border-color: #3b82f6 !important;
   outline: none !important;
@@ -1448,8 +1448,8 @@ body:not([data-theme="macos-glass"]) .mac-dock-hotspot {
 }
 
 /* Form Controls (Inputs, Selects, Textareas) */
-[data-theme="macos-glass"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
-[data-theme="macos-glass"] select,
+[data-theme="macos-glass"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not(.ex-input),
+[data-theme="macos-glass"] select:not(.ex-select),
 [data-theme="macos-glass"] textarea {
   border-radius: 8px !important;
   background: rgba(18, 18, 22, 0.88) !important;
@@ -1462,8 +1462,8 @@ body:not([data-theme="macos-glass"]) .mac-dock-hotspot {
   transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
 }
 
-[data-theme="macos-glass"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):focus,
-[data-theme="macos-glass"] select:focus,
+[data-theme="macos-glass"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not(.ex-input):focus,
+[data-theme="macos-glass"] select:not(.ex-select):focus,
 [data-theme="macos-glass"] textarea:focus {
   border-color: #38bdf8 !important;
   outline: none !important;

@@ -8,10 +8,40 @@
 
 'use client';
 
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import type { Dialect } from '../../../engine/parser';
 import { StudioDropdown } from '../ui';
 import { DuckAvatar } from '../cdo/DuckAvatar';
+
+function formatBytesCompact(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  if (bytes < 1024 * 1024 * 1024) {
+    const mb = bytes / (1024 * 1024);
+    return `${mb.toFixed(mb < 10 ? 1 : 0)} MB`;
+  }
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+}
+
+function estimateLocalStorageBytes(): number {
+  try {
+    let total = 0;
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i) ?? '';
+      total += (k.length + (window.localStorage.getItem(k)?.length ?? 0)) * 2;
+    }
+    return total;
+  } catch {
+    return 0;
+  }
+}
+
+interface StorageStats {
+  usage: number;
+  quota: number;
+  estimated: boolean;
+}
 
 const DIALECT_OPTS: { value: Dialect; label: string; badge?: string }[] = [
   { value: 'PostgreSQL', label: 'PostgreSQL', badge: 'PG' },
@@ -86,7 +116,66 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   cdoCount = 0,
   cdoCrit = 0,
   onToggleCdo,
-}) => (
+}) => {
+  const [storage, setStorage] = useState<StorageStats | null>(null);
+  const reqSeqRef = React.useRef(0);
+
+  const readStorage = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    const seq = ++reqSeqRef.current;
+    try {
+      if (navigator.storage?.estimate) {
+        const est = await navigator.storage.estimate();
+        if (seq !== reqSeqRef.current) return;
+        const usage = typeof est.usage === 'number' && Number.isFinite(est.usage) ? Math.max(0, est.usage) : 0;
+        const quota = typeof est.quota === 'number' && Number.isFinite(est.quota) ? Math.max(0, est.quota) : 0;
+        if (quota > 0) {
+          setStorage({ usage, quota, estimated: true });
+          return;
+        }
+      }
+    } catch { /* fall back to localStorage estimate */ }
+    if (seq !== reqSeqRef.current) return;
+    const lsBytes = Math.max(0, estimateLocalStorageBytes());
+    setStorage({ usage: lsBytes, quota: 5 * 1024 * 1024, estimated: false });
+  }, []);
+
+  // Re-measure on mount, query/table changes, VFS mutations, cross-tab storage, focus, and 10s visible tick
+  useEffect(() => {
+    const id = window.setTimeout(() => { void readStorage(); }, 0);
+    return () => window.clearTimeout(id);
+  }, [readStorage, tableCount, execMs]);
+
+  useEffect(() => {
+    const onChanged = () => { void readStorage(); };
+    const onVisibility = () => {
+      if (!document.hidden) void readStorage();
+    };
+    window.addEventListener('exnihilo-storage-changed', onChanged);
+    window.addEventListener('storage', onChanged);
+    document.addEventListener('visibilitychange', onVisibility);
+    const interval = window.setInterval(() => {
+      if (!document.hidden) void readStorage();
+    }, 10_000);
+    return () => {
+      reqSeqRef.current++;
+      window.removeEventListener('exnihilo-storage-changed', onChanged);
+      window.removeEventListener('storage', onChanged);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(interval);
+    };
+  }, [readStorage]);
+
+  const storagePct = storage && storage.quota > 0
+    ? Math.min(100, Math.max(0, (storage.usage / storage.quota) * 100))
+    : 0;
+  const storageTone = storagePct >= 90 ? 'is-crit' : storagePct >= 70 ? 'is-warn' : '';
+  const storageFillPct = storage && storage.usage > 0 ? Math.max(4, storagePct) : 0;
+  const storageText = storage
+    ? `${formatBytesCompact(storage.usage)} / ${formatBytesCompact(storage.quota)}`
+    : '';
+
+  return (
   <footer className="ex-statusbar">
     <div className="ex-status-group">
       {isEditorView && (
@@ -133,6 +222,30 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       <span>{tableCount} {tableCount === 1 ? 'table' : 'tables'}</span>
       <span className="ex-status-sep">·</span>
       <span>{rowsPerTable} rows/tbl</span>
+
+      {storage && (
+        <>
+          <span className="ex-status-sep">·</span>
+          <button
+            type="button"
+            className={`ex-status-btn ex-status-storage ${storageTone}`.trim()}
+            onClick={() => void readStorage()}
+            title={`Local storage: ${formatBytesCompact(storage.usage)} / ${formatBytesCompact(storage.quota)} (${storagePct.toFixed(storagePct < 1 ? 2 : 1)}%)${storage.estimated ? ' · Origin quota' : ' · localStorage'} — Click to refresh`}
+            aria-label={`Storage used ${formatBytesCompact(storage.usage)} of ${formatBytesCompact(storage.quota)}`}
+            data-testid="status-storage-bar"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <ellipse cx="12" cy="5.5" rx="8" ry="2.8" />
+              <path d="M4 5.5v6.5c0 1.55 3.58 2.8 8 2.8s8-1.25 8-2.8V5.5" />
+              <path d="M4 12v6.5c0 1.55 3.58 2.8 8 2.8s8-1.25 8-2.8V12" />
+            </svg>
+            <span className="ex-storage-track" aria-hidden="true">
+              <span className="ex-storage-fill" style={{ width: `${storageFillPct}%` }} />
+            </span>
+            <span className="ex-storage-txt">{storageText}</span>
+          </button>
+        </>
+      )}
     </div>
 
     <div className="ex-status-group">
@@ -240,4 +353,5 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       </button>
     </div>
   </footer>
-);
+  );
+};

@@ -18,7 +18,8 @@ import '../../styles/studio.css';
 import type { Dialect } from '../../engine/parser';
 import type { ExecutionSuccess } from '../../engine/executor';
 import { sqlWorkerClient } from '../../engine/worker/SQLWorkerClient';
-import type { TableEntryDTO } from '../../engine/worker/catalogAdapter';
+import type { CatalogSnapshotDTO, TableEntryDTO } from '../../engine/worker/catalogAdapter';
+import { EXTENSION_CATALOG } from '../../extensions/registry';
 import { formatSql } from '../../utils/sqlFormatter';
 import {
   chunkRows,
@@ -148,7 +149,14 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
   const [resultTab, setResultTab] = useState<StudioResultTab>('data');
 
   const [tables, setTables] = useState<TableEntryDTO[]>([]);
-  const [catalogSnapshot, setCatalogSnapshot] = useState<{ tables: TableEntryDTO[] }>({ tables: [] });
+  const [catalogSnapshot, setCatalogSnapshot] = useState<CatalogSnapshotDTO>({
+    databases: ['default'],
+    tables: [],
+    views: [],
+    routines: [],
+    triggers: [],
+    version: 0,
+  });
   const [expandedTable, setExpandedTable] = useState<string | null>(null);
   const [cursorPos, setCursorPos] = useState<{ line: number; col: number }>({ line: 1, col: 1 });
   const [jumpTarget, setJumpTarget] = useState<{ line: number; col: number; nonce: number } | null>(null);
@@ -335,7 +343,14 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
     try {
       const snap = sqlWorkerClient.getCatalogSnapshot();
       const list = Array.isArray(snap?.tables) ? snap.tables : [];
-      setCatalogSnapshot({ tables: list });
+      setCatalogSnapshot({
+        databases: Array.isArray(snap?.databases) && snap.databases.length > 0 ? snap.databases : ['default'],
+        tables: list,
+        views: Array.isArray(snap?.views) ? snap.views : [],
+        routines: Array.isArray(snap?.routines) ? snap.routines : [],
+        triggers: Array.isArray(snap?.triggers) ? snap.triggers : [],
+        version: snap?.version ?? Date.now(),
+      });
       setTables(list);
       setExpandedTable((prev) => {
         if (prev && list.some((t: TableEntryDTO) => t.tableName === prev)) return prev;
@@ -344,6 +359,14 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
       });
     } catch {}
   }, []);
+
+  const installedExtensions = useMemo(
+    () =>
+      EXTENSION_CATALOG
+        .filter((ext) => extStore.state.installed[ext.id]?.enabled)
+        .map((ext) => ({ id: ext.id, name: ext.name, version: ext.version, category: ext.category })),
+    [extStore.state.installed]
+  );
 
   useEffect(() => {
     refreshCatalog();
@@ -1463,15 +1486,48 @@ export const ModernStudioShell: React.FC<ModernStudioShellProps> = ({
               <>
                 <ExplorerPanel
                   width={sidebarWidth}
+                  catalogSnapshot={catalogSnapshot}
                   tables={tables}
+                  installedExtensions={installedExtensions}
                   expandedTable={expandedTable}
                   onToggleTable={setExpandedTable}
+                  onRefreshCatalog={async () => {
+                    await sqlWorkerClient.getCatalog();
+                    refreshCatalog();
+                  }}
                   onQueryTable={(name) => {
                     const q = `SELECT * FROM "${name}" LIMIT 50;`;
                     updateActiveTab({ sql: q });
                     runQuery(q);
                   }}
+                  onQuerySql={(sql, title, autoRun) => openQueryInStudio(sql, title, Boolean(autoRun))}
+                  onCreateSchema={async (dbName) => {
+                    const ok = await sqlWorkerClient.createUserDatabase(dbName);
+                    if (ok) {
+                      refreshCatalog();
+                      flashNotice(`Created schema "${dbName}"`, 'success');
+                    } else {
+                      flashNotice(`Could not create schema "${dbName}"`, 'danger');
+                    }
+                  }}
+                  onDropSchema={async (dbName) => {
+                    const ok = await sqlWorkerClient.dropUserDatabase(dbName);
+                    if (ok) {
+                      refreshCatalog();
+                      flashNotice(`Dropped schema "${dbName}"`, 'success');
+                    } else {
+                      flashNotice(`Could not drop schema "${dbName}"`, 'danger');
+                    }
+                  }}
                   onDropTable={setTableToDrop}
+                  onDropView={(v) => {
+                    runQuery(`DROP VIEW IF EXISTS "${v.viewName}";`);
+                  }}
+                  onTriggerImport={() => fileInputRef.current?.click()}
+                  onOpenWorkspaceFile={(entry, content) => {
+                    openQueryInStudio(content, entry.name, false);
+                  }}
+                  onOpenExtensions={() => { setExtInitialFilter('installed'); setActiveView('extensions'); }}
                   onNotice={(msg) => flashNotice(msg, 'success')}
                   onOpenErd={() => setActiveView('erd')}
                   erdEnabled={erdEnabled}
