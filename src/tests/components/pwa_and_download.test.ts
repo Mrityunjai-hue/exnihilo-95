@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import manifest from '../../app/manifest';
+import { isChunkLoadError } from '../../components/Win95/ErrorBoundary';
 import fs from 'fs';
 import path from 'path';
 
@@ -23,5 +24,13 @@ describe('PWA & Offline Installation Assets', () => {
     expect(fs.existsSync(path.join(pubDir, 'icons', 'icon-512x512.png'))).toBe(true);
     expect(fs.existsSync(path.join(pubDir, 'icons', 'icon-maskable-512x512.png'))).toBe(true);
     expect(fs.existsSync(path.join(pubDir, 'apple-touch-icon.png'))).toBe(true);
+  });
+
+  it('detects ChunkLoadError and dynamic import failures for seamless cache-bust reload', () => {
+    const chunkErr = new Error('Loading chunk 3551 failed.');
+    chunkErr.name = 'ChunkLoadError';
+    expect(isChunkLoadError(chunkErr)).toBe(true);
+    expect(isChunkLoadError(new Error('Failed to fetch dynamically imported module: foo.js'))).toBe(true);
+    expect(isChunkLoadError(new Error('syntax error near SELECT'))).toBe(false);
   });
 });

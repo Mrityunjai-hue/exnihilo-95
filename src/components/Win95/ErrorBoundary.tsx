@@ -12,6 +12,34 @@ interface ErrorBoundaryState {
   error: Error | null;
   errorInfo: ErrorInfo | null;
   copied: boolean;
+  autoReloading: boolean;
+}
+
+export const CHUNK_RELOAD_KEY = 'exnihilo_chunk_reload';
+
+export function isChunkLoadError(error: Error | null | undefined): boolean {
+  if (!error) return false;
+  const msg = error.message || '';
+  return (
+    error.name === 'ChunkLoadError' ||
+    msg.includes('Loading chunk') ||
+    msg.includes('Failed to fetch dynamically imported module') ||
+    msg.includes('importing a module script failed')
+  );
+}
+
+async function clearStaleCachesAndReload(): Promise<void> {
+  try {
+    if ('caches' in window) {
+      const keys = await window.caches.keys();
+      await Promise.all(keys.map((k) => window.caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.update().catch(() => {})));
+    }
+  } catch {}
+  window.location.reload();
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -22,6 +50,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       error: null,
       errorInfo: null,
       copied: false,
+      autoReloading: false,
     };
   }
 
@@ -32,15 +61,28 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
     console.error('ExNihilo 95 Unhandled Error caught by ErrorBoundary:', error, errorInfo);
     this.setState({ errorInfo });
+    // Auto-recover once from stale deploy chunks (common on iOS Safari / PWA right after Vercel deploys)
+    if (typeof window !== 'undefined' && isChunkLoadError(error)) {
+      try {
+        if (window.sessionStorage.getItem(CHUNK_RELOAD_KEY) !== '1') {
+          window.sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
+          this.setState({ autoReloading: true });
+          void clearStaleCachesAndReload();
+        }
+      } catch {
+        this.setState({ autoReloading: true });
+        void clearStaleCachesAndReload();
+      }
+    }
   }
 
   handleRestart = (): void => {
-    this.setState({ hasError: false, error: null, errorInfo: null });
+    this.setState({ hasError: false, error: null, errorInfo: null, autoReloading: false });
   };
 
   handleReload = (): void => {
     if (typeof window !== 'undefined') {
-      window.location.reload();
+      void clearStaleCachesAndReload();
     }
   };
 
@@ -75,6 +117,54 @@ ${this.state.errorInfo?.componentStack || 'No component stack'}`;
     if (this.state.hasError) {
       if (this.props.fallback) {
         return this.props.fallback;
+      }
+
+      if (isChunkLoadError(this.state.error)) {
+        return (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: '#030b2f',
+              color: '#f8fafc',
+              fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif",
+              padding: '24px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              textAlign: 'center',
+              gap: '14px',
+              zIndex: 999999,
+            }}
+          >
+            <div style={{ fontSize: '19px', fontWeight: 700, letterSpacing: '-0.02em' }}>
+              {this.state.autoReloading ? 'Updating ExNihilo…' : 'New version available'}
+            </div>
+            <p style={{ maxWidth: '300px', fontSize: '13.5px', lineHeight: 1.5, color: '#cbd5e1', margin: 0 }}>
+              {this.state.autoReloading
+                ? 'Clearing stale cached files and loading the latest build.'
+                : 'A cached app chunk timed out after a recent update. Reload to fetch the latest version.'}
+            </p>
+            <button
+              type="button"
+              onClick={this.handleReload}
+              style={{
+                height: '38px',
+                padding: '0 20px',
+                borderRadius: '999px',
+                border: '1px solid rgba(255,255,255,0.2)',
+                background: '#f8fafc',
+                color: '#0b1120',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Reload App
+            </button>
+          </div>
+        );
       }
 
       return (
