@@ -647,11 +647,9 @@ html[data-safe-mode="true"] .ex-eq-bars i { animation: none !important; }
   50% { transform: translate(-50%, -6px) rotate(1.5deg); }
 }
 
-@keyframes exUfoZip {
-  0% { transform: translate(-50%, 0px) rotate(-4deg) scale(1); opacity: 1; }
-  35% { transform: translate(-220%, -18px) rotate(-14deg) scale(0.92); opacity: 0.9; }
-  65% { transform: translate(160%, -10px) rotate(10deg) scale(0.92); opacity: 0; }
-  100% { transform: translate(-50%, 0px) rotate(-1.5deg) scale(1); opacity: 1; }
+@keyframes exUfoBeamHover {
+  0%, 100% { transform: translate(-50%, 8px) rotate(-0.8deg) scale(1.04); }
+  50% { transform: translate(-50%, 12px) rotate(0.8deg) scale(1.04); }
 }
 
 @keyframes exUfoSpark {
@@ -659,32 +657,191 @@ html[data-safe-mode="true"] .ex-eq-bars i { animation: none !important; }
   50% { opacity: 1; transform: scale(1.15); }
 }
 
+@keyframes exBeamMoteRise {
+  0% { transform: translateY(0) scale(0.8); opacity: 0; }
+  20% { opacity: 0.95; }
+  85% { opacity: 0.65; }
+  100% { transform: translateY(-88px) scale(0.35); opacity: 0; }
+}
+
+@keyframes exSchemaDriftA {
+  0%, 100% { transform: translateY(0px) rotate(var(--ch-rot, -3deg)) scale(1.03); }
+  50% { transform: translateY(-6px) rotate(calc(var(--ch-rot, -3deg) * -0.8)) scale(1.06); }
+}
+
+@keyframes exSchemaDriftB {
+  0%, 100% { transform: translateY(-1px) rotate(var(--ch-rot, 4deg)) scale(1.04); }
+  50% { transform: translateY(-8px) rotate(calc(var(--ch-rot, 4deg) * -0.75)) scale(1.07); }
+}
+
 .ex-obs-ufo {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
   position: absolute;
   left: 50%;
   top: calc(96px + env(safe-area-inset-top, 0px));
   width: 96px;
   height: 50px;
   transform: translate(-50%, 0);
-  pointer-events: none;
-  z-index: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 60;
+  -webkit-tap-highlight-color: transparent;
   animation: exUfoHover 3.4s ease-in-out infinite;
   filter: drop-shadow(0 6px 14px rgba(56, 189, 248, 0.28));
+  transition: filter 320ms ease;
 }
 
-.ex-obs-backdrop.is-light .ex-obs-ufo {
+.ex-obs-ufo.is-light {
   filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.16));
+}
+
+.ex-obs-ufo.is-beam-on {
+  animation: exUfoBeamHover 2.6s ease-in-out infinite;
+  filter: drop-shadow(0 6px 22px rgba(103, 232, 249, 0.56));
 }
 
 .ex-obs-ufo.is-quiet {
   animation: none;
 }
 
-.ex-obs-ufo.is-zip {
-  animation: exUfoZip 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+/* Luminous multi-layer tractor beam cone descending onto "schema" */
+.ex-obs-beam {
+  position: absolute;
+  left: 50%;
+  top: 41px;
+  width: 142px;
+  height: 98px;
+  transform: translateX(-50%) scaleY(0);
+  transform-origin: top center;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+  clip-path: polygon(28% 0%, 72% 0%, 100% 100%, 0% 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(236, 254, 255, 0.58) 0%,
+    rgba(103, 232, 249, 0.36) 32%,
+    rgba(253, 224, 71, 0.14) 72%,
+    rgba(103, 232, 249, 0) 100%
+  );
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms ease;
+}
+
+.ex-obs-ufo.is-light .ex-obs-beam {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(56, 189, 248, 0.34) 36%,
+    rgba(254, 240, 138, 0.14) 76%,
+    rgba(56, 189, 248, 0) 100%
+  );
+}
+
+.ex-obs-ufo.is-beam-on .ex-obs-beam {
+  transform: translateX(-50%) scaleY(1);
+  opacity: 1;
+}
+
+.ex-obs-mote {
+  position: absolute;
+  bottom: 6px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fef9c3;
+  box-shadow: 0 0 6px #67e8f9;
+  opacity: 0;
+}
+
+.ex-obs-ufo.is-beam-on .ex-obs-mote {
+  animation: exBeamMoteRise 1.6s ease-in infinite;
+}
+
+.ex-obs-mote.m1 { left: 32%; animation-delay: 0s !important; }
+.ex-obs-mote.m2 { left: 48%; animation-delay: 0.45s !important; width: 2.5px; height: 2.5px; }
+.ex-obs-mote.m3 { left: 62%; animation-delay: 0.85s !important; }
+.ex-obs-mote.m4 { left: 41%; animation-delay: 1.2s !important; width: 2px; height: 2px; }
+
+/* Individual "schema" letters pulled independently into UFO beam & bounced back flush */
+.ex-m-lp-schema {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.ex-m-lp-ch {
+  display: inline-block;
+  transform-origin: center center;
+  translate: 0 0;
+  transition:
+    translate 480ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    text-shadow 300ms ease,
+    color 300ms ease;
+}
+
+.ex-m-lp-ch.ch-0 { --ch-rot: -7deg; transition-delay: 40ms; }
+.ex-m-lp-ch.ch-1 { --ch-rot: 5deg; transition-delay: 15ms; }
+.ex-m-lp-ch.ch-2 { --ch-rot: -4deg; transition-delay: 0ms; }
+.ex-m-lp-ch.ch-3 { --ch-rot: 6deg; transition-delay: 20ms; }
+.ex-m-lp-ch.ch-4 { --ch-rot: -5deg; transition-delay: 35ms; }
+.ex-m-lp-ch.ch-5 { --ch-rot: 7deg; transition-delay: 55ms; }
+
+.ex-m-lp-schema.is-abducted .ex-m-lp-ch {
+  color: #ecfeff !important;
+  text-shadow:
+    0 0 12px rgba(103, 232, 249, 0.88),
+    0 0 26px rgba(56, 189, 248, 0.52) !important;
+  transition:
+    translate 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    text-shadow 300ms ease,
+    color 300ms ease;
+}
+
+.ex-m-lp-schema.is-abducted .ex-m-lp-ch.ch-0 {
+  translate: 2px -18px;
+  transition-delay: 70ms;
+  animation: exSchemaDriftA 2.25s ease-in-out 0.14s infinite;
+}
+.ex-m-lp-schema.is-abducted .ex-m-lp-ch.ch-1 {
+  translate: 1px -26px;
+  transition-delay: 25ms;
+  animation: exSchemaDriftB 1.95s ease-in-out 0.36s infinite;
+}
+.ex-m-lp-schema.is-abducted .ex-m-lp-ch.ch-2 {
+  translate: 0 -31px;
+  transition-delay: 0ms;
+  animation: exSchemaDriftA 2.4s ease-in-out 0.08s infinite;
+}
+.ex-m-lp-schema.is-abducted .ex-m-lp-ch.ch-3 {
+  translate: -1px -28px;
+  transition-delay: 45ms;
+  animation: exSchemaDriftB 2.05s ease-in-out 0.52s infinite;
+}
+.ex-m-lp-schema.is-abducted .ex-m-lp-ch.ch-4 {
+  translate: -1px -22px;
+  transition-delay: 85ms;
+  animation: exSchemaDriftA 2.15s ease-in-out 0.28s infinite;
+}
+.ex-m-lp-schema.is-abducted .ex-m-lp-ch.ch-5 {
+  translate: -2px -16px;
+  transition-delay: 110ms;
+  animation: exSchemaDriftB 2.5s ease-in-out 0.44s infinite;
+}
+
+.ex-m-launchpad.is-light .ex-m-lp-schema.is-abducted .ex-m-lp-ch {
+  color: #0369a1 !important;
+  text-shadow:
+    0 0 12px rgba(255, 255, 255, 0.95),
+    0 0 22px rgba(56, 189, 248, 0.55) !important;
 }
 
 .ex-obs-ufo-img {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -701,7 +858,7 @@ html[data-safe-mode="true"] .ex-eq-bars i { animation: none !important; }
   animation: exUfoSpark 2.2s ease-in-out infinite;
 }
 
-.ex-obs-backdrop.is-light .ex-obs-spark {
+.ex-obs-ufo.is-light .ex-obs-spark {
   opacity: 0 !important;
   animation: none !important;
 }
@@ -712,6 +869,9 @@ html[data-safe-mode="true"] .ex-eq-bars i { animation: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .ex-obs-ufo,
+  .ex-obs-ufo.is-beam-on,
+  .ex-obs-ufo.is-beam-on .ex-obs-mote,
+  .ex-m-lp-schema.is-abducted .ex-m-lp-ch,
   .ex-obs-spark {
     animation: none !important;
   }

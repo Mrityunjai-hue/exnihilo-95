@@ -292,6 +292,7 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
   // Tab, Sheet & Mode Navigation
   const [activeTab, setActiveTab] = useState<MobileTabId>('chat');
   const [showLaunchpad, setShowLaunchpad] = useState<boolean>(true);
+  const [ufoBeamOn, setUfoBeamOn] = useState<boolean>(false);
   const [sceneMode, setSceneMode] = useState<MobileSceneMode>(() => loadMobileSceneMode());
   const [sqlPulseNonce, setSqlPulseNonce] = useState(0);
   const liveCanvasRef = useRef<MobileLiveCanvasHandle>(null);
@@ -1022,8 +1023,39 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
             theme={mobileTheme}
             mode={sceneMode}
             pulseNonce={sqlPulseNonce}
-            showHeroSprite={showLaunchpad}
           />
+        )}
+
+        {/* Top-level interactive UFO tractor beam toggle (lifts "schema" toward the saucer!) */}
+        {activeTab === 'chat' && showLaunchpad && (
+          <button
+            type="button"
+            className={`ex-obs-ufo ${sceneMode === 'quiet' ? 'is-quiet' : ''} ${ufoBeamOn ? 'is-beam-on' : ''} ${mobileTheme === 'light' ? 'is-light' : ''}`.trim()}
+            onClick={() => {
+              triggerHaptic(7);
+              setUfoBeamOn((prev) => !prev);
+            }}
+            aria-pressed={ufoBeamOn}
+            aria-label={ufoBeamOn ? 'Turn off UFO tractor beam' : 'Turn on UFO tractor beam'}
+            title={ufoBeamOn ? 'Tap UFO to release schema' : 'Tap UFO to abduct schema'}
+            data-testid="mobile-ufo-toggle"
+          >
+            <span className="ex-obs-beam" aria-hidden="true">
+              <span className="ex-obs-mote m1" />
+              <span className="ex-obs-mote m2" />
+              <span className="ex-obs-mote m3" />
+              <span className="ex-obs-mote m4" />
+            </span>
+            <span className="ex-obs-spark s1" aria-hidden="true" />
+            <span className="ex-obs-spark s2" aria-hidden="true" />
+            <span className="ex-obs-spark s3" aria-hidden="true" />
+            <img
+              src="/mobile/ufo-sprite.webp"
+              alt=""
+              className="ex-obs-ufo-img"
+              draggable={false}
+            />
+          </button>
         )}
 
         {/* Top-level interactive Moon (Night) <-> Sun (Dawn) toggle outside backdrop stacking context */}
@@ -1485,7 +1517,20 @@ export const PocketSQLChat: React.FC<PocketSQLChatProps> = ({
           >
             <div className="ex-m-lp-inner">
               <div className="ex-m-lp-hero" data-scene-ignore="true">
-                <h1>Zero-schema SQL.</h1>
+                <h1>
+                  Zero-
+                  <span
+                    className={`ex-m-lp-schema ${ufoBeamOn ? 'is-abducted' : ''}`}
+                    aria-label="schema"
+                  >
+                    {'schema'.split('').map((ch, i) => (
+                      <span key={ch} className={`ex-m-lp-ch ch-${i}`} aria-hidden="true">
+                        {ch}
+                      </span>
+                    ))}
+                  </span>{' '}
+                  SQL.
+                </h1>
                 <p>
                   Type any query.{' '}
                   <span className="ex-m-lp-under-wrap">

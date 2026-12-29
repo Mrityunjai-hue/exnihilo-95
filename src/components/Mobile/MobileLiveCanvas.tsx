@@ -45,10 +45,8 @@ export interface MobileLiveCanvasHandle {
 export interface MobileLiveCanvasProps {
   theme: 'dark' | 'light';
   mode: MobileSceneMode;
-  /** Incremented whenever a real SQL query executes to pulse the telescope lens & UFO. */
+  /** Incremented whenever a real SQL query executes to pulse the telescope lens. */
   pulseNonce?: number;
-  /** Hide hero UFO sprite behind the opaque framed chat card. */
-  showHeroSprite?: boolean;
 }
 
 export interface CoverRect {
@@ -126,14 +124,77 @@ function seeded(n: number): number {
   return x - Math.floor(x);
 }
 
-interface Star {
+export interface Star {
   nx: number;
   ny: number;
   size: number;
   hero: boolean;
+  animated: boolean;
+  baseAlpha: number;
   tint: 'white' | 'warm' | 'cool';
   phase: number;
   speed: number;
+}
+
+/** Jittered stratified sky stars + faint dust layer (zero diagonal streaks or clumps). */
+export function generateSkyStars(): Star[] {
+  const stars: Star[] = [];
+  const skipStar = (nx: number, ny: number): boolean => {
+    const nearMoon = Math.hypot(nx - 0.11, ny - 0.125) < 0.088;
+    const nearUfo = Math.hypot((nx - 0.5) * 1.1, (ny - 0.145) * 1.7) < 0.16;
+    const nearHeadline = ny > 0.22 && ny < 0.318 && nx > 0.08 && nx < 0.92;
+    const insideComposer = ny > 0.335 && ny < 0.495 && nx > 0.06 && nx < 0.94;
+    return nearMoon || nearUfo || nearHeadline || insideComposer;
+  };
+
+  // Primary 14x10 stratified grid guarantees natural even spacing across the night sky
+  const cols = 14;
+  const rows = 10;
+  let idx = 0;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      idx++;
+      const jx = 0.12 + seeded(idx * 31 + r * 7 + 13) * 0.76;
+      const jy = 0.12 + seeded(idx * 47 + c * 11 + 29) * 0.76;
+      const nx = 0.02 + ((c + jx) / cols) * 0.96;
+      const ny = 0.055 + ((r + jy) / rows) * 0.51;
+      if (skipStar(nx, ny)) continue;
+      // Only ~16% softly twinkle; keep ~84% calm fixed dim stars
+      const animated = seeded(idx * 59 + 5) < 0.17;
+      const hero = animated && seeded(idx * 73 + 19) < 0.38 && ny > 0.075 && ny < 0.54;
+      stars.push({
+        nx,
+        ny,
+        size: hero ? 1.12 : animated ? 0.88 : 0.52 + seeded(idx * 19 + 71) * 0.4,
+        hero,
+        animated,
+        baseAlpha: animated ? 0.42 + seeded(idx * 23 + 41) * 0.3 : 0.18 + seeded(idx * 17 + 37) * 0.28,
+        tint: idx % 7 === 0 ? 'warm' : idx % 5 === 0 ? 'cool' : 'white',
+        phase: seeded(idx * 29 + 91) * Math.PI * 2,
+        speed: 0.7 + seeded(idx * 37 + 111) * 1.1,
+      });
+    }
+  }
+
+  // Secondary micro-dust fixed stars for depth (independent primes prevent linear correlation)
+  for (let i = 0; i < 72; i++) {
+    const nx = 0.02 + seeded(i * 101 + 313) * 0.96;
+    const ny = 0.05 + seeded(i * 157 + 727) * 0.52;
+    if (skipStar(nx, ny)) continue;
+    stars.push({
+      nx,
+      ny,
+      size: 0.45 + seeded(i * 43 + 97) * 0.32,
+      hero: false,
+      animated: false,
+      baseAlpha: 0.14 + seeded(i * 61 + 193) * 0.22,
+      tint: i % 5 === 0 ? 'cool' : i % 8 === 0 ? 'warm' : 'white',
+      phase: 0,
+      speed: 0,
+    });
+  }
+
+  return stars;
 }
 
 interface CloudWisp {
@@ -267,10 +328,9 @@ function drawAtmosphericCloud(
 }
 
 export const MobileLiveCanvas = React.forwardRef<MobileLiveCanvasHandle, MobileLiveCanvasProps>(
-  ({ theme, mode, pulseNonce = 0, showHeroSprite = true }, ref) => {
+  ({ theme, mode, pulseNonce = 0 }, ref) => {
     const wrapRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
-    const ufoRef = useRef<HTMLDivElement>(null);
     const themeRef = useRef(theme);
     const modeRef = useRef(mode);
 
@@ -281,7 +341,6 @@ export const MobileLiveCanvas = React.forwardRef<MobileLiveCanvasHandle, MobileL
       sqlPulse: 0,
       towerBoost: 0,
       cover: { dx: 0, dy: 0, dw: 390, dh: 844 } as CoverRect,
-      ufoZipping: false,
       comets: [] as Comet[],
       wakes: [] as Wake[],
       birds: [] as Bird[],
@@ -337,22 +396,6 @@ export const MobileLiveCanvas = React.forwardRef<MobileLiveCanvasHandle, MobileL
         const lx = clientX - rect.left;
         const ly = clientY - rect.top;
         const st = stateRef.current;
-        const ufoEl = ufoRef.current;
-        if (ufoEl) {
-          const ur = ufoEl.getBoundingClientRect();
-          const ux = ur.left - rect.left + ur.width * 0.5;
-          const uy = ur.top - rect.top + ur.height * 0.5;
-          if (!st.ufoZipping && isPointNearUfo(lx, ly, ux, uy)) {
-            st.ufoZipping = true;
-            st.sqlPulse = Math.max(st.sqlPulse, 0.9);
-            ufoEl.classList.add('is-zip');
-            window.setTimeout(() => {
-              ufoEl.classList.remove('is-zip');
-              stateRef.current.ufoZipping = false;
-            }, 950);
-            return true;
-          }
-        }
         const { nx, ny } = toArtNorm(lx, ly);
         if (isPointNearTower(nx, ny)) {
           st.towerBoost = 1;
@@ -399,27 +442,8 @@ export const MobileLiveCanvas = React.forwardRef<MobileLiveCanvasHandle, MobileL
         artReady = true;
       };
 
-      // Evenly dispersed natural starfield using golden-ratio scatter (ZERO clumps or boxy patches!)
-      const stars: Star[] = Array.from({ length: 36 }, (_, i) => {
-        // Low-discrepancy scatter across full sky width
-        const nx = 0.04 + ((i * 0.6180339887 + 0.13) % 1) * 0.92;
-        const ny = 0.075 + ((i * 0.3819660113 + 0.07) % 1) * 0.56;
-        // Skip Moon corner, UFO center, and Hero Headline band so stars breathe cleanly
-        const nearMoon = Math.hypot(nx - 0.11, ny - 0.12) < 0.09;
-        const nearUfo = ny > 0.09 && ny < 0.19 && nx > 0.33 && nx < 0.67;
-        const nearText = ny > 0.21 && ny < 0.33 && nx > 0.1 && nx < 0.9;
-        const nearComposer = ny > 0.34 && ny < 0.5 && nx > 0.06 && nx < 0.94;
-        const validY = nearMoon || nearUfo || nearText || nearComposer ? 0.53 + seeded(i + 77) * 0.09 : ny;
-        return {
-          nx,
-          ny: validY,
-          size: i % 8 === 0 ? 1.1 : 0.65 + seeded(i + 71) * 0.35,
-          hero: i % 9 === 0 && !nearText && !nearMoon,
-          tint: i % 6 === 0 ? 'warm' : i % 4 === 0 ? 'cool' : 'white',
-          phase: seeded(i + 91) * Math.PI * 2,
-          speed: 0.9 + seeded(i + 111) * 1.4,
-        };
-      });
+      // Dense natural night sky: stratified calm fixed dim stars + few gentle twinkles
+      const stars: Star[] = generateSkyStars();
 
       // Soft hovering atmospheric cloud wisps drifting across twilight ridge (FreeAI feel)
       const cloudWisps: CloudWisp[] = [
@@ -503,11 +527,13 @@ export const MobileLiveCanvas = React.forwardRef<MobileLiveCanvasHandle, MobileL
           drawAtmosphericCloud(ctx, (c.x - 0.24) * w, c.ny * h, c.w, c.h, dayMix, c.alpha);
         }
 
-        // 2. Crafted Astronomical Stars & Comets (smoothly fade out as sun rises!)
+        // 2. Crafted Astronomical Stars & Comets (mostly calm fixed dim stars + few gentle twinkles!)
         if (nightMix > 0.02) {
           for (const s of stars) {
-            const tw = 0.22 + 0.78 * Math.pow(0.5 + 0.5 * Math.sin(t * s.speed + s.phase), 1.6);
-            drawCraftedStar(ctx, s.nx * w, s.ny * h, s.size, tw * nightMix, s.hero, s.tint);
+            const alpha = s.animated
+              ? (s.baseAlpha * 0.45 + s.baseAlpha * 0.68 * Math.pow(0.5 + 0.5 * Math.sin(t * s.speed + s.phase), 1.6)) * nightMix
+              : s.baseAlpha * nightMix;
+            drawCraftedStar(ctx, s.nx * w, s.ny * h, s.size, alpha, s.hero, s.tint);
           }
 
           if (nightMix > 0.5 && Math.random() < dt * 0.1 && st.comets.length < 1) {
@@ -848,21 +874,6 @@ export const MobileLiveCanvas = React.forwardRef<MobileLiveCanvasHandle, MobileL
         {/* Smooth atmospheric golden-dawn sky wash crossfading over the exact same geometry */}
         <div className="ex-obs-daywash" />
         <canvas ref={canvasRef} className="ex-obs-canvas" />
-
-        {/* Centered animated hero pixel UFO floating in dedicated open sky above H1 */}
-        {showHeroSprite && (
-          <div ref={ufoRef} className={`ex-obs-ufo ${mode === 'quiet' ? 'is-quiet' : ''}`}>
-            <span className="ex-obs-spark s1" />
-            <span className="ex-obs-spark s2" />
-            <span className="ex-obs-spark s3" />
-            <img
-              src="/mobile/ufo-sprite.webp"
-              alt=""
-              className="ex-obs-ufo-img"
-              draggable={false}
-            />
-          </div>
-        )}
       </div>
     );
   }

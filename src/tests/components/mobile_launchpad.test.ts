@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeCoverRect,
+  generateSkyStars,
   isPointInLake,
   isPointNearTower,
   isPointNearUfo,
@@ -32,5 +33,34 @@ describe('Mobile Observatory Live Canvas helpers', () => {
 
   it('defaults scene mode cleanly to live in non-browser SSR environments', () => {
     expect(loadMobileSceneMode()).toBe('live');
+  });
+
+  it('generates evenly scattered, mostly fixed dim stars clear of Moon & UFO', () => {
+    const stars = generateSkyStars();
+    expect(stars.length).toBeGreaterThanOrEqual(70);
+    const fixedCount = stars.filter((s) => !s.animated).length;
+    expect(fixedCount / stars.length).toBeGreaterThan(0.75);
+
+    // Ensure no diagonal linear correlation between nx and ny
+    const meanX = stars.reduce((a, s) => a + s.nx, 0) / stars.length;
+    const meanY = stars.reduce((a, s) => a + s.ny, 0) / stars.length;
+    let num = 0;
+    let dx2 = 0;
+    let dy2 = 0;
+    for (const s of stars) {
+      const dx = s.nx - meanX;
+      const dy = s.ny - meanY;
+      num += dx * dy;
+      dx2 += dx * dx;
+      dy2 += dy * dy;
+    }
+    const corr = Math.abs(num / Math.sqrt(dx2 * dy2));
+    expect(corr).toBeLessThan(0.25);
+
+    // Ensure sky anchors (Moon & UFO) stay clear
+    for (const s of stars) {
+      expect(Math.hypot(s.nx - 0.11, s.ny - 0.125)).toBeGreaterThanOrEqual(0.088);
+      expect(Math.hypot((s.nx - 0.5) * 1.1, (s.ny - 0.145) * 1.7)).toBeGreaterThanOrEqual(0.16);
+    }
   });
 });

@@ -930,7 +930,7 @@ export default function LandingPage() {
                 <span className="exm-kicker">ExNihilo Pocket</span>
                 <h2 className="exm-sec-title">Full SQL power, right in your pocket.</h2>
                 <p className="exm-sec-sub">
-                  Our conversational mobile workbench pairs the speed of chat with real SQLite execution, a pre-filled ready-to-run query, inline scrollable result cards, the animated CDO Debug Duck with quack alerts &amp; 1-tap fixes, dry-run verified Copilot, and Obsidian Dark + Warm Paper Light parity.
+                  Our living Observatory launchpad pairs a calm Night &amp; Golden-Hour Dawn canvas, interactive Moon/Sun sky toggle, and tap-to-abduct UFO tractor beam with real SQLite execution, a pre-filled ready-to-run query, inline result cards, the animated CDO Debug Duck with quack alerts &amp; 1-tap fixes, and dry-run verified Copilot.
                 </p>
                 <div className="exm-hero-ctas" style={{ justifyContent: 'flex-start', marginTop: 24, marginBottom: 0 }}>
                   <Link href="/download" className="exm-btn exm-btn-primary">
@@ -943,10 +943,10 @@ export default function LandingPage() {
               </div>
               <div className="exm-mobile-duo">
                 <div className="exm-phone">
-                  <img src="/showcase/mobile_live_01_dark_sql.png" alt="ExNihilo Pocket Obsidian Dark mode" loading="lazy" />
+                  <img src="/showcase/mobile_live_01_dark_sql.png" alt="ExNihilo Pocket Observatory Night mode with interactive UFO tractor beam" loading="lazy" />
                 </div>
                 <div className="exm-phone">
-                  <img src="/showcase/mobile_live_03_light_sql.png" alt="ExNihilo Pocket Warm Paper Light mode" loading="lazy" />
+                  <img src="/showcase/mobile_live_03_light_sql.png" alt="ExNihilo Pocket Observatory Golden-Hour Dawn mode with interactive UFO tractor beam" loading="lazy" />
                 </div>
               </div>
             </div>
